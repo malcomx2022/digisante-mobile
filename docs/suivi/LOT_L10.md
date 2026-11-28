@@ -4,6 +4,12 @@
 > Base main `a3f80a159683a217eeac6b961249b31df97e8aee`, PR #189 fusionnée à 09:32:49 UTC /10:32:49 Africa/Lagos. CI main [37757404974](https://github.com/malcomx2022/digisante-mobile/actions/runs/37757404974) réussie sur ce SHA exact, build-and-test/e2e réussis et deploy ignoré.
 > Statut : **OUTILLAGE CANDIDAT VALIDÉ LOCALEMENT — L10 réel ouvert**. Porteur : préparer l’outillage, accès à fournir ultérieurement. Aucun VPS/domaine/compte fournisseur ou réception/crons/sauvegarde cible attestés. PR/CI finale à vérifier ; aucun merge/deploy automatique.
 
+> **État courant (28/11/2026) — lire d'abord.** L'en-tête ci-dessus date du 8 octobre et n'est plus à jour ; les
+> sections suivent l'ordre chronologique et chacune décrit l'état **à sa date**. Aujourd'hui : candidate
+> **`0c2a4017e55d3dd97872fe159629c5b17c3e33bf`** (CI `main` 44531088223), **déployée en préproduction le 19/11/2026**
+> sur l'hôte IONOS partagé, maintenance conservée ; registre L10 vide (**0/100 cas**) ; gestes de recette en cours.
+> Production toujours en `ec6b0dc` sous maintenance. Détail : sections « Candidate `0c2a401` déclarée » et suivantes.
+
 ## Reprise Claude Code
 
 Lire CLAUDE/playbook/prompts puis `CONTRAT_Preproduction_L10.md`, `REVUE_L10_2026-10.md`, `SECRETS_Preproduction_L10.md` et `preproduction/L10/README.md`. Workflow préprod manuel sur SHA main qualifié, fingerprint/déclaration maintenance et accès dédiés ; Infomaniak distinct, PG16/Redis **natifs**, Nginx HTTPS/PM2. Production requiert DEPLOY_ENABLED **et** DEPLOY_MAINTENANCE_READY, désactivés hors fenêtre. Préserver les règles L1–L8 et les 34 migrations ; code paiement inchangé.
@@ -202,6 +208,10 @@ tests puis redémarré (200 sur 3100) ; aucune cible distante, aucune preuve enr
 - La première tentative de requalification a échoué sur `test:scripts` (3 tests `deploy-order`) parce que le web préprod écoutait sur 3100 : la garde #210 de `deploy.sh` (refus de migrer si 3100/3101 occupés) a bloqué les tests, comme prévu. Rejoué avec le web préprod arrêté (ports libres) : 202/208, 0 échec. Le web a été redémarré après (200 sur 3100).
 - Limites de l'environnement : VPS IONOS (Node 24, pnpm 9.12.0), checkout temporaire, web préprod arrêté le temps des tests ; aucun déploiement, aucune écriture sur le checkout de déploiement, aucune variable GitHub activée, aucun appel fournisseur réel. Le rejeu complet des étapes de `ci.yml` (`test`, `build`, `test:e2e`) n'a pas été refait localement ; la CI `main` sur `bc16c4c` fait foi pour le moteur, à confirmer via `preprod:qualify` avant fusion.
 - **Non prouvé** : aucun déploiement, aucune variable GitHub activée, aucun appel fournisseur réel (S8–S10 FedaPay, D19–D21 Daily ouverts). Gates déclaratifs rouges attendus ; L9 humain et L11 (recette 7 rôles, restauration par un tiers, rollback, pentest, PV GO/NO-GO) restent ouverts.
+- **Clôture a posteriori (28/11/2026, revue de la fiche)** : la qualification laissée « à confirmer » ci-dessus a été
+  faite : `CANDIDATE_SHA=bc16c4c… pnpm preprod:qualify` → « CI qualifiée : SHA bc16c4c…, run 38768317524,
+  build-and-test + e2e réussis ; aucun déploiement déduit. », code 0 (run unique, tentative 1). Sans effet aujourd'hui :
+  `bc16c4c` a été remplacée par les candidates suivantes.
 
 ## Candidat `ace0c689` déclaré (22/10/2026)
 
@@ -253,13 +263,14 @@ et l'outillage CI ; aucune migration nouvelle.
 
 | Candidate | Déploiement préprod | Registre | Gate |
 |---|---|---|---|
-| `e959db1cf297c1f29787f5643c7c872be012386e` | **Non déployée.** Procédure inchangée : `docs/suivi/PLAN_Deploiement_Preprod_2026-11-08.md` (SHA mis à jour) | `evidence.json` : bloc candidat + CI 43887123511, `records: []` (rien à archiver : aucun record sur `8ed7e540`) | `CANDIDATE_SHA=e959db1… pnpm preprod:qualify` : « CI qualifiée : SHA e959db1…, run 43887123511, build-and-test + e2e réussis ; aucun déploiement déduit. », code 0 ; `preprod:check` vert, instantané L10 `4c1e9558…` ; `preprod:gate --expected-sha e959db1…` code 1 : bloc candidat accepté, **100 points ouverts** |
+| `e959db1cf297c1f29787f5643c7c872be012386e` | **Non déployée à la déclaration** ; déployée le 17/11 (PV ci-dessous). Procédure inchangée : `docs/suivi/PLAN_Deploiement_Preprod_2026-11-08.md` (SHA mis à jour) | `evidence.json` : bloc candidat + CI 43887123511, `records: []` (rien à archiver : aucun record sur `8ed7e540`) | `CANDIDATE_SHA=e959db1… pnpm preprod:qualify` : « CI qualifiée : SHA e959db1…, run 43887123511, build-and-test + e2e réussis ; aucun déploiement déduit. », code 0 ; `preprod:check` vert, instantané L10 `4c1e9558…` ; `preprod:gate --expected-sha e959db1…` code 1 : bloc candidat accepté, **100 points ouverts** |
 
 - **Gel du code** : toute fusion de code, configuration ou recette sur `main` avant la fin de la recette L10 périme de
   nouveau la candidate. Seuls les commits de documentation hors instantané sont neutres.
 - **Exception prévue** : les 3 clés `subscriptions.method_*` FON/YOR manquantes (gate L9). Leur intégration changera
   `messages.ts` (hors instantané L10) mais imposera un redéploiement et une nouvelle déclaration de candidate.
-  Décision du porteur : soit les intégrer avant la fenêtre de déploiement, soit redéployer après.
+  Décision du porteur : soit les intégrer avant la fenêtre de déploiement, soit redéployer après. *(Remplacé : depuis
+  #264, 20 clés par langue — ces 3 et 17 nouvelles — campagne L9-2026-11-19 ; voir la section `0c2a401`.)*
 - Gestes de recette induits : ceux de `8ed7e540` (CGU, KYC des pharmacies, verrous OTP), plus l'observation d'une
   exécution de la purge D-8 sans suppression.
 - Copie root de la production à aligner sur ce SHA pendant la fenêtre (P7, point 4 b du plan).
@@ -285,7 +296,7 @@ La nouvelle candidate est la tête de `main` après #264 : `0c2a4017e55d3dd97872
 
 | Candidate | Déploiement préprod | Registre | Gate |
 |---|---|---|---|
-| `0c2a4017e55d3dd97872fe159629c5b17c3e33bf` | **Non déployée.** Procédure allégée : `PLAN_Deploiement_Preprod_2026-11-08.md` §3 bis (copies root préprod et prod, workflow, `--verify`, `verify_deploy.sh` ligne migrations PASS) | `evidence.json` : bloc candidat + CI 44531088223, `records: []` (rien à archiver : aucun record sur `e959db1`) | `CANDIDATE_SHA=0c2a401… pnpm preprod:qualify` code 0 ; `preprod:check` vert, instantané L10 `fa6875c4…` ; `preprod:gate --expected-sha 0c2a401…` code 1 : bloc candidat accepté, **100 points ouverts** |
+| `0c2a4017e55d3dd97872fe159629c5b17c3e33bf` | **Non déployée à la déclaration** ; déployée le 19/11 (ci-dessous). Procédure allégée : `PLAN_Deploiement_Preprod_2026-11-08.md` §3 bis (copies root préprod et prod, workflow, `--verify`, `verify_deploy.sh` ligne migrations PASS) | `evidence.json` : bloc candidat + CI 44531088223, `records: []` (rien à archiver : aucun record sur `e959db1`) | `CANDIDATE_SHA=0c2a401… pnpm preprod:qualify` code 0 ; `preprod:check` vert, instantané L10 `fa6875c4…` ; `preprod:gate --expected-sha 0c2a401…` code 1 : bloc candidat accepté, **100 points ouverts** |
 
 - **Gel du code** : toute fusion de code, de configuration ou de recette sur `main` avant la fin de la recette L10 périme
   de nouveau la candidate. Les 20 clés FON/YOR de la campagne L9-2026-11-19 changeront `messages.ts` : leur intégration
@@ -307,7 +318,7 @@ La nouvelle candidate est la tête de `main` après #264 : `0c2a4017e55d3dd97872
   | Sauvegarde après | trio `20261119_162347` : code 0, magasin 1/1 ; copie R2 `…/apres-20261119_162347/`, SHA256 relus = manifeste |
   | Reprise | PM2 prod relancé 16:21 ; crons effectifs à **16:26** (voir incident) |
   | Contrôles web (depuis le VPS, IP autorisée) | `/showcase` 404 ; nonce CSP différent à chaque requête |
-  | Nuits suivantes | sauvegardes de 01:30 quotidiennes jusqu'au 28/11 ; purge D-8 du 28/11 03:20 HTTP 200, catégories désactivées, 0 suppression ; dispatch HTTP 200 ; aucune ligne `ÉCHEC` dans les journaux cron (28/11) |
+  | Nuits suivantes | sauvegardes de 01:30 quotidiennes jusqu'au 28/11 ; purge D-8 du 28/11 03:20 HTTP 200, catégories désactivées, 0 suppression ; dispatch HTTP 200 ; aucune ligne `ÉCHEC` dans les journaux cron conservés (28/11) |
 
   - **Incident cron (16:07 → 16:26)** : `/root/cron-suspendu-digisante-preprod` existait comme **dossier** (sauvegardes du
     17/11) ; le `mv` de suspension y a rangé le fichier, le `mv` de reprise a déplacé tout le dossier dans `/etc/cron.d`,
@@ -316,3 +327,19 @@ La nouvelle candidate est la tête de `main` après #264 : `0c2a4017e55d3dd97872
   - Variable `PREPROD_DEPLOY_ENABLED` revenue à `false` (confirmé par l'opérateur le 28/11).
   - **Restent ouverts** : `/print/dmp` en navigateur depuis une IP de recette ; puis gestes de recette et **100 cas**
     (registre vide).
+
+- **28/11/2026 — gestes de recette : état des lieux** (requêtes de lecture sur `digisante_preprod`, sans nom ni numéro) :
+  - **4 comptes de recette**, un par rôle : PATIENT, MEDECIN, DIASPORA, ADMIN, tous `ACTIVE` ; **0** n'a accepté les
+    CGU `2026-11-07-projet` (l'admin n'y est pas soumis). Ré-acceptation à faire sur les 3 autres comptes.
+  - **Aucune pharmacie, aucun laboratoire, aucun ASC.** Aucun des 100 cas L10 ne fait intervenir ces rôles (contrôle des
+    scénarios de l'instantané) : le **KYC pharmacie sort des gestes L10** et passe à la recette 7 rôles (L11), sur des
+    comptes neufs.
+  - **Lacune d'interface relevée** (à traiter avant production, pas en préproduction) : une officine dont le dernier
+    dossier KYC est `APPROVED` d'avant la migration `20261107120000_pharmacy_verification` a `verifiedAt` NULL, mais
+    `/pharmacie/kyc` l'affiche « Approuvé » en lecture seule, sans moyen d'ouvrir un nouveau dossier (`KycDossier` ne
+    crée un dossier que sur 404). L'API le permet (`POST /kyc` crée un dossier ouvert), l'écran non. À contrôler en L11 sur
+    la base `digisante` (même requête) ; correction = changement de code, donc nouvelle candidate.
+  - **Médecin de recette** : période PRO échue le 21/11 (paiement du rejeu C2), donc FREE — **SUBSCRIPTION-A1 et A11
+    deviennent jouables** ; état à constater dans `/pro/subscription` avant tout nouveau paiement.
+  - Restent à faire : CGU (3 comptes), sur le patient urgences accessibles avant acceptation puis `/print/dmp` et
+    assurance « Déclarée (non vérifiée) » ; verrou OTP numéro + IP et déverrouillage par `/admin/support` (`OTP_RESET`).
