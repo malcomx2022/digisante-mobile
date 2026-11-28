@@ -95,7 +95,16 @@ Valkey, de Nginx ni de crontab :
 1. **Maintenance** : le fichier `snippets/digisante-preprod-maintenance.conf` est déjà posé (IP de recette + IP de l'hôte).
    La revérifier : `curl -sI https://preprod.digisantemobile.app/` depuis une autre IP doit répondre 403 ou 503.
 2. **Crons mutateurs suspendus** (contrat L10 §2) : sauvegarder puis neutraliser `/etc/cron.d/digisante-preprod`, et
-   consigner l'heure.
+   consigner l'heure. Toujours vers un **fichier** au nom horodaté, jamais vers un nom qui peut être un dossier (incident
+   du 19/11 : `/root/cron-suspendu-digisante-preprod` existait comme dossier, le `mv` aller y a rangé le fichier et le
+   `mv` retour a posé le dossier entier dans `/etc/cron.d`, ignoré par cron pendant 19 min) :
+   ```bash
+   T=$(date +%Y%m%d_%H%M%S)
+   sudo install -o root -g root -m 0600 /etc/cron.d/digisante-preprod /root/cron.digisante-preprod.$T
+   sudo rm /etc/cron.d/digisante-preprod && date
+   ```
+   Reprise (point 10) : `sudo install -o root -g root -m 0644 /root/cron.digisante-preprod.$T /etc/cron.d/digisante-preprod`,
+   puis `sudo ls -l /etc/cron.d/digisante-preprod` (une seule ligne `-rw-r--r-- root root`) et `verify_deploy.sh`.
 3. **Sauvegarde préalable** : `sudo DIGISANTE_ENV=preproduction $ROOT_LIB/infra/deploy/scripts/pg_dump_encrypted.sh`, puis
    `pnpm backup:check <manifeste>` (trio complet, `files_missing=0`). Copie du trio **hors VPS**.
    C'est le seul retour arrière possible, car les migrations sont à sens unique.

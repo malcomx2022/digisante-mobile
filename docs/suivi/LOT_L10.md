@@ -292,3 +292,26 @@ La nouvelle candidate est la tête de `main` après #264 : `0c2a4017e55d3dd97872
   imposera un redéploiement et une nouvelle déclaration (décision du porteur : avant ou après la recette).
 - Gestes de recette induits : ceux de `e959db1` (CGU, KYC des pharmacies, verrous OTP, purge D-8 sans suppression), plus
   l'export PDF du DMP et le libellé d'assurance déclarée.
+
+- **19/11/2026 — `0c2a401` déployée en préproduction** (plan §3 bis, retours opérateur ; maintenance conservée) :
+
+  | Étape | Constat |
+  |---|---|
+  | Maintenance | 403 Nginx depuis une IP hors liste blanche (navigateur, 28/11) |
+  | Arrêt PM2 prod, crons préprod suspendus | 16:07:33 WAT |
+  | Sauvegarde avant | trio `20261119_160741` : `check-backup.mjs` code 0, magasin 1/1 fichier ; copie R2 `immipro-backups/digisante-preprod-fenetre-L10/avant-20261119_160741/` (copie faite le 28/11), SHA256 relus depuis R2 = manifeste |
+  | Copies root | préproduction et production à `0c2a4017…` (20 fichiers chacune, 16:08), manifestes `environment=` conformes |
+  | Provisioning, `.env` | aucun (état du 17/11) |
+  | Déploiement | workflow « Préproduction L10 (manuelle) », run 44552140635 (n° 5), succès ; `deploy_history` `2026-11-19T16:15:46+01:00 e959db1… -> 0c2a4017… status=SUCCESS stage=complete tooling=70436240…` ; aucune migration |
+  | `verify_deploy.sh` | migrations PASS (36/36, lecture `postgres`) : **I-3 clos** ; après reprise des crons, **0 échec** |
+  | Sauvegarde après | trio `20261119_162347` : code 0, magasin 1/1 ; copie R2 `…/apres-20261119_162347/`, SHA256 relus = manifeste |
+  | Reprise | PM2 prod relancé 16:21 ; crons effectifs à **16:26** (voir incident) |
+  | Contrôles web (depuis le VPS, IP autorisée) | `/showcase` 404 ; nonce CSP différent à chaque requête |
+  | Nuits suivantes | sauvegardes de 01:30 quotidiennes jusqu'au 28/11 ; purge D-8 du 28/11 03:20 HTTP 200, catégories désactivées, 0 suppression ; dispatch HTTP 200 ; aucune ligne `ÉCHEC` dans les journaux cron (28/11) |
+
+  - **Incident cron (16:07 → 16:26)** : `/root/cron-suspendu-digisante-preprod` existait comme **dossier** (sauvegardes du
+    17/11) ; le `mv` de suspension y a rangé le fichier, le `mv` de reprise a déplacé tout le dossier dans `/etc/cron.d`,
+    que cron ignore. Fichier réinstallé à 16:26 (`root:root 0644`), `verify_deploy.sh` à 0 échec ensuite. Pas de tâche de
+    nuit concernée. Procédure du plan §3 point 2 corrigée (copie horodatée par `install`, reprise par `install`).
+  - **Restent ouverts** : `/print/dmp` en navigateur depuis une IP de recette ; confirmation que la variable
+    `PREPROD_DEPLOY_ENABLED` est revenue à `false` ; puis gestes de recette et **100 cas** (registre vide).
