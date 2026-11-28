@@ -377,5 +377,20 @@ La nouvelle candidate est la tête de `main` après #264 : `0c2a4017e55d3dd97872
     - Contenu de `/print/dmp`, PDF sans bouton ni lien de retour, et libellé « Déclarée (non vérifiée) » : **déclarés par
       l'opérateur**, constat en navigateur, sans pièce jointe au registre. La base ne prouve que les écritures.
     - Observation : la déclaration d'une couverture n'écrit aucune ligne d'audit (comportement du code à `0c2a401`).
-  - **Restent à faire** : verrou OTP numéro + IP et déverrouillage par `/admin/support` (`OTP_RESET`) ; état du médecin
-    dans `/pro/subscription` ; puis **100 cas** (registre vide).
+  - **28/11 20:01 → 20:09 WAT — verrou OTP et déverrouillage support joués sur le compte patient** (lecture de
+    `audit_logs`, sans numéro ni IP ; règles lues dans le code à `0c2a401` : 5 échecs par couple numéro + IP, verrou
+    30 minutes, plafond 20 échecs par heure et par numéro) :
+
+    | Heure (WAT) | Audit | Détail |
+    |---|---|---|
+    | 20:01:20 → 20:02:18 | 5 × `AUTH_FAIL` | `attempts` 1 à 5, une seule IP |
+    | 20:02:18 | `AUTH_LOCKOUT` | `scope` = `PHONE_IP` |
+    | 20:09:34 | `OTP_RESET` | acteur ADMIN (profil SUPER_ADMIN actif), cible le compte patient, même IP |
+
+    - Reconnexion du patient après le déverrouillage : **déclarée par l'opérateur** (une connexion réussie n'écrit pas
+      d'audit ; lectures `DMP_ACCESS` du patient à partir de 23:29). Messages affichés à l'écran : non consignés.
+    - **Non joué** : l'isolement par IP (connexion du même numéro depuis une autre IP pendant le verrou). Il demande un
+      second réseau dont l'IP figure dans la liste blanche de maintenance ; décision du porteur du 28/11 : geste
+      considéré comme fait sans ce contrôle. Le cas est couvert par un test automatisé (`auth.test.ts`, « verrou par IP : 5
+      échecs d'un attaquant ne privent pas la victime de son code »), pas par un constat sur la cible.
+  - **Restent à faire** : état du médecin dans `/pro/subscription` ; puis **100 cas** (registre vide).
