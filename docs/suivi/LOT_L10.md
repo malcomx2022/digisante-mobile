@@ -368,6 +368,14 @@ La nouvelle candidate est la tête de `main` après #264 : `0c2a4017e55d3dd97872
     relue ensuite (5 lignes, 0 couverture déclarée). Cache de la liste : 5 minutes.
   - **À traiter avant l'ouverture de la production (L11)** : le catalogue y est toujours vide. Soit la même insertion à
     la fenêtre de production, soit une migration de données (changement de code, donc nouvelle candidate).
-  - **Restent à faire** : sur le patient une auto-mesure puis `/print/dmp`, et déclaration d'une couverture avec libellé
-    « Déclarée (non vérifiée) » ; verrou OTP numéro + IP et déverrouillage par `/admin/support` (`OTP_RESET`) ; état du
-    médecin dans `/pro/subscription` ; puis **100 cas** (registre vide).
+  - **28/11 23:29 → 23:33 WAT — export DMP et assurance joués sur le compte patient** (lecture de `medical_records`,
+    `patient_insurances` et `audit_logs`, sans nom ni numéro) :
+    - 1 entrée `VITAL_SIGNS` « Auto-mesure », `authorRole` PATIENT, créée à 23:30 ; 5 lignes `DMP_ACCESS` du patient entre
+      23:29 et 23:31 (lectures du dossier, dont celle de `/print/dmp`).
+    - 1 couverture déclarée à 23:33 sur l'assureur `AAB`, numéro d'adhérent présent, échéance 02/06/2027, statut stocké
+      `ACTIVE` (c'est l'écran qui l'affiche « Déclarée (non vérifiée) »).
+    - Contenu de `/print/dmp`, PDF sans bouton ni lien de retour, et libellé « Déclarée (non vérifiée) » : **déclarés par
+      l'opérateur**, constat en navigateur, sans pièce jointe au registre. La base ne prouve que les écritures.
+    - Observation : la déclaration d'une couverture n'écrit aucune ligne d'audit (comportement du code à `0c2a401`).
+  - **Restent à faire** : verrou OTP numéro + IP et déverrouillage par `/admin/support` (`OTP_RESET`) ; état du médecin
+    dans `/pro/subscription` ; puis **100 cas** (registre vide).
