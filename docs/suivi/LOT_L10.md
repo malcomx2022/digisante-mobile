@@ -350,13 +350,24 @@ La nouvelle candidate est la tête de `main` après #264 : `0c2a4017e55d3dd97872
 
   | Rôle | `termsVersion` | `termsAcceptedAt` (WAT) | Audit `TERMS_ACCEPTED` |
   |---|---|---|---|
-  | PATIENT | `2026-11-07-projet` | 28/11 16:42 | 1 ligne, `meta.version` conforme |
-  | MEDECIN | `2026-11-07-projet` | 28/11 17:19 | 1 ligne, `meta.version` conforme |
-  | DIASPORA | `2026-11-07-projet` | 28/11 18:13 | 1 ligne, `meta.version` conforme |
+  | PATIENT | `2026-11-07-projet` | 28/11 17:42 | 1 ligne, `meta.version` conforme |
+  | MEDECIN | `2026-11-07-projet` | 28/11 18:19 | 1 ligne, `meta.version` conforme |
+  | DIASPORA | `2026-11-07-projet` | 28/11 19:13 | 1 ligne, `meta.version` conforme |
   | ADMIN | aucune (non soumis) | — | — |
 
   - Urgences accessibles **avant** acceptation sur le compte patient (`/patient/sos`, `/patient/emergency`,
     `/patient/triage`) : **déclaré par l'opérateur**, constat en navigateur, sans pièce jointe au registre.
-  - **Restent à faire** : sur le patient `/print/dmp` et assurance « Déclarée (non vérifiée) » ; verrou OTP numéro + IP
-    et déverrouillage par `/admin/support` (`OTP_RESET`) ; état du médecin dans `/pro/subscription` ; puis **100 cas**
-    (registre vide).
+  - **Catalogue d'assureurs vide** (constat du 28/11, lecture seule) : `insurances` comptait **0 ligne** en préproduction
+    **et en production** ; le catalogue n'est créé que par `prisma/seed.ts` (jeu de développement), aucune migration ni
+    écran d'administration ne l'alimente. Sans lui, `/patient/insurance` ne propose aucun assureur et le libellé
+    « Déclarée (non vérifiée) » ne peut pas être constaté. Le patient de recette n'avait par ailleurs **aucune entrée
+    DMP** : une auto-mesure (`/patient/vitals`) est à créer avant `/print/dmp`.
+  - **28/11 23:23 WAT — 5 assureurs insérés en préproduction** par l'opérateur (décision du porteur, option « insertion
+    en base », aucun code modifié, candidate inchangée) : ARCH-AMU, CNSS, MSS, NSIA, AAB, mêmes codes, noms et types de
+    couverture que le seed à `0c2a401` ; insertion seule, transaction validée sur le contrôle « exactement 5 lignes »,
+    relue ensuite (5 lignes, 0 couverture déclarée). Cache de la liste : 5 minutes.
+  - **À traiter avant l'ouverture de la production (L11)** : le catalogue y est toujours vide. Soit la même insertion à
+    la fenêtre de production, soit une migration de données (changement de code, donc nouvelle candidate).
+  - **Restent à faire** : sur le patient une auto-mesure puis `/print/dmp`, et déclaration d'une couverture avec libellé
+    « Déclarée (non vérifiée) » ; verrou OTP numéro + IP et déverrouillage par `/admin/support` (`OTP_RESET`) ; état du
+    médecin dans `/pro/subscription` ; puis **100 cas** (registre vide).
