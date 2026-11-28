@@ -341,5 +341,22 @@ La nouvelle candidate est la tête de `main` après #264 : `0c2a4017e55d3dd97872
     la base `digisante` (même requête) ; correction = changement de code, donc nouvelle candidate.
   - **Médecin de recette** : période PRO échue le 21/11 (paiement du rejeu C2), donc FREE — **SUBSCRIPTION-A1 et A11
     deviennent jouables** ; état à constater dans `/pro/subscription` avant tout nouveau paiement.
-  - Restent à faire : CGU (3 comptes), sur le patient urgences accessibles avant acceptation puis `/print/dmp` et
-    assurance « Déclarée (non vérifiée) » ; verrou OTP numéro + IP et déverrouillage par `/admin/support` (`OTP_RESET`).
+  - Restaient à faire à cet état des lieux : CGU (3 comptes), sur le patient urgences accessibles avant acceptation puis
+    `/print/dmp` et assurance « Déclarée (non vérifiée) » ; verrou OTP numéro + IP et déverrouillage par `/admin/support`
+    (`OTP_RESET`).
+
+- **28/11/2026 (soir) — CGU ré-acceptées sur les 3 comptes de recette** (lecture de `users` et `audit_logs` sur
+  `digisante_preprod`, sans nom ni numéro) :
+
+  | Rôle | `termsVersion` | `termsAcceptedAt` (WAT) | Audit `TERMS_ACCEPTED` |
+  |---|---|---|---|
+  | PATIENT | `2026-11-07-projet` | 28/11 16:42 | 1 ligne, `meta.version` conforme |
+  | MEDECIN | `2026-11-07-projet` | 28/11 17:19 | 1 ligne, `meta.version` conforme |
+  | DIASPORA | `2026-11-07-projet` | 28/11 18:13 | 1 ligne, `meta.version` conforme |
+  | ADMIN | aucune (non soumis) | — | — |
+
+  - Urgences accessibles **avant** acceptation sur le compte patient (`/patient/sos`, `/patient/emergency`,
+    `/patient/triage`) : **déclaré par l'opérateur**, constat en navigateur, sans pièce jointe au registre.
+  - **Restent à faire** : sur le patient `/print/dmp` et assurance « Déclarée (non vérifiée) » ; verrou OTP numéro + IP
+    et déverrouillage par `/admin/support` (`OTP_RESET`) ; état du médecin dans `/pro/subscription` ; puis **100 cas**
+    (registre vide).
