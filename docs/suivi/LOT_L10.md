@@ -341,5 +341,56 @@ La nouvelle candidate est la tête de `main` après #264 : `0c2a4017e55d3dd97872
     la base `digisante` (même requête) ; correction = changement de code, donc nouvelle candidate.
   - **Médecin de recette** : période PRO échue le 21/11 (paiement du rejeu C2), donc FREE — **SUBSCRIPTION-A1 et A11
     deviennent jouables** ; état à constater dans `/pro/subscription` avant tout nouveau paiement.
-  - Restent à faire : CGU (3 comptes), sur le patient urgences accessibles avant acceptation puis `/print/dmp` et
-    assurance « Déclarée (non vérifiée) » ; verrou OTP numéro + IP et déverrouillage par `/admin/support` (`OTP_RESET`).
+  - Restaient à faire à cet état des lieux : CGU (3 comptes), sur le patient urgences accessibles avant acceptation puis
+    `/print/dmp` et assurance « Déclarée (non vérifiée) » ; verrou OTP numéro + IP et déverrouillage par `/admin/support`
+    (`OTP_RESET`).
+
+- **28/11/2026 (soir) — CGU ré-acceptées sur les 3 comptes de recette** (lecture de `users` et `audit_logs` sur
+  `digisante_preprod`, sans nom ni numéro) :
+
+  | Rôle | `termsVersion` | `termsAcceptedAt` (WAT) | Audit `TERMS_ACCEPTED` |
+  |---|---|---|---|
+  | PATIENT | `2026-11-07-projet` | 28/11 17:42 | 1 ligne, `meta.version` conforme |
+  | MEDECIN | `2026-11-07-projet` | 28/11 18:19 | 1 ligne, `meta.version` conforme |
+  | DIASPORA | `2026-11-07-projet` | 28/11 19:13 | 1 ligne, `meta.version` conforme |
+  | ADMIN | aucune (non soumis) | — | — |
+
+  - Urgences accessibles **avant** acceptation sur le compte patient (`/patient/sos`, `/patient/emergency`,
+    `/patient/triage`) : **déclaré par l'opérateur**, constat en navigateur, sans pièce jointe au registre.
+  - **Catalogue d'assureurs vide** (constat du 28/11, lecture seule) : `insurances` comptait **0 ligne** en préproduction
+    **et en production** ; le catalogue n'est créé que par `prisma/seed.ts` (jeu de développement), aucune migration ni
+    écran d'administration ne l'alimente. Sans lui, `/patient/insurance` ne propose aucun assureur et le libellé
+    « Déclarée (non vérifiée) » ne peut pas être constaté. Le patient de recette n'avait par ailleurs **aucune entrée
+    DMP** : une auto-mesure (`/patient/vitals`) est à créer avant `/print/dmp`.
+  - **28/11 23:23 WAT — 5 assureurs insérés en préproduction** par l'opérateur (décision du porteur, option « insertion
+    en base », aucun code modifié, candidate inchangée) : ARCH-AMU, CNSS, MSS, NSIA, AAB, mêmes codes, noms et types de
+    couverture que le seed à `0c2a401` ; insertion seule, transaction validée sur le contrôle « exactement 5 lignes »,
+    relue ensuite (5 lignes, 0 couverture déclarée). Cache de la liste : 5 minutes.
+  - **À traiter avant l'ouverture de la production (L11)** : le catalogue y est toujours vide. Soit la même insertion à
+    la fenêtre de production, soit une migration de données (changement de code, donc nouvelle candidate).
+  - **28/11 23:29 → 23:33 WAT — export DMP et assurance joués sur le compte patient** (lecture de `medical_records`,
+    `patient_insurances` et `audit_logs`, sans nom ni numéro) :
+    - 1 entrée `VITAL_SIGNS` « Auto-mesure », `authorRole` PATIENT, créée à 23:30 ; 5 lignes `DMP_ACCESS` du patient entre
+      23:29 et 23:31 (lectures du dossier, dont celle de `/print/dmp`).
+    - 1 couverture déclarée à 23:33 sur l'assureur `AAB`, numéro d'adhérent présent, échéance 02/06/2027, statut stocké
+      `ACTIVE` (c'est l'écran qui l'affiche « Déclarée (non vérifiée) »).
+    - Contenu de `/print/dmp`, PDF sans bouton ni lien de retour, et libellé « Déclarée (non vérifiée) » : **déclarés par
+      l'opérateur**, constat en navigateur, sans pièce jointe au registre. La base ne prouve que les écritures.
+    - Observation : la déclaration d'une couverture n'écrit aucune ligne d'audit (comportement du code à `0c2a401`).
+  - **28/11 20:01 → 20:09 WAT — verrou OTP et déverrouillage support joués sur le compte patient** (lecture de
+    `audit_logs`, sans numéro ni IP ; règles lues dans le code à `0c2a401` : 5 échecs par couple numéro + IP, verrou
+    30 minutes, plafond 20 échecs par heure et par numéro) :
+
+    | Heure (WAT) | Audit | Détail |
+    |---|---|---|
+    | 20:01:20 → 20:02:18 | 5 × `AUTH_FAIL` | `attempts` 1 à 5, une seule IP |
+    | 20:02:18 | `AUTH_LOCKOUT` | `scope` = `PHONE_IP` |
+    | 20:09:34 | `OTP_RESET` | acteur ADMIN (profil SUPER_ADMIN actif), cible le compte patient, même IP |
+
+    - Reconnexion du patient après le déverrouillage : **déclarée par l'opérateur** (une connexion réussie n'écrit pas
+      d'audit ; lectures `DMP_ACCESS` du patient à partir de 23:29). Messages affichés à l'écran : non consignés.
+    - **Non joué** : l'isolement par IP (connexion du même numéro depuis une autre IP pendant le verrou). Il demande un
+      second réseau dont l'IP figure dans la liste blanche de maintenance ; décision du porteur du 28/11 : geste
+      considéré comme fait sans ce contrôle. Le cas est couvert par un test automatisé (`auth.test.ts`, « verrou par IP : 5
+      échecs d'un attaquant ne privent pas la victime de son code »), pas par un constat sur la cible.
+  - **Restent à faire** : état du médecin dans `/pro/subscription` ; puis **100 cas** (registre vide).
