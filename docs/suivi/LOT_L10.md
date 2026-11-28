@@ -313,5 +313,6 @@ La nouvelle candidate est la tête de `main` après #264 : `0c2a4017e55d3dd97872
     17/11) ; le `mv` de suspension y a rangé le fichier, le `mv` de reprise a déplacé tout le dossier dans `/etc/cron.d`,
     que cron ignore. Fichier réinstallé à 16:26 (`root:root 0644`), `verify_deploy.sh` à 0 échec ensuite. Pas de tâche de
     nuit concernée. Procédure du plan §3 point 2 corrigée (copie horodatée par `install`, reprise par `install`).
-  - **Restent ouverts** : `/print/dmp` en navigateur depuis une IP de recette ; confirmation que la variable
-    `PREPROD_DEPLOY_ENABLED` est revenue à `false` ; puis gestes de recette et **100 cas** (registre vide).
+  - Variable `PREPROD_DEPLOY_ENABLED` revenue à `false` (confirmé par l'opérateur le 28/11).
+  - **Restent ouverts** : `/print/dmp` en navigateur depuis une IP de recette ; puis gestes de recette et **100 cas**
+    (registre vide).
