@@ -392,4 +392,25 @@ describe.skipIf(!HAS_INFRA)('RDV & téléconsultation (intégration)', () => {
       await app.prisma.user.update({ where: { id: doctorUser.userId }, data: { status: 'ACTIVE' } });
     }
   });
+  it('téléconsultation : réservée aux médecins PRO, signalée dans l\'annuaire (revue M4)', async () => {
+    const free = await app.prisma.user.create({
+      data: { phone: '+2290190777001', role: 'MEDECIN', status: 'ACTIVE', lang: 'FR', profile: { create: { firstName: 'Libre', lastName: 'F' } }, doctor: { create: { speciality: 'Généraliste', licenseNumber: 'BJ-MED-7777', consultFee: 2000, slotDuration: 30, verifiedAt: new Date() } } },
+      include: { doctor: true },
+    });
+    try {
+      const at = new Date(Date.now() + 41 * 24 * 3600_000);
+      const tele = await app.inject({ method: 'POST', url: '/api/v1/appointments', headers: auth(patientToken), payload: { doctorId: free.doctor!.id, type: 'TELECONSULTATION', scheduledAt: at.toISOString() } });
+      expect(tele.statusCode).toBe(400);
+      const physical = await app.inject({ method: 'POST', url: '/api/v1/appointments', headers: auth(patientToken), payload: { doctorId: free.doctor!.id, type: 'PHYSICAL', scheduledAt: at.toISOString() } });
+      expect(physical.statusCode).toBe(201);
+
+      const freeDetail = await app.inject({ method: 'GET', url: `/api/v1/professionals/${free.doctor!.id}`, headers: auth(patientToken) });
+      expect(freeDetail.json().teleconsultation).toBe(false);
+      const proDetail = await app.inject({ method: 'GET', url: `/api/v1/professionals/${doctorId}`, headers: auth(patientToken) });
+      expect(proDetail.json().teleconsultation).toBe(true);
+    } finally {
+      await app.prisma.appointment.deleteMany({ where: { doctorId: free.doctor!.id } });
+      await app.prisma.user.delete({ where: { id: free.id } });
+    }
+  });
 });

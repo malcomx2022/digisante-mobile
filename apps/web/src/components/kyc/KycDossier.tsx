@@ -7,6 +7,7 @@ import { Badge, Button, CardPagne } from '@/components/ui';
 import { ErrorState, Loading } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { ApiRequestError, get, getBlob, post } from '@/lib/api/client';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/useApi';
 import { fileToBase64 } from '@/lib/file';
 
@@ -14,6 +15,12 @@ interface Submission {
   id: string;
   status: string;
   documents: { id: string; type: string; verified: boolean; fileName?: string | null }[];
+  /** Motif d'un refus (REJECTED). */
+  rejectionReason?: string | null;
+  /** Revues, la plus récente d'abord : la note d'une demande de correction s'affiche. */
+  reviews?: { decision: string; notes: string | null }[];
+  /** Habilitation courante du compte (badge `verifiedAt`), indépendante du dernier dossier. */
+  accountVerified?: boolean;
 }
 
 const FILL: Record<string, string> = {
@@ -109,11 +116,29 @@ export function KycDossier({
   async function submit() {
     if (busy) return; // anti-double-clic
     setBusy(true);
+    setUploadError(null);
     try {
       await post('/kyc/submit');
       setTick((x) => x + 1);
-    } catch {
-      /* feedback : l'état est rafraîchi ; le statut reflètera l'échec côté serveur */
+    } catch (e) {
+      setUploadError(apiErrorMessage(e, t('auth.error')));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Nouveau dossier (revue K1, 29/11/2026) : après un refus, ou quand un dossier approuvé
+  // avant la vérification des officines ne vaut plus habilitation. Le serveur crée un
+  // dossier vierge (POST /kyc) que `GET /kyc/me` renvoie ensuite (le plus récent).
+  async function reopen() {
+    if (busy) return;
+    setBusy(true);
+    setUploadError(null);
+    try {
+      await post('/kyc');
+      setTick((x) => x + 1);
+    } catch (e) {
+      setUploadError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(false);
     }
@@ -135,6 +160,20 @@ export function KycDossier({
                 <div className={`h-full ${theme.fill} ${FILL[data.status] ?? 'w-1/4'}`} />
               </div>
               <p className="text-[0.6875rem] text-stone-400 mt-2">{t('kyc.review_delay')}</p>
+              {data.status === 'REJECTED' && data.rejectionReason && (
+                <p className="text-[0.75rem] text-sos-600 font-bold mt-2">{t('kyc.reason', { reason: data.rejectionReason })}</p>
+              )}
+              {data.status === 'NEEDS_REVISION' && data.reviews?.[0]?.notes && (
+                <p className="text-[0.75rem] text-ocre-600 font-bold mt-2">{t('kyc.reason', { reason: data.reviews[0].notes })}</p>
+              )}
+              {(data.status === 'REJECTED' || (data.status === 'APPROVED' && data.accountVerified === false)) && (
+                <div className="mt-3 space-y-2">
+                  {data.status === 'APPROVED' && <p className="text-[0.75rem] text-ocre-600 font-bold">{t('kyc.reopen_needed')}</p>}
+                  <Button variant={theme.button} full onClick={() => void reopen()} disabled={busy}>
+                    {t('kyc.reopen')}
+                  </Button>
+                </div>
+              )}
             </CardPagne>
 
             <CardPagne className="p-4 space-y-2">

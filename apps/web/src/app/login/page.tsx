@@ -80,9 +80,16 @@ export default function LoginPage() {
     return null;
   }
 
-  /** Traduit une erreur API (409/422) en message i18n clair. */
-  function apiErrorMessage(err: unknown): string {
+  /**
+   * Traduit une erreur API en message i18n clair, selon l'étape (revue N3, 29/11/2026) :
+   * le verrou de 30 min, le quota d'envoi (429) et le code refusé (401) affichaient tous
+   * « Une erreur est survenue », sans dire à l'utilisateur d'attendre ni de redemander un code.
+   * Le 401 reste volontairement générique : il ne dit pas si le compte existe ou est suspendu.
+   */
+  function apiErrorMessage(err: unknown, stage: 'send' | 'verify'): string {
     if (err instanceof ApiRequestError) {
+      if (err.status === 429) return stage === 'send' ? t('auth.err_too_many_codes') : t('auth.err_locked');
+      if (err.status === 401 && stage === 'verify') return t('auth.err_code');
       if (err.status === 409) return t('auth.err_conflict');
       if (err.status === 422) return t('auth.err_validation');
     }
@@ -102,7 +109,7 @@ export default function LoginPage() {
       setHint(otp.devCode ? `${t('auth.code_sent')} (dev: ${otp.devCode})` : t('auth.code_sent'));
       setStep('code');
     } catch (err) {
-      setError(apiErrorMessage(err));
+      setError(apiErrorMessage(err, 'send'));
     } finally {
       setBusy(false);
     }
@@ -115,7 +122,7 @@ export default function LoginPage() {
       const user = await verifyOtp(normalizeBeninPhone(phone), code);
       router.replace(spaceFor(user.role));
     } catch (err) {
-      setError(apiErrorMessage(err));
+      setError(apiErrorMessage(err, 'verify'));
     } finally {
       setBusy(false);
     }

@@ -11,6 +11,7 @@ import { badRequest, conflict, forbidden, notFound } from '@/lib/errors.js';
 import * as payments from '@/modules/payments/payments.service.js';
 import { lockFinance } from '@/modules/payments/finance.effects.js';
 import { beninDayStartMs, freeSlots, hasStarted, isFuture, overlaps } from './appointments.rules.js';
+import { proDoctorIds } from '@/modules/subscriptions/subscriptions.rights.js';
 
 const fullName = (p: { firstName: string; lastName: string } | null | undefined) =>
   p ? `${p.firstName} ${p.lastName}`.trim() : '—';
@@ -56,6 +57,11 @@ export async function book(app: FastifyInstance, patientUserId: string, input: B
     // actif. Même message qu'un médecin absent : l'état du compte d'un tiers n'est pas exposé.
     if (!doctor.verifiedAt || doctor.status !== 'ACTIVE' || doctor.role !== 'MEDECIN') {
       throw notFound('Médecin introuvable');
+    }
+    // Revue M4 : une téléconsultation ne se réserve que chez un médecin PRO courant, seul
+    // à pouvoir la démarrer ; sinon le patient payait une consultation impossible à tenir.
+    if (input.type === 'TELECONSULTATION' && !(await proDoctorIds(tx, [doctor.id])).has(doctor.id)) {
+      throw badRequest('Téléconsultation indisponible chez ce médecin : choisissez une consultation au cabinet');
     }
 
     // Fenêtre glissante : inclut aussi un RDV qui commence avant minuit et

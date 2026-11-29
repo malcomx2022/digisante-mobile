@@ -103,6 +103,14 @@ export default function ProDashboard() {
           >
             <span aria-hidden>🧪</span> {t('proresults.title')}
           </Link>
+          {/* Revenus, export CSV et abonnement PRO (revue M12, 29/11/2026) : la page n'était
+              liée que depuis l'agenda, et seulement pour un médecin SANS droits PRO. */}
+          <Link
+            href="/pro/stats"
+            className="flex items-center gap-2 bg-white card-pagne border border-stone-200 px-4 py-3 font-display font-bold text-[0.8125rem] text-indigo-700"
+          >
+            <span aria-hidden>📊</span> {t('pro.stats')}
+          </Link>
           {review.data && (
             <Link
               href="/pro/education"

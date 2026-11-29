@@ -131,7 +131,15 @@ export async function getMySubmission(app: FastifyInstance, userId: string) {
     include: { documents: true, reviews: { orderBy: { createdAt: 'desc' } } },
   });
   if (!submission) throw notFound('Aucun dossier KYC');
-  return submission;
+  // Habilitation COURANTE du compte (revue K1, 29/11/2026) : un dossier APPROVED d'avant la
+  // migration pharmacy_verification ne prouve pas l'habilitation (`verifiedAt` NULL). L'écran
+  // s'en sert pour proposer un nouveau dossier au lieu d'un badge « Approuvé » trompeur.
+  const owner = await app.prisma.user.findUnique({
+    where: { id: userId },
+    select: { doctor: { select: { verifiedAt: true } }, pharmacy: { select: { verifiedAt: true } }, lab: { select: { verifiedAt: true } } },
+  });
+  const accountVerified = Boolean(owner?.doctor?.verifiedAt ?? owner?.pharmacy?.verifiedAt ?? owner?.lab?.verifiedAt);
+  return { ...submission, accountVerified };
 }
 
 /** File d'attente de revue (ADMIN), paginée. */

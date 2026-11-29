@@ -20,6 +20,8 @@ export interface DoctorListItem {
   isVerified: boolean;
   profile: DoctorProfile | null;
   rating: RatingSummary;
+  /** Téléconsultation possible chez ce médecin (droit PRO courant, revue M4). */
+  teleconsultation?: boolean;
 }
 
 export interface DoctorDetail extends DoctorListItem {
