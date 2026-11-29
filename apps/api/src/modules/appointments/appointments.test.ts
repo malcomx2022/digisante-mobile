@@ -376,4 +376,19 @@ describe.skipIf(!HAS_INFRA)('RDV & téléconsultation (intégration)', () => {
     // couvert par les tests DMP) ; ici on vérifie que le texte ne vit pas sur la consultation.
     expect(written.encryptedData ?? written.data).not.toBeNull();
   });
+  it('médecin suspendu : absent de l\'annuaire, non réservable (revue M5)', async () => {
+    const doctorUser = await app.prisma.doctor.findUniqueOrThrow({ where: { id: doctorId }, select: { userId: true } });
+    await app.prisma.user.update({ where: { id: doctorUser.userId }, data: { status: 'SUSPENDED' } });
+    try {
+      // Recherche filtrée : jamais servie par le cache de l'annuaire.
+      const dir = await app.inject({ method: 'GET', url: '/api/v1/professionals?pageSize=100&speciality=G%C3%A9n%C3%A9raliste', headers: auth(patientToken) });
+      expect(dir.statusCode).toBe(200);
+      expect(dir.json().data.some((d: { id: string }) => d.id === doctorId)).toBe(false);
+      const at = new Date(Date.now() + 40 * 24 * 3600_000);
+      const book = await app.inject({ method: 'POST', url: '/api/v1/appointments', headers: auth(patientToken), payload: { doctorId, type: 'PHYSICAL', scheduledAt: at.toISOString() } });
+      expect(book.statusCode).toBe(404);
+    } finally {
+      await app.prisma.user.update({ where: { id: doctorUser.userId }, data: { status: 'ACTIVE' } });
+    }
+  });
 });

@@ -204,6 +204,18 @@ describe.skipIf(!HAS_INFRA)('Audit de release 2026-09 (intégration)', () => {
     expect(denied.statusCode).toBe(403);
     const ok = await app.inject({ method: 'POST', url: '/api/v1/reminders', headers: auth(tokens.care), payload });
     expect(ok.statusCode).toBe(201);
+    // Acte du médecin tracé, sans le texte du rappel.
+    const audit = await app.prisma.auditLog.findFirst({ where: { action: 'REMINDER_CREATE', targetId: patientUserId }, orderBy: { createdAt: 'desc' } });
+    expect(audit?.meta).toEqual({ notificationId: ok.json().id });
+  });
+
+  it('rappel programmé : type à gabarit officiel et push à texte libre refusés (revue E3)', async () => {
+    const base = { title: 'Paiement confirmé', body: 'Texte libre', scheduledAt: new Date(Date.now() + 3600_000).toISOString() };
+    for (const extra of [{ type: 'PAYMENT_CONFIRMED' }, { type: 'SOS_ALERT' }, { channel: 'PUSH_FCM' }]) {
+      const res = await app.inject({ method: 'POST', url: '/api/v1/reminders', headers: auth(tokens.patient), payload: { ...base, ...extra } });
+      expect(res.statusCode).toBe(422);
+    }
+    expect(await app.prisma.notification.count({ where: { recipientId: patientUserId, type: { in: ['PAYMENT_CONFIRMED', 'SOS_ALERT'] } } })).toBe(0);
   });
 
   // ── DMP ──

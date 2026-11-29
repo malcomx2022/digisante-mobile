@@ -152,10 +152,11 @@ describe.skipIf(!HAS_INFRA)('Admin — diffusion / veille sanitaire (intégratio
     expect(await app.prisma.notification.count({ where: { recipientId: adminIds[1], channel: 'EMAIL' } })).toBe(0);
 
     // Dispatch : le canal EMAIL passe par Resend (stub sans clé ici) et la ligne est tracée.
+    // Revue N1 (29/11) : le stub ne délivre rien → FAILED, jamais présenté comme envoyé.
     const { dispatchPending } = await import('@/modules/notifications/notifications.service.js');
     await dispatchPending(app, 500);
     const after = await app.prisma.notification.findUnique({ where: { id: mine!.id } });
-    expect(after?.status).toBe('SENT');
+    expect(after?.status).toBe('FAILED');
     expect(after?.sentAt).not.toBeNull();
   });
 

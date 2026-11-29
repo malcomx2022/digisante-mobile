@@ -9,7 +9,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
 import { writeAudit } from '@/lib/audit.js';
-import { forbidden, notFound } from '@/lib/errors.js';
+import { badRequest, forbidden, notFound } from '@/lib/errors.js';
 import { paginate } from '@/lib/http.js';
 import { zParse } from '@/lib/validation.js';
 
@@ -71,15 +71,22 @@ export default async function adminUsersRoutes(app: FastifyInstance) {
 
   app.post('/users/:id/activate', withScope('users:write'), async (request) => {
     const { id } = zParse(idParams, request.params);
-    const user = await app.prisma.user.findUnique({ where: { id }, select: { id: true, role: true } });
+    const user = await app.prisma.user.findUnique({ where: { id }, select: { id: true, role: true, deletedAt: true } });
     if (!user) throw notFound('Utilisateur introuvable');
+    // Effacement APDP (`deletedAt`) : la fermeture est définitive. Réactiver rendrait le
+    // compte anonymisé utilisable par une ancienne session (refresh encore valide) et
+    // destinataire des campagnes. Revue fonctionnelle A1 (29/11/2026).
+    if (user.deletedAt) throw badRequest('Compte effacé : réactivation impossible');
     // Les comptes ADMIN se gèrent par /admin/admins (scope admin:manage, garde-fous
     // anti-verrouillage) : `users:write` ne doit pas permettre de réactiver un
     // SUPER_ADMIN, ni soi-même.
     if (user.role === 'ADMIN' || id === request.user.sub) {
       throw forbidden('Compte administrateur : gérer via la console des administrateurs');
     }
-    const updated = await app.prisma.user.update({ where: { id }, data: { status: 'ACTIVE' }, select: { id: true, status: true } });
+    // Transition gardée : un effacement exécuté entre la lecture et l'écriture l'emporte.
+    const done = await app.prisma.user.updateMany({ where: { id, deletedAt: null }, data: { status: 'ACTIVE' } });
+    if (done.count !== 1) throw badRequest('Compte effacé : réactivation impossible');
+    const updated = { id, status: 'ACTIVE' as const };
     await writeAudit(app.prisma, { action: 'USER_ACTIVATE', actorId: request.user.sub, targetId: id, ip: request.ip });
     return updated;
   });

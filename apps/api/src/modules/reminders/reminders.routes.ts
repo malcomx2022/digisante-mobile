@@ -4,11 +4,11 @@
 // Notification (scheduledAt). L'envoi multicanal dans la langue du destinataire
 // est branché en P4.2 (module notifications). L'observance s'appuiera sur readAt.
 // ─────────────────────────────────────────────────────────────
-import { NOTIFICATION_CHANNELS, NOTIFICATION_TYPES } from '@digisante/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
-import { badRequest, forbidden, unauthorized } from '@/lib/errors.js';
+import { writeAudit } from '@/lib/audit.js';
+import { forbidden, unauthorized } from '@/lib/errors.js';
 import { requireRole } from '@/lib/rbac.js';
 import { zParse } from '@/lib/validation.js';
 import { isValidServiceToken } from '@/lib/service-token.js';
@@ -17,8 +17,13 @@ import * as med from './reminders.medication.js';
 
 const createSchema = z.object({
   recipientId: z.string().cuid().optional(), // par défaut : soi-même
-  type: z.enum(NOTIFICATION_TYPES).default('SYSTEM'),
-  channel: z.enum(NOTIFICATION_CHANNELS).default('IN_APP'),
+  // Revue fonctionnelle E3 (29/11/2026) : un rappel programmé porte un texte LIBRE.
+  // - type SYSTEM seul : un type à gabarit (PAYMENT_CONFIRMED, SOS_ALERT, LAB_RESULT…)
+  //   ferait afficher un message officiel (« Paiement confirmé ») que personne n'a émis ;
+  // - canal IN_APP seul : en PUSH_FCM le texte libre s'afficherait en clair sur l'écran
+  //   verrouillé (§4). La notification in-app reçoit déjà le miroir push GÉNÉRIQUE.
+  type: z.literal('SYSTEM').default('SYSTEM'),
+  channel: z.literal('IN_APP').default('IN_APP'),
   title: z.string().trim().min(1).max(160),
   body: z.string().trim().min(1).max(1000),
   scheduledAt: z.coerce.date(),
@@ -39,13 +44,8 @@ export default async function remindersRoutes(app: FastifyInstance) {
   app.post('/', authed, async (request, reply) => {
     const input = zParse(createSchema, request.body);
     const recipientId = input.recipientId ?? request.user.sub;
-    // Canal : le titre et le texte sont LIBRES. Sur SMS/e-mail ils partiraient depuis
-    // l'expéditeur officiel de la plateforme (hameçonnage « DigiSanté : confirmez
-    // votre paiement… », coût SMS) → notification dans l'application ou push seulement.
-    if (input.channel === 'SMS_TWILIO' || input.channel === 'EMAIL') {
-      throw badRequest('Canal non autorisé pour un rappel programmé (IN_APP ou PUSH_FCM)');
-    }
-    if (recipientId !== request.user.sub) {
+    const forOther = recipientId !== request.user.sub;
+    if (forOther) {
       if (request.user.role !== 'MEDECIN') throw forbidden('Seul un médecin peut programmer un rappel pour autrui');
       // Pour autrui : médecin vérifié, destinataire = UN DE SES PATIENTS.
       const patient = await app.prisma.patient.findUnique({ where: { userId: recipientId }, select: { id: true } });
@@ -63,6 +63,10 @@ export default async function remindersRoutes(app: FastifyInstance) {
         scheduledAt: input.scheduledAt,
       },
     });
+    // Rappel pour un patient : acte du médecin traçé (identifiants seulement, jamais le texte).
+    if (forOther) {
+      await writeAudit(app.prisma, { action: 'REMINDER_CREATE', actorId: request.user.sub, targetId: recipientId, ip: request.ip, meta: { notificationId: reminder.id } });
+    }
     return reply.code(201).send(reminder);
   });
 

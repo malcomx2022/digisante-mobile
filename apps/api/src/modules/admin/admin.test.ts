@@ -248,6 +248,24 @@ describe.skipIf(!HAS_INFRA)('Admin RBAC (intégration)', () => {
     expect(Array.isArray(body.events24h)).toBe(true);
     expect(body.events24h.length).toBeGreaterThan(0);
 
+    // Revue fonctionnelle A5 (29/11) : même périmètre que la réconciliation et que Finances.
+    // Un PROCESSING ancien (webhook final manquant) compte ; un récent ou sans id fournisseur, non.
+    const old = new Date(Date.now() - 2 * 3600_000);
+    const fixtures = await Promise.all([
+      { status: 'PROCESSING' as const, createdAt: old, fedapayId: 'ops-a5-processing' },
+      { status: 'PENDING' as const, createdAt: old, fedapayId: 'ops-a5-pending' },
+      { status: 'PROCESSING' as const, createdAt: new Date(), fedapayId: 'ops-a5-recent' },
+    ].map((data) => app.prisma.payment.create({
+      data: { userId: promotedUserId, type: 'CONSULTATION', method: 'MTN_MOMO', amount: 100, ...data },
+      select: { id: true },
+    })));
+    try {
+      const refreshed = await app.inject({ method: 'GET', url: '/api/v1/admin/ops/health', headers: auth(superToken) });
+      expect(refreshed.json().jobs.reconciliationBacklog).toBe(body.jobs.reconciliationBacklog + 2);
+    } finally {
+      await app.prisma.payment.deleteMany({ where: { id: { in: fixtures.map((p) => p.id) } } });
+    }
+
     // MODERATION n'a pas ops:read → 403.
     const modToken = app.jwt.sign({ sub: promotedUserId, role: 'ADMIN' }, { expiresIn: '15m' });
     const denied = await app.inject({ method: 'GET', url: '/api/v1/admin/ops/health', headers: auth(modToken) });

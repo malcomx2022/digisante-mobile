@@ -67,8 +67,11 @@ describe.skipIf(!HAS_INFRA)('Chat (intégration)', () => {
       consultFee: 5000,
     });
     doctorToken = doctor.accessToken;
-    doctorId = (await app.prisma.doctor.findUniqueOrThrow({
+    // Médecin vérifié par le KYC : seul un médecin vérifié et actif peut être sollicité
+    // par un patient dans un NOUVEAU fil (revue M5, 29/11/2026).
+    doctorId = (await app.prisma.doctor.update({
       where: { userId: doctor.userId },
+      data: { verifiedAt: new Date() },
       select: { id: true },
     })).id;
   });

@@ -56,7 +56,9 @@ export default async function professionalsRoutes(app: FastifyInstance) {
     const q = zParse(listSchema, request.query);
 
     const build = async () => {
-      const and: Prisma.DoctorWhereInput[] = [{ verifiedAt: { not: null } }];
+      // Vérifié ET compte actif (revue M5, 29/11) : un médecin suspendu ne doit plus être
+      // proposé à la réservation.
+      const and: Prisma.DoctorWhereInput[] = [{ verifiedAt: { not: null } }, { user: { status: 'ACTIVE' } }];
       if (q.speciality) and.push({ speciality: { contains: q.speciality, mode: 'insensitive' } });
       if (q.lang) and.push({ user: { profile: { spokenLangs: { has: q.lang } } } });
       if (q.q) {

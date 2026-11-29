@@ -18,7 +18,8 @@ const idParams = z.object({ id: z.string().cuid() });
 
 const addSubjectSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  birthDate: z.coerce.date(),
+  // Date de naissance plausible (revue E1) : ni future, ni avant 1900.
+  birthDate: z.coerce.date().min(new Date('1900-01-01')).refine((d) => d.getTime() <= Date.now(), 'Date de naissance dans le futur'),
   isSelf: z.boolean().optional(),
 });
 

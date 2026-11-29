@@ -109,13 +109,24 @@ export async function dispatchPending(app: FastifyInstance, limit = 100) {
   let failed = 0;
 
   for (const n of ordered) {
+    // Prise ATOMIQUE de la notification (revue fonctionnelle, 29/11/2026) : deux dispatchs
+    // qui se chevauchent (cron toutes les 2 min, lot lent) ne l'envoient plus deux fois.
+    // Seule l'exécution qui fait passer PENDING → SENT la délivre.
+    const claimed = await app.prisma.notification.updateMany({
+      where: { id: n.id, status: 'PENDING' },
+      data: { status: 'SENT', sentAt: now },
+    });
+    if (claimed.count !== 1) continue;
     try {
       const delivered = await deliver(app, n);
+      // Revue N1 : un envoi non délivré (Twilio/FCM/Resend en échec ou non configuré, pas de
+      // jeton push) est FAILED, visible dans Ops — il n'est plus confondu avec un envoi réussi.
       await app.prisma.notification.update({
         where: { id: n.id },
-        data: { status: delivered ? 'DELIVERED' : 'SENT', sentAt: now },
+        data: { status: delivered ? 'DELIVERED' : 'FAILED' },
       });
-      sent += 1;
+      if (delivered) sent += 1;
+      else failed += 1;
     } catch (err) {
       app.log.error({ err, id: n.id }, 'échec de dispatch de notification');
       await app.prisma.notification.update({ where: { id: n.id }, data: { status: 'FAILED' } });

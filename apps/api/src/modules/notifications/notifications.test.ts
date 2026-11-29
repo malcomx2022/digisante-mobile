@@ -54,8 +54,25 @@ describe.skipIf(!HAS_INFRA)('Notifications (intégration)', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().processed).toBeGreaterThanOrEqual(3);
 
-    const after = await app.prisma.notification.findMany({ where: { id: { in: ids } }, select: { status: true } });
+    const after = await app.prisma.notification.findMany({ where: { id: { in: ids } }, select: { id: true, status: true } });
     expect(after.every((n) => n.status !== 'PENDING')).toBe(true);
+    // Revue N1 : in-app délivrée ; SMS et push sans fournisseur configuré (stub) ni jeton
+    // FCM ne sont PAS délivrés → FAILED, jamais présentés comme envoyés.
+    const statusOf = (id: string) => after.find((n) => n.id === id)?.status;
+    expect(statusOf(ids[0]!)).toBe('DELIVERED');
+    expect(statusOf(ids[1]!)).toBe('FAILED');
+    expect(statusOf(ids[2]!)).toBe('FAILED');
+  });
+
+  it('dispatch concurrent : une notification n\'est délivrée qu\'une fois (prise atomique)', async () => {
+    const n = await app.prisma.notification.create({
+      data: { recipientId: userId, type: 'APPOINTMENT_REMINDER', channel: 'IN_APP', title: 'RDV', body: 'concurrence', status: 'PENDING' },
+    });
+    ids.push(n.id);
+    const { dispatchPending } = await import('./notifications.service.js');
+    const results = await Promise.all([dispatchPending(app), dispatchPending(app), dispatchPending(app)]);
+    expect(results.reduce((sum, r) => sum + r.sent, 0)).toBe(1);
+    expect((await app.prisma.notification.findUniqueOrThrow({ where: { id: n.id } })).status).toBe('DELIVERED');
   });
 
   it('liste + marquage comme lue', async () => {
