@@ -1158,6 +1158,10 @@ const fr: Messages = {
   'pro.entry_note': 'Note clinique',
   'pro.entry_save': 'Enregistrer l’entrée',
   'pro.entry_saved': 'Entrée ajoutée au dossier du patient.',
+  'pro.lab_order_title': 'Prescrire une analyse',
+  'pro.lab_order_test': 'Analyse demandée (ex. glycémie à jeun)',
+  'pro.lab_order_submit': 'Envoyer la demande aux laboratoires',
+  'pro.lab_order_sent': 'Demande envoyée : un laboratoire vérifié la prendra en charge.',
   'chat.empty': 'Aucun message pour l’instant',
   'pro.no_patient_title': 'Aucun patient sélectionné',
   'pro.no_patient_desc':
@@ -1778,6 +1782,10 @@ const en: Messages = {
   'pro.entry_note': 'Clinical note',
   'pro.entry_save': 'Save entry',
   'pro.entry_saved': 'Entry added to the patient’s record.',
+  'pro.lab_order_title': 'Order a lab test',
+  'pro.lab_order_test': 'Requested test (e.g. fasting glucose)',
+  'pro.lab_order_submit': 'Send the request to laboratories',
+  'pro.lab_order_sent': 'Request sent: a verified laboratory will take it on.',
   'chat.empty': 'No messages yet',
   'pro.no_patient_title': 'No patient selected',
   'pro.no_patient_desc':
