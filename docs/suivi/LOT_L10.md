@@ -4,11 +4,11 @@
 > Base main `a3f80a159683a217eeac6b961249b31df97e8aee`, PR #189 fusionnée à 09:32:49 UTC /10:32:49 Africa/Lagos. CI main [37757404974](https://github.com/malcomx2022/digisante-mobile/actions/runs/37757404974) réussie sur ce SHA exact, build-and-test/e2e réussis et deploy ignoré.
 > Statut : **OUTILLAGE CANDIDAT VALIDÉ LOCALEMENT — L10 réel ouvert**. Porteur : préparer l’outillage, accès à fournir ultérieurement. Aucun VPS/domaine/compte fournisseur ou réception/crons/sauvegarde cible attestés. PR/CI finale à vérifier ; aucun merge/deploy automatique.
 
-> **État courant (28/11/2026) — lire d'abord.** L'en-tête ci-dessus date du 8 octobre et n'est plus à jour ; les
-> sections suivent l'ordre chronologique et chacune décrit l'état **à sa date**. Aujourd'hui : candidate
-> **`0c2a4017e55d3dd97872fe159629c5b17c3e33bf`** (CI `main` 44531088223), **déployée en préproduction le 19/11/2026**
-> sur l'hôte IONOS partagé, maintenance conservée ; registre L10 vide (**0/100 cas**) ; gestes de recette en cours.
-> Production toujours en `ec6b0dc` sous maintenance. Détail : sections « Candidate `0c2a401` déclarée » et suivantes.
+> **État courant (29/11/2026) — lire d'abord.** L'en-tête ci-dessus date du 8 octobre et n'est plus à jour ; les
+> sections suivent l'ordre chronologique et chacune décrit l'état **à sa date**. Aujourd'hui : candidate déclarée
+> **`bf828cf0f188b2386b81a52ccb80cccc942bc592`** (CI `main` 46252210807), **non déployée** ; la préproduction tourne
+> toujours en `0c2a401` (déployée le 19/11), maintenance conservée ; registre L10 vide (**0/100 cas**). Production
+> toujours en `ec6b0dc` sous maintenance. Détail : section « Candidate `bf828cf` déclarée ».
 
 ## Reprise Claude Code
 
@@ -406,3 +406,36 @@ La nouvelle candidate est la tête de `main` après #264 : `0c2a4017e55d3dd97872
     capture du 28/11 à 19:04 conservée par l'opérateur, hors registre. SUBSCRIPTION-A1 et A11 sont jouables en l'état.
   - **Restent à faire** : **100 cas** (registre vide), en commençant par l'infrastructure (I3 à I9) puis
     SUBSCRIPTION-A1 et A11 tant que le médecin est FREE.
+
+## Candidate `bf828cf` déclarée (29 novembre 2026)
+
+`0c2a401` (déployée le 19/11, registre vide, gestes de recette joués ci-dessus) est **périmée** par la fusion de **#271**
+(lot de correction « b » de la revue fonctionnelle du 29/11, `docs/REVUE_Fonctionnelle_Routes_2026-11.md` §6) : code API
+et web, **2 migrations additives** (36 → 38), campagne L9-2026-11-29 ouverte (instantané `a6bd7a2f…`). Aucun fichier
+d'infrastructure, d'outillage de préproduction ni de workflow ne change : instantané L10 `fa6875c4…` inchangé.
+
+| Candidate | Déploiement préprod | Registre | Gate |
+|---|---|---|---|
+| `bf828cf0f188b2386b81a52ccb80cccc942bc592` | **Non déployée.** Procédure : `PLAN_Deploiement_Preprod_2026-11-08.md` §3 ter (sauvegarde obligatoire avant migration, copie root préprod recommandée, workflow, `verify_deploy.sh` ligne migrations 38/38) | `evidence.json` : bloc candidat + CI 46252210807, `records: []` (rien à archiver : aucun record sur `0c2a401`) | `CANDIDATE_SHA=bf828cf… pnpm preprod:qualify` code 0 ; `preprod:check` vert, instantané L10 `fa6875c4…` ; `preprod:gate --expected-sha bf828cf…` code 1 : bloc candidat accepté, **100 points ouverts** |
+
+- **Ce que la base garde** : les gestes faits sur `0c2a401` portent sur des données qui survivent au déploiement
+  (acceptation des CGU — `TERMS_VERSION` inchangée —, 5 assureurs, couverture déclarée, entrée DMP). Ils ne sont pas
+  des cas du registre ; les constats d'écran sont à refaire seulement là où le code a changé (ci-dessous).
+- **Anomalies de recette corrigées par #271** (à reconstater sur `bf828cf`) :
+  - message du verrou OTP : `/login` affiche désormais le verrou (429) et le code incorrect (401) ;
+  - KYC : un dossier `APPROVED` qui ne vaut plus habilitation peut être rouvert depuis l'écran (`accountVerified`), ce qui
+    couvre la lacune pharmacie relevée le 28/11 (à contrôler en L11, aucune pharmacie en préproduction).
+- **Gestes de recette induits** (hors registre, sans l'élargir) :
+  - SOS sans position (géolocalisation refusée) : alerte créée, SMS du contact sans coordonnées ;
+  - médecin FREE : la téléconsultation n'est ni proposée ni réservable chez lui, la consultation au cabinet l'est ;
+  - annulation d'un rendez-vous par le médecin depuis `/pro/agenda` ;
+  - paiement Mobile Money échoué puis nouveau paiement du même rendez-vous (selon S1/S9) ;
+  - laboratoire, valeurs critiques et prescription d'analyse : aucun compte laboratoire en préproduction → recette
+    7 rôles (L11).
+- **Non vérifié** : le commentaire de la migration `20261129110000_lab_result_encrypted` renvoie à un script de
+  rescellement des résultats historiques en clair, **qui n'existe pas**. Sans laboratoire, la préproduction n'a pas de
+  ligne concernée (à relever avant migration, plan §3 ter point 3) ; la production est à contrôler en L11 avant toute
+  décision.
+- **Restent ouverts** : précisions de l'opérateur sur l'affichage de la couverture AAB et l'isolement OTP par IP
+  (relevé du 28/11) ; déploiement de `bf828cf` ; **100 cas** (I3 à I9 d'abord, puis SUBSCRIPTION-A1 et A11 tant que le
+  médecin est FREE) ; relecture native de la campagne L9-2026-11-29 (34 clés par langue, 0 critique).

@@ -8,9 +8,9 @@
 | Point | Décision / état |
 |---|---|
 | Version à déployer | **`main` après fusion de la PR #228** (décision du porteur du 08/11/2026) : la recette L10 se fait une seule fois sur la configuration visée pour la production. **Mise à jour du 17/11/2026** : la candidate devient la tête de `main` après #260 (voir ligne suivante). |
-| SHA candidat | **`0c2a4017e55d3dd97872fe159629c5b17c3e33bf`** = `main` après #264 (19/11/2026) ; CI `main` run 44531088223, qualifiée par `preprod:qualify` le 19/11/2026 (code 0). Elle remplace `e959db1` (déployée le 17/11, PV signé le 19/11 : A = GO, B = NO-GO, 0/100 cas), **périmée** par #262 (instantané L10 `fa6875c4…`) et #264. `e959db1` remplaçait elle-même `8ed7e540` (fusion de #228, run 42442126623), **périmée** : l'instantané L10 a changé depuis (`5e697e2` installation de Chromium en CI, `395a849` entrées cron de la purge D-8). |
+| SHA candidat | **`bf828cf0f188b2386b81a52ccb80cccc942bc592`** = `main` après #271 (29/11/2026, lot de correction de la revue fonctionnelle) ; CI `main` run 46252210807, qualifiée par `preprod:qualify` le 29/11/2026 (code 0). Elle remplace `0c2a401` (déployée le 19/11, 0/100 cas, gestes de recette joués), **périmée** par #271 (code, 2 migrations). Historique : `0c2a401` remplaçait `e959db1` (déployée le 17/11, PV signé le 19/11 : A = GO, B = NO-GO), périmée par #262 et #264 ; `e959db1` remplaçait `8ed7e540` (fusion de #228, run 42442126623), périmée par `5e697e2` et `395a849`. |
 | Qualification | CI `main` réussie sur ce SHA exact, jobs `build-and-test` **et** `e2e` (`pnpm preprod:qualify` avec `CANDIDATE_SHA`, ou étape de garde du workflow `preproduction.yml`). |
-| Version en service | `e959db1` (déployée le 17/11/2026, `deploy_history` 20:56:35 SUCCESS), **sous maintenance**, 0 preuve enregistrée. Avant elle, `ace0c689` (recette abandonnée le 08/11). Aucune preuve ne se transfère (§6). |
+| Version en service | `0c2a401` (déployée le 19/11/2026, `deploy_history` 16:15:46 SUCCESS), **sous maintenance**, 0 preuve enregistrée. Avant elle, `e959db1` (17/11) et `ace0c689` (recette abandonnée le 08/11). Aucune preuve ne se transfère (§6). |
 | Prérequis bloquant | CI de la PR #228 verte, puis fusion par le porteur. |
 
 ## 1. Ce qui change depuis `ace0c689`
@@ -202,6 +202,40 @@ Retour arrière : sans migration, revenir à `e959db1` se fait par `deploy.sh` v
 `DEPLOY_ALLOW_ROLLBACK=1`, sans restauration de base. Les copies root peuvent rester au nouveau SHA (`verify_deploy.sh`
 ne sert qu'à la main).
 
+## 3 ter. Redéploiement de `bf828cf` sur la préproduction en `0c2a401` (29/11/2026)
+
+Même allègement que le §3 bis, avec une différence : **2 migrations additives** cette fois. Aucun fichier sous `infra/`,
+`scripts/infra/`, `scripts/preproduction/` ni `.github/` ne change entre `0c2a401` et `bf828cf` (contrôlé par
+`git diff --stat`) : rôle PG, ACL Valkey, Nginx, crontab, `.env` et copies root restent ceux du 19/11.
+
+Migrations appliquées par `migrate deploy` (36 → 38, sous le propriétaire, puis bloc `runtime-grants.sql`) :
+- `20261129100000_sos_optional_location` : `sos_alerts.latitude` / `longitude` deviennent facultatives ;
+- `20261129110000_lab_result_encrypted` : `lab_results.values` facultative, colonnes `encryptedValues` et
+  `encryptedInterpretation` ajoutées. Aucune ligne modifiée. ⚠️ Le commentaire SQL évoque un « script dédié » de
+  rescellement : **il n'existe pas**. Les lignes historiques en clair restent lisibles par le code. La préproduction n'a
+  aucun laboratoire, donc normalement aucune ligne : le vérifier (point 3 ci-dessous).
+
+| §3 | Pour `bf828cf` |
+|---|---|
+| 1. Maintenance | Revérifier (403 depuis une IP hors liste). |
+| 2. Crons suspendus | **Oui**, par copie horodatée (`install`, procédure corrigée du §3 point 2), heure consignée. |
+| 3. Sauvegarde avant | **Oui, obligatoire** : trio + `check-backup.mjs` code 0 + copie R2. C'est le seul retour arrière après migration. Relever aussi, en lecture `postgres` : `SELECT count(*) FROM lab_results;` (attendu 0) et `SELECT count(*) FROM sos_alerts;`. |
+| 4. Copie root préprod | **Recommandée** au nouveau SHA (sinon `verify_deploy.sh` signale un WARN « installés au SHA 0c2a401 », 0 fichier différent). |
+| 4 b. Copie root prod | **Pas nécessaire** : aucun script lancé par le cron de production ne change. Si elle est faite, même procédure qu'au §3. |
+| 5. Provisioning | **Rien à appliquer.** Constat au point 8 par `--verify`. |
+| 6. `.env` | Inchangé. |
+| 7. Déploiement | Workflow « Préproduction L10 (manuelle) », `sha=bf828cf0f188b2386b81a52ccb80cccc942bc592`, `maintenance_confirmed=true`, `PREPROD_DEPLOY_ENABLED=true` le temps de la fenêtre. Attendu : `0c2a4017… -> bf828cf0… status=SUCCESS stage=complete`, stades `migrate` et `grants` passés. |
+| 8. Vérifications | `--verify` 0 FAIL ; `verify_deploy.sh` sans `--run-jobs` : ligne migrations **38 terminées**, 0 en attente / en échec / inconnue. `/showcase` 404, nonce CSP renouvelé. |
+| 9. Sauvegarde après | **Oui**, trio + `check-backup.mjs` + copie R2. |
+| 10. Reprise des crons | **Oui** par `install -o root -g root -m 0644`, puis `ls -l /etc/cron.d/digisante-preprod` (fichier ordinaire) et observation d'une exécution de chaque tâche. |
+| 11. Fermeture | `PREPROD_DEPLOY_ENABLED=false` ; maintenance **laissée**. |
+
+Mémoire (P5) : arrêter la production DigiSanté pendant le build (`sudo -u digisante pm2 stop all`), puis la relancer.
+
+Retour arrière : les deux migrations ne font qu'assouplir des contraintes et ajouter des colonnes ; `0c2a401` les ignore
+tant qu'aucune alerte SOS sans position ni aucun résultat scellé n'existe. Après une telle écriture, revenir à `0c2a401`
+casserait la lecture de ces lignes : **restaurer le trio d'avant** plutôt que `DEPLOY_ALLOW_ROLLBACK=1`.
+
 ## 4. Retour arrière
 
 - **Échec avant migration** : `deploy.sh` s'arrête sans rollback automatique. Corriger et relancer sur le même SHA.
@@ -245,7 +279,13 @@ Fait le 08/11/2026 après la fusion de #228 :
    44531088223, `preprod:qualify` code 0) ; instantané L10 `fa6875c4…` (`preprod:check` vert) ;
    `preprod:gate --expected-sha 0c2a401…` : bloc candidat accepté, **100 points ouverts**.
 
-Aucune preuve de `ace0c689` ni de `e959db1` ne se transfère : les **100 cas** se rejouent sur la nouvelle candidate.
+6. ✅ **29/11/2026** : `0c2a401` déployée le 19/11, gestes de recette joués (CGU, assureurs insérés, export DMP, verrou
+   OTP) puis périmée par #271. Registre vide, rien à archiver. Bloc candidat remplacé par
+   `bf828cf0f188b2386b81a52ccb80cccc942bc592` (CI `main` run 46252210807, `preprod:qualify` code 0) ; instantané L10
+   `fa6875c4…` inchangé (`preprod:check` vert) ; `preprod:gate --expected-sha bf828cf…` : bloc candidat accepté,
+   **100 points ouverts**.
+
+Aucune preuve de `ace0c689`, de `e959db1` ni de `0c2a401` ne se transfère : les **100 cas** se rejouent sur la nouvelle candidate.
 
 Points à observer en plus des 100 cas, sans élargir le registre sans décision du porteur :
 - **CSP à nonce** sur Android ancien, iPhone et WebView, Daily et FCM compris, ainsi que le shell hors ligne ;
