@@ -14,6 +14,7 @@ import { requireRole } from '@/lib/rbac.js';
 import { zParse } from '@/lib/validation.js';
 import * as reviews from './professionals.reviews.js';
 import * as finance from '@/modules/payments/finance.service.js';
+import { proDoctorIds } from '@/modules/subscriptions/subscriptions.rights.js';
 
 // ── Cache de l'annuaire (endpoint patient le plus sollicité : 3 requêtes DB/hit) ──
 // Uniquement les pages de NAVIGATION (sans filtre libre) : les valeurs de `q`/
@@ -56,7 +57,9 @@ export default async function professionalsRoutes(app: FastifyInstance) {
     const q = zParse(listSchema, request.query);
 
     const build = async () => {
-      const and: Prisma.DoctorWhereInput[] = [{ verifiedAt: { not: null } }];
+      // Vérifié ET compte actif (revue M5, 29/11) : un médecin suspendu ne doit plus être
+      // proposé à la réservation.
+      const and: Prisma.DoctorWhereInput[] = [{ verifiedAt: { not: null } }, { user: { status: 'ACTIVE' } }];
       if (q.speciality) and.push({ speciality: { contains: q.speciality, mode: 'insensitive' } });
       if (q.lang) and.push({ user: { profile: { spokenLangs: { has: q.lang } } } });
       if (q.q) {
@@ -84,6 +87,8 @@ export default async function professionalsRoutes(app: FastifyInstance) {
         app.prisma.doctor.count({ where }),
       ]);
       const ratings = await reviews.ratingByDoctor(app, items.map((d) => d.id));
+      // Téléconsultation proposée seulement chez un médecin PRO courant (revue M4).
+      const pro = await proDoctorIds(app.prisma, items.map((d) => d.id));
       const data = items.map((d) => ({
         id: d.id,
         speciality: d.speciality,
@@ -91,6 +96,7 @@ export default async function professionalsRoutes(app: FastifyInstance) {
         isVerified: true,
         profile: d.user.profile,
         rating: ratings.get(d.id) ?? { average: null, count: 0 },
+        teleconsultation: pro.has(d.id),
       }));
       return paginate(data, total, q.page, q.pageSize);
     };
@@ -134,6 +140,7 @@ export default async function professionalsRoutes(app: FastifyInstance) {
       lang: user.lang,
       rating: summary,
       canReview,
+      teleconsultation: (await proDoctorIds(app.prisma, [id])).has(id),
     };
   });
 

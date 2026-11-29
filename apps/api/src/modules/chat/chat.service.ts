@@ -113,9 +113,16 @@ export async function getOrCreateThread(app: FastifyInstance, actor: Actor, coun
     if (!existing) await assertCareRelationship(app, actor.sub, patientId);
   } else {
     patientId = await patientIdOf(app, actor.sub);
-    const doctor = await app.prisma.doctor.findUnique({ where: { id: counterpartId }, select: { id: true } });
+    const doctor = await app.prisma.doctor.findUnique({
+      where: { id: counterpartId },
+      select: { id: true, verifiedAt: true, user: { select: { status: true } } },
+    });
     if (!doctor) throw notFound('Médecin introuvable');
     doctorId = doctor.id;
+    // Revue M5 : un fil existant se reprend ; en OUVRIR un nouveau exige un médecin vérifié
+    // et actif (même réponse qu'un médecin absent).
+    const existing = await app.prisma.chatThread.findUnique({ where: { patientId_doctorId: { patientId, doctorId } }, select: { id: true } });
+    if (!existing && (!doctor.verifiedAt || doctor.user.status !== 'ACTIVE')) throw notFound('Médecin introuvable');
   }
 
   const thread = (await app.prisma.chatThread.upsert({

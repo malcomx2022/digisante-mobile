@@ -1,13 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
 
-import { Badge, Button, CardPagne } from '@/components/ui';
+import { Badge, CardPagne } from '@/components/ui';
 import { SpaceHeader } from '@/components/ui/SpaceHeader';
 import { ErrorState, Loading , SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
-import { get, post } from '@/lib/api/client';
+import { get } from '@/lib/api/client';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
 import { formatNumber } from '@/i18n/format';
@@ -37,21 +36,11 @@ function kycName(k: KycItem): string {
 export default function AdminMetrics() {
   const { t } = useLocale();
   const m = useApi<Metrics>(() => get('/admin/metrics'), []);
-  const [tick, setTick] = useState(0);
-  const queue = useApi<Paginated<KycItem>>(() => get('/kyc/submissions?pageSize=10'), [tick]);
-  // Garde in-flight : évite un double-clic = double décision sur la même soumission.
-  const [busyId, setBusyId] = useState<string | null>(null);
-
-  async function review(id: string, decision: 'APPROVED' | 'REJECTED') {
-    if (busyId) return;
-    setBusyId(id);
-    try {
-      await post(`/kyc/submissions/${id}/review`, { decision, notes: decision === 'REJECTED' ? 'Non conforme' : 'OK' }).catch(() => {});
-      setTick((x) => x + 1);
-    } finally {
-      setBusyId(null);
-    }
-  }
+  const queue = useApi<Paginated<KycItem>>(() => get('/kyc/submissions?pageSize=10'), []);
+  // Revue A4 (29/11/2026) : plus de décision KYC en un clic depuis ce tableau de bord. Elle
+  // se prenait sans ouvrir les pièces (le serveur ne les exige pas pour un médecin), sans
+  // confirmation, avec des erreurs avalées et un motif figé envoyé au demandeur. Chaque
+  // dossier renvoie désormais vers l'écran de revue complet (/admin/kyc).
 
   const usersTotal = Object.values(m.data?.users ?? {}).reduce((a, b) => a + b, 0);
   // [valeur, libellé, accent couleur]
@@ -92,7 +81,9 @@ export default function AdminMetrics() {
             </Link>
           </div>
           {queue.loading && <SkeletonCards label={t('common.loading')} />}
-          {!queue.loading && items.length === 0 && <p className="text-[0.8125rem] text-stone-400">{t('common.empty')}</p>}
+          {/* Sans le scope kyc:review, la file répond 403 : ne pas l'afficher comme « vide ». */}
+          {queue.error && <ErrorState label={t('auth.error')} />}
+          {!queue.loading && !queue.error && items.length === 0 && <p className="text-[0.8125rem] text-stone-400">{t('common.empty')}</p>}
 
           {/* Mobile : cartes */}
           <div className="lg:hidden grid gap-3 grid-cols-1 sm:grid-cols-2">
@@ -101,14 +92,13 @@ export default function AdminMetrics() {
                 <div className="flex items-center justify-between">
                   <div className="min-w-0">
                     <p className="font-display font-bold text-[0.875rem] truncate">{kycName(k)}</p>
-                    <p className="text-[0.75rem] text-stone-400">{k.user.role}</p>
+                    <p className="text-[0.75rem] text-stone-400">{t(`role.${k.user.role}`)}</p>
                   </div>
                   <Badge variant="eleve">{t(`kyc.status.${k.status}`)}</Badge>
                 </div>
-                <div className="flex gap-2 mt-3">
-                  <Button variant="terre" className="text-[0.75rem] px-3 py-1.5" onClick={() => review(k.id, 'APPROVED')} disabled={busyId === k.id}>{t('admin.approve')}</Button>
-                  <Button variant="sos" className="text-[0.75rem] px-3 py-1.5" onClick={() => review(k.id, 'REJECTED')} disabled={busyId === k.id}>{t('admin.reject')}</Button>
-                </div>
+                <Link href="/admin/kyc" className="inline-block mt-3 text-[0.75rem] text-indigo-700 font-display font-bold underline decoration-dotted underline-offset-4">
+                  {t('adminkyc.review')} →
+                </Link>
               </CardPagne>
             ))}
           </div>
@@ -129,12 +119,13 @@ export default function AdminMetrics() {
                   {items.map((k) => (
                     <tr key={k.id} className="hover:bg-creme">
                       <td className="px-5 py-2.5 font-bold text-[0.8125rem] text-stone-900">{kycName(k)}</td>
-                      <td className="px-3 py-2.5"><span className="px-2 py-0.5 card-pagne bg-indigo-50 text-indigo-600 text-[0.59375rem] font-extrabold">{k.user.role}</span></td>
+                      <td className="px-3 py-2.5"><span className="px-2 py-0.5 card-pagne bg-indigo-50 text-indigo-600 text-[0.59375rem] font-extrabold">{t(`role.${k.user.role}`)}</span></td>
                       <td className="px-3 py-2.5"><Badge variant="eleve">{t(`kyc.status.${k.status}`)}</Badge></td>
                       <td className="px-5 py-2.5">
-                        <div className="flex gap-1.5 justify-end">
-                          <Button variant="terre" className="text-[0.6875rem] px-2.5 py-1" onClick={() => review(k.id, 'APPROVED')} disabled={busyId === k.id}>{t('admin.approve')}</Button>
-                          <Button variant="sos" className="text-[0.6875rem] px-2.5 py-1" onClick={() => review(k.id, 'REJECTED')} disabled={busyId === k.id}>{t('admin.reject')}</Button>
+                        <div className="flex justify-end">
+                          <Link href="/admin/kyc" className="text-[0.6875rem] text-indigo-700 font-display font-bold underline decoration-dotted underline-offset-4">
+                            {t('adminkyc.review')} →
+                          </Link>
                         </div>
                       </td>
                     </tr>

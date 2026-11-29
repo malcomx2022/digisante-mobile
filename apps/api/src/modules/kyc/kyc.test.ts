@@ -107,6 +107,21 @@ describe.skipIf(!HAS_INFRA)('KYC (intégration)', () => {
     expect(card.statusCode).toBe(200);
     expect(card.json().isVerified).toBe(true);
 
+    // Revue K1 (29/11) : `GET /kyc/me` porte l'habilitation courante du compte.
+    const mine = await app.inject({ method: 'GET', url: '/api/v1/kyc/me', headers: auth(caregiverToken) });
+    expect(mine.json()).toMatchObject({ status: 'APPROVED', accountVerified: true });
+    // Habilitation retirée (cas d'une officine approuvée avant la migration) : le dossier
+    // APPROVED ne la prouve plus ; un nouveau dossier peut être ouvert.
+    await app.prisma.doctor.update({ where: { id: doctorId }, data: { verifiedAt: null } });
+    const stale = await app.inject({ method: 'GET', url: '/api/v1/kyc/me', headers: auth(caregiverToken) });
+    expect(stale.json()).toMatchObject({ status: 'APPROVED', accountVerified: false });
+    const reopened = await app.inject({ method: 'POST', url: '/api/v1/kyc', headers: auth(caregiverToken) });
+    expect(reopened.statusCode).toBe(201);
+    expect(reopened.json().status).toBe('NOT_SUBMITTED');
+    const latest = await app.inject({ method: 'GET', url: '/api/v1/kyc/me', headers: auth(caregiverToken) });
+    expect(latest.json().id).toBe(reopened.json().id);
+    await app.prisma.doctor.update({ where: { id: doctorId }, data: { verifiedAt: new Date() } });
+
     // Audit : un KYC_APPROVE a bien été journalisé pour ce professionnel.
     const audits = await app.prisma.auditLog.count({ where: { action: 'KYC_APPROVE' } });
     expect(audits).toBeGreaterThanOrEqual(1);

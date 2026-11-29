@@ -185,6 +185,26 @@ consignes, posologie, suivi, urgence), FR + EN complets.
 
 ---
 
+## 6. Seuils des valeurs critiques de laboratoire — `laboratory.rules.ts` (ajout du 29/11/2026)
+
+**Ce que fait le code.** Un résultat publié par un laboratoire est comparé à des plages ; une valeur hors plage
+déclenche une alerte `LAB_CRITICAL` au médecin prescripteur (SMS et push). Plages actuelles, dans les unités
+proposées à la saisie par l'écran du laboratoire :
+
+| Analyse (noms reconnus) | Unité | Bas | Haut |
+|---|---|---:|---:|
+| Glycémie (`glucose`, `glycémie`) | g/L | 0,5 | 4 |
+| Kaliémie (`potassium`, `kaliémie`, `K`) | mmol/L | 3,0 | 6,0 |
+| Natrémie (`sodium`, `natrémie`, `Na`) | mmol/L | 120 | 160 |
+| Hémoglobine (`hémoglobine`, `Hb`) | g/L | 70 | 200 |
+| SpO2 (`spo2`, `saturation`) | % | 90 | 100 |
+| Créatinine (`créatinine`) | µmol/L | — | 265 |
+
+**À confirmer.** Les seuils viennent de l'implémentation d'origine (indicatifs). Le 29/11/2026, l'hémoglobine et la
+créatinine ont été **converties** dans l'unité de l'écran (7–20 g/dL → 70–200 g/L ; 30 mg/L → 265 µmol/L), sans
+changer leur valeur clinique. Le professionnel de santé confirme ou corrige chaque seuil et la liste des analyses
+surveillées. L'alerte n'est pas un diagnostic : elle attire l'attention du prescripteur.
+
 ## Processus de validation recommandé
 
 1. Un professionnel de santé habilité relit le fichier concerné (`triage.ts` / `pev.ts`).

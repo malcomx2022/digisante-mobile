@@ -8,6 +8,8 @@ import type { FastifyInstance } from 'fastify';
 
 import { isConfigured } from '@/lib/integrations.js';
 
+import { reconciliationWhere } from '../payments/payments.service.js';
+
 import { adminGuards } from './admin.shared.js';
 
 // Événements de sécurité/ops surveillés sur 24 h (pouls du système).
@@ -18,7 +20,6 @@ export default async function adminOpsRoutes(app: FastifyInstance) {
 
   app.get('/ops/health', withScope('ops:read'), async () => {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const recThreshold = new Date(Date.now() - 60 * 60 * 1000);
 
     // Sondes infra (tolérantes : une panne ne fait pas échouer la page).
     const redisUp = await app.redis.ping().then((r) => r === 'PONG').catch(() => false);
@@ -29,7 +30,8 @@ export default async function adminOpsRoutes(app: FastifyInstance) {
     const [notifByStatus, sentLast24h, reconBacklog, medAgg, apptAgg, events] = await Promise.all([
       app.prisma.notification.groupBy({ by: ['status'], _count: { _all: true } }),
       app.prisma.notification.count({ where: { status: { in: ['SENT', 'DELIVERED'] }, sentAt: { gte: since } } }),
-      app.prisma.payment.count({ where: { status: 'PENDING', createdAt: { lt: recThreshold }, fedapayId: { not: null } } }),
+      // Même périmètre que la réconciliation et que Finances (PENDING + PROCESSING) : source unique.
+      app.prisma.payment.count({ where: reconciliationWhere() }),
       app.prisma.medicationReminder.aggregate({ _max: { lastGeneratedOn: true } }),
       app.prisma.appointment.aggregate({ _max: { reminderSentAt: true } }),
       app.prisma.auditLog.groupBy({ by: ['action'], where: { createdAt: { gte: since }, action: { in: [...OPS_EVENTS] } }, _count: { _all: true } }),

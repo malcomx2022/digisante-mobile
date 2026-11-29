@@ -35,6 +35,9 @@ function online<T>(result: T | { queued: true }): T {
 }
 
 export const labApi = {
+  /** Prescription d'une analyse par le médecin (relation de soin vérifiée côté serveur). */
+  order: (patientId: string, testType: string) =>
+    postNow<{ id: string; status: string }>('/lab/orders', { patientId, testType }).then(online),
   available: () => get<AvailableOrder[]>('/lab/orders/available'),
   incoming: () => get<IncomingOrder[]>('/lab/orders/incoming'),
   claim: (id: string) => postNow<{ id: string; status: string }>(`/lab/orders/${id}/claim`).then(online),

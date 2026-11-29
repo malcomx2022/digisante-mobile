@@ -116,3 +116,32 @@ téléphone en clair dans des méta d'audit (`AUTH_FAIL`, `OTP_RESET`) ; listes 
   la campagne L9-2026-11-19) : archivage et nouvelle campagne, sur décision du porteur.
 - **Clinique** : R2 (seuils et clés des valeurs critiques) relève aussi de la validation clinique.
 - Les constats « rapporté » n'ont pas été revérifiés un par un : chaque correctif commence par reproduire le constat.
+
+## 6. Lot de correction « b » (29/11/2026, même branche)
+
+Décision du porteur : 4 bloquants et majeurs vérifiés corrigés avant la recette des 100 cas. Chaque correction
+porte un test de non-régression ; détail des invariants dans `CLAUDE.md` (« Reprise — lot de correction… »).
+
+| Constat | Correction |
+|---|---|
+| R1 | SOS créé sans position (migration additive, SMS sans position) |
+| R2 | Clés FR/EN normalisées, unités de l'écran, virgule décimale ; seuils à valider (`VALIDATION_Clinique.md` §6) |
+| R3 | `LabResult` scellé au repos (migration additive), lecture par fonctions dédiées |
+| R4 | Formulaire de prescription d'analyse sur la vue 360° patient |
+| M1 | Annulation par le médecin dans l'agenda |
+| M4 | Téléconsultation proposée et réservable seulement chez un médecin PRO courant |
+| M5 | Médecin vérifié et actif exigé : annuaire, réservation, nouveau fil |
+| M6 (§5) | Paiement FAILED/CANCELLED détaché du RDV sous verrou |
+| M8 (§5) | `POST /payments` refuse PHARMACY/LAB_TEST |
+| M12 | Lien `/pro/stats` sur le tableau de bord PRO |
+| K1 | `accountVerified` + nouveau dossier KYC + motifs affichés |
+| N1 | Dispatch : prise atomique, échec = FAILED (couvre aussi N2) |
+| N3 | Messages de connexion 401/429 |
+| E1 | Rappels PEV/CPN bornés, dates validées, marque atomique |
+| E3 | Rappel programmé : SYSTEM/IN_APP seuls, audit pour autrui |
+| A1 | Réactivation d'un compte effacé refusée |
+| A4 | Plus de décision KYC en un clic sur le tableau de bord |
+| A5 | Ops via `reconciliationWhere` |
+
+Restent ouverts (non retenus dans « b », ou « rapporté ») : M2, M3, M7, M9, M10, M11, K2, N4, N5, E2, E4, E5, E6, A2, A3,
+A6, A7, W1, W2 et les mineurs des annexes.

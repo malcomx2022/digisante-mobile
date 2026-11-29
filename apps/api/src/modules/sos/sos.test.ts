@@ -95,4 +95,16 @@ describe.skipIf(!HAS_INFRA)('SOS — clôture d’alerte (intégration)', () => 
     const still = await app.prisma.sos.findUnique({ where: { id }, select: { status: true } });
     expect(still?.status).toBe('ACTIVE');
   });
+  it('alerte sans géolocalisation : 201, position nulle (revue R1)', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/v1/sos', headers: auth(tokenA), payload: {} });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ status: 'ACTIVE', latitude: null, longitude: null });
+    const audit = await app.prisma.auditLog.findFirst({ where: { action: 'SOS_ALERT', targetId: res.json().id } });
+    expect(audit?.meta).toMatchObject({ hasLocation: false });
+  });
+
+  it('une seule coordonnée est refusée (422)', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/v1/sos', headers: auth(tokenA), payload: { latitude: 6.36 } });
+    expect(res.statusCode).toBe(422);
+  });
 });

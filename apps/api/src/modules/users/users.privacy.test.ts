@@ -116,5 +116,10 @@ describe.skipIf(!HAS_INFRA)('APDP : CGU versionnées et droit à l’effacement 
     // Compte fermé : l'ancien jeton est refusé ; seconde exécution refusée.
     expect((await app.inject({ method: 'GET', url: '/api/v1/users/me', headers: auth(patientTok) })).statusCode).toBe(401);
     expect((await app.inject({ method: 'POST', url: `/api/v1/admin/deletion-requests/${req.json().id}/execute`, headers: auth(adminTok) })).statusCode).toBe(400);
+    // Revue fonctionnelle A1 (29/11) : un compte effacé ne peut pas être réactivé.
+    const reactivate = await app.inject({ method: 'POST', url: `/api/v1/admin/users/${patientUserId}/activate`, headers: auth(adminTok) });
+    expect(reactivate.statusCode).toBe(400);
+    expect((await app.prisma.user.findUniqueOrThrow({ where: { id: patientUserId } })).status).toBe('SUSPENDED');
+    expect((await app.inject({ method: 'GET', url: '/api/v1/users/me', headers: auth(patientTok) })).statusCode).toBe(401);
   });
 });

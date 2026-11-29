@@ -78,11 +78,13 @@ describe.skipIf(!HAS_INFRA)('Chat temps réel (WebSocket)', () => {
       consultFee: 5000,
     });
 
+    // Médecin vérifié (revue M5) : le patient ne peut ouvrir un fil qu'avec un médecin vérifié.
+    const { id: doctorRowId } = await app.prisma.doctor.findFirstOrThrow({
+      where: { user: { phone: PHONE_DOCTOR } },
+      select: { id: true },
+    });
     const doctorId = (
-      await app.prisma.doctor.findFirstOrThrow({
-        where: { user: { phone: PHONE_DOCTOR } },
-        select: { id: true },
-      })
+      await app.prisma.doctor.update({ where: { id: doctorRowId }, data: { verifiedAt: new Date() }, select: { id: true } })
     ).id;
     const open = await app.inject({
       method: 'POST',

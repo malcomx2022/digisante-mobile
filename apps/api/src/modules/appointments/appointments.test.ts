@@ -376,4 +376,41 @@ describe.skipIf(!HAS_INFRA)('RDV & téléconsultation (intégration)', () => {
     // couvert par les tests DMP) ; ici on vérifie que le texte ne vit pas sur la consultation.
     expect(written.encryptedData ?? written.data).not.toBeNull();
   });
+
+  it('médecin suspendu : absent de l\'annuaire, non réservable (revue M5)', async () => {
+    const doctorUser = await app.prisma.doctor.findUniqueOrThrow({ where: { id: doctorId }, select: { userId: true } });
+    await app.prisma.user.update({ where: { id: doctorUser.userId }, data: { status: 'SUSPENDED' } });
+    try {
+      // Recherche filtrée : jamais servie par le cache de l'annuaire.
+      const dir = await app.inject({ method: 'GET', url: '/api/v1/professionals?pageSize=100&speciality=G%C3%A9n%C3%A9raliste', headers: auth(patientToken) });
+      expect(dir.statusCode).toBe(200);
+      expect(dir.json().data.some((d: { id: string }) => d.id === doctorId)).toBe(false);
+      const at = new Date(Date.now() + 40 * 24 * 3600_000);
+      const book = await app.inject({ method: 'POST', url: '/api/v1/appointments', headers: auth(patientToken), payload: { doctorId, type: 'PHYSICAL', scheduledAt: at.toISOString() } });
+      expect(book.statusCode).toBe(404);
+    } finally {
+      await app.prisma.user.update({ where: { id: doctorUser.userId }, data: { status: 'ACTIVE' } });
+    }
+  });
+  it('téléconsultation : réservée aux médecins PRO, signalée dans l\'annuaire (revue M4)', async () => {
+    const free = await app.prisma.user.create({
+      data: { phone: '+2290190777001', role: 'MEDECIN', status: 'ACTIVE', lang: 'FR', profile: { create: { firstName: 'Libre', lastName: 'F' } }, doctor: { create: { speciality: 'Généraliste', licenseNumber: 'BJ-MED-7777', consultFee: 2000, slotDuration: 30, verifiedAt: new Date() } } },
+      include: { doctor: true },
+    });
+    try {
+      const at = new Date(Date.now() + 41 * 24 * 3600_000);
+      const tele = await app.inject({ method: 'POST', url: '/api/v1/appointments', headers: auth(patientToken), payload: { doctorId: free.doctor!.id, type: 'TELECONSULTATION', scheduledAt: at.toISOString() } });
+      expect(tele.statusCode).toBe(400);
+      const physical = await app.inject({ method: 'POST', url: '/api/v1/appointments', headers: auth(patientToken), payload: { doctorId: free.doctor!.id, type: 'PHYSICAL', scheduledAt: at.toISOString() } });
+      expect(physical.statusCode).toBe(201);
+
+      const freeDetail = await app.inject({ method: 'GET', url: `/api/v1/professionals/${free.doctor!.id}`, headers: auth(patientToken) });
+      expect(freeDetail.json().teleconsultation).toBe(false);
+      const proDetail = await app.inject({ method: 'GET', url: `/api/v1/professionals/${doctorId}`, headers: auth(patientToken) });
+      expect(proDetail.json().teleconsultation).toBe(true);
+    } finally {
+      await app.prisma.appointment.deleteMany({ where: { doctorId: free.doctor!.id } });
+      await app.prisma.user.delete({ where: { id: free.id } });
+    }
+  });
 });

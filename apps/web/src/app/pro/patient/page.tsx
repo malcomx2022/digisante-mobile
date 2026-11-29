@@ -10,6 +10,8 @@ import { QrScanner } from '@/components/ui/QrScanner';
 import { Empty , SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { dmpApi, type DmpRecord } from '@/lib/api/dmp';
+import { apiErrorMessage } from '@/lib/api/errors';
+import { labApi } from '@/lib/api/laboratory';
 import { useApi } from '@/lib/api/useApi';
 import { formatDate } from '@/i18n/format';
 
@@ -149,6 +151,11 @@ function Patient360Inner({ patientId, initialToken }: { patientId: string | null
           </Link>
         </div>
 
+        {/* Prescription d'analyse (revue R4, 29/11/2026) : aucun écran n'appelait POST /lab/orders.
+            Comme l'orientation, elle ne dépend pas du partage DMP ; le serveur exige médecin
+            vérifié + relation de soin. Sans laboratoire désigné, la demande va au pool anonymisé. */}
+        <LabOrderForm patientId={patientId} />
+
         {/* Partage requis (pas de jeton) OU refusé (jeton invalide/expiré) → saisie du jeton. */}
         {(!token || (!loading && error && isForbidden)) && (
           <CardPagne stitch="indigo" className="p-5">
@@ -258,6 +265,44 @@ function AddEntryForm({ patientId, onSaved }: { patientId: string; onSaved: () =
       </Button>
       {status === 'saved' && <p className="text-[0.75rem] text-sante-700 font-bold" role="status">{t('pro.entry_saved')}</p>}
       {status === 'error' && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{t('auth.error')}</p>}
+    </CardPagne>
+  );
+}
+
+function LabOrderForm({ patientId }: { patientId: string }) {
+  const { t } = useLocale();
+  const [testType, setTestType] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit() {
+    const test = testType.trim();
+    if (busy || test.length < 2) return;
+    setBusy(true);
+    setSent(false);
+    setError(null);
+    try {
+      await labApi.order(patientId, test);
+      setTestType('');
+      setSent(true);
+    } catch (e) {
+      setError(apiErrorMessage(e, t('auth.error')));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const field = 'w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-indigo-600';
+  return (
+    <CardPagne stitch="indigo" className="p-4 space-y-2">
+      <p className="font-display font-extrabold text-[0.8125rem] text-stone-700"><span aria-hidden>🧪</span> {t('pro.lab_order_title')}</p>
+      <input value={testType} onChange={(e) => setTestType(e.target.value)} maxLength={160} placeholder={t('pro.lab_order_test')} aria-label={t('pro.lab_order_test')} className={field} />
+      <Button variant="indigo" full disabled={busy || testType.trim().length < 2} onClick={() => void submit()}>
+        {t('pro.lab_order_submit')}
+      </Button>
+      {sent && <p className="text-[0.75rem] text-sante-700 font-bold" role="status">{t('pro.lab_order_sent')}</p>}
+      {error && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{error}</p>}
     </CardPagne>
   );
 }

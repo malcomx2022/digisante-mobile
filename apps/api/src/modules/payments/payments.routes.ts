@@ -7,7 +7,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import { isValidServiceToken } from '@/lib/service-token.js';
-import { unauthorized } from '@/lib/errors.js';
+import { badRequest, unauthorized } from '@/lib/errors.js';
 import { getIntegration } from '@/lib/integrations.js';
 import { zParse } from '@/lib/validation.js';
 import * as payments from './payments.service.js';
@@ -46,6 +46,13 @@ export default async function paymentsRoutes(app: FastifyInstance) {
   // Initiation d'un paiement (utilisateur authentifié).
   app.post('/', { preHandler: [app.authenticate] }, async (request, reply) => {
     const input = zParse(initiateSchema, request.body);
+    // Revue M8 (29/11/2026, §5) : PHARMACY et LAB_TEST n'ont ni produit ni bénéficiaire
+    // rattachés : un montant libre, débité du portefeuille, n'arrivait nulle part (même
+    // défaut que l'ancienne /wallet/pay). Aucun écran ne les utilise : refusés tant
+    // qu'un vrai règlement (ordonnance, analyse) n'est pas conçu.
+    if (input.type === 'PHARMACY' || input.type === 'LAB_TEST') {
+      throw badRequest('Ce type de paiement n’est pas disponible');
+    }
     const result = await payments.initiate(app, request.user.sub, input);
     return reply.code(201).send(result);
   });

@@ -6,10 +6,11 @@ import Link from 'next/link';
 import type { DoctorSubscription } from '@digisante/shared';
 
 import { ProHeader } from '@/components/pro/ProHeader';
-import { Button, CardPagne } from '@/components/ui';
+import { Button, CardPagne, ConfirmDialog } from '@/components/ui';
 import { Empty, ErrorState , SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { get, post, postNow } from '@/lib/api/client';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/useApi';
 import { formatDate, formatTime } from '@/i18n/format';
 
@@ -51,6 +52,12 @@ export default function AgendaPage() {
   // restait CONFIRMED à vie et l'avis patient n'était jamais possible.
   const [closed, setClosed] = useState<Partial<Record<string, 'COMPLETED' | 'NO_SHOW'>>>({});
   const [closingId, setClosingId] = useState<string | null>(null);
+  // Annulation par le médecin (revue M1, 29/11/2026) : la route existait (remboursement
+  // automatique d'un paiement confirmé) mais aucun écran ne l'appelait.
+  const [cancelId, setCancelId] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelled, setCancelled] = useState<Record<string, true>>({});
   // Fenêtre 7 jours calculée à chaque montage (et non figée au chargement du
   // bundle) — sinon en PWA persistante l'agenda resterait bloqué sur le jour
   // d'ouverture de l'app.
@@ -102,6 +109,24 @@ export default function AgendaPage() {
     }
   }
 
+  async function cancelAppointment() {
+    if (!cancelId || cancelling) return;
+    setCancelling(true);
+    setStartError(null);
+    try {
+      // Effet immédiat (remboursement éventuel côté serveur) : jamais mis en file.
+      await postNow(`/appointments/${cancelId}/cancel`, { reason: cancelReason.trim() || t('appt.cancel_by_doctor') });
+      setCancelled((s) => ({ ...s, [cancelId]: true }));
+      setCancelId(null);
+      setCancelReason('');
+    } catch (e) {
+      setStartError(apiErrorMessage(e, t('auth.error')));
+      setCancelId(null);
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   // Priorisation d'une demande (écart D5) : l'endpoint existait sans appelant.
   async function setTriage(appointmentId: string, level: TriageLevel) {
     setTriageOpen(null);
@@ -137,7 +162,9 @@ export default function AgendaPage() {
           // Salle déjà ouverte et toujours active → le médecin la rejoint.
           const canRejoin = a.consultation?.status === 'ACTIVE';
           const level = triaged[a.id] ?? a.triage?.level ?? null;
-          const status = closed[a.id] ?? a.status;
+          const status = cancelled[a.id] ? 'CANCELLED' : closed[a.id] ?? a.status;
+          // Annulable tant qu'il n'est ni clos ni en téléconsultation active.
+          const canCancel = (status === 'PENDING' || status === 'CONFIRMED') && a.consultation?.status !== 'ACTIVE';
           // Clôture possible après l'heure prévue, hors téléconsultation en cours.
           const canClose = status === 'CONFIRMED' && new Date(a.scheduledAt).getTime() <= Date.now()
             && (!a.consultation || a.consultation.status === 'COMPLETED' || a.consultation.status === 'FAILED');
@@ -178,6 +205,12 @@ export default function AgendaPage() {
                 </div>
               )}
 
+              {canCancel && (
+                <Button variant="outline" className="text-[0.6875rem] px-2.5 py-1.5 shrink-0" onClick={() => setCancelId(a.id)}>
+                  {t('appt.cancel')}
+                </Button>
+              )}
+
               {/* Priorisation (écart D5) : le niveau courant sert de bouton. */}
               <div className="w-full">
                 <button
@@ -213,6 +246,26 @@ export default function AgendaPage() {
             {startError}
           </p>
         )}
+        <ConfirmDialog
+          open={cancelId !== null}
+          title={t('appt.doctor_cancel_title')}
+          message={t('appt.doctor_cancel_message')}
+          confirmLabel={t('appt.cancel')}
+          danger
+          busy={cancelling}
+          onConfirm={() => void cancelAppointment()}
+          onCancel={() => { setCancelId(null); setCancelReason(''); }}
+        >
+          <textarea
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            maxLength={500}
+            rows={3}
+            placeholder={t('appt.doctor_cancel_reason_ph')}
+            aria-label={t('appt.doctor_cancel_reason_ph')}
+            className="w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-indigo-600"
+          />
+        </ConfirmDialog>
       </main>
     </>
   );

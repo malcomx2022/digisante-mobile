@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "sourceSnapshotSha256": "8119542a0a194d07e0164534e3a6cb590b215a9246247cccda614166710da4e6",
+  "sourceSnapshotSha256": "a6bd7a2f06990eb0c9e0a2de760e9eb09aab03bd9cd0c55af37013cc67fac3e8",
   "sources": [
     {
       "path": "apps/web/src/i18n/messages.ts",
-      "sha256": "18e5bcbc1bb9e11167a691e9467dea472e939198845f88f87dcad61cff8269ff"
+      "sha256": "b6ac037b858223b1acdda340af7f29b27ac87f289ad88ca4675f2986831a7760"
     },
     {
       "path": "packages/shared/src/triage.ts",
@@ -20,11 +20,11 @@
     },
     {
       "path": "apps/api/src/modules/vaccinations/vaccinations.service.ts",
-      "sha256": "8205282500c45fc262ec5036c7becfed4eeebe099427b036f97016c999a9fbb1"
+      "sha256": "0fd92ab61b25bf11494fe71c6df11c3037318cbc0bf9ec0789e29abc551cf033"
     },
     {
       "path": "apps/api/src/modules/vaccinations/vaccinations.routes.ts",
-      "sha256": "10b21a093b2826b4a72d91caa9d3afebb3d1cf5276a82e06ec9e31798486c1ad"
+      "sha256": "fa96c9fc2ce7df3a69d875aaaaf771095cb5cdf1e6c5beb08747420a8890e229"
     },
     {
       "path": "apps/web/src/app/patient/vaccinations/page.tsx",
@@ -36,11 +36,11 @@
     },
     {
       "path": "apps/api/src/modules/maternity/maternity.service.ts",
-      "sha256": "9e536037e92391b94ab535593424ae03de7397439ddb0a2a6b87f3b7be230423"
+      "sha256": "6950840cc0a013e3a475141cdaaca87070e292e5ef8d5acebb1c8bd57ca473dc"
     },
     {
       "path": "apps/api/src/modules/maternity/maternity.routes.ts",
-      "sha256": "b0e80a1e7f23d6c22516b7c3e8f6c23d98ab959c96f0d7e108939fd6409af76c"
+      "sha256": "3bd5421176abaa147e4018664a18df02c3823cb04aad9b6089e58f3d404d7e3b"
     },
     {
       "path": "apps/web/src/app/patient/maternity/page.tsx",
@@ -850,7 +850,14 @@
       "appt.type.PHYSICAL": "Présentiel",
       "appt.type.TELECONSULTATION": "Téléconsultation",
       "appt.cancel_default": "Annulé par le patient",
+      "appt.cancel_by_doctor": "Annulé par le médecin",
+      "appt.doctor_cancel_title": "Annuler ce rendez-vous ?",
+      "appt.doctor_cancel_message": "Une consultation déjà payée est remboursée automatiquement au patient.",
+      "appt.doctor_cancel_reason_ph": "Motif communiqué au patient (facultatif)",
       "kyc.review_delay": "Délai de revue : 48 h ouvrées.",
+      "kyc.reason": "Motif : {reason}",
+      "kyc.reopen": "Ouvrir un nouveau dossier",
+      "kyc.reopen_needed": "Votre ancien dossier ne vaut plus habilitation : déposez un nouveau dossier complet.",
       "kyc.no_docs": "Aucune pièce",
       "kyc.doc_verified": "Vérifié",
       "kyc.doc_pending": "En attente",
@@ -1114,6 +1121,9 @@
       "auth.err_establishment_required": "Le nom de l’établissement est obligatoire.",
       "auth.err_conflict": "Ce numéro, e-mail ou numéro d’ordre est déjà utilisé.",
       "auth.err_validation": "Vérifiez les informations saisies.",
+      "auth.err_code": "Code incorrect ou expiré. Vérifiez-le ou demandez un nouveau code ; si le problème persiste, contactez le support.",
+      "auth.err_locked": "Trop de codes incorrects : la connexion est temporairement bloquée (30 minutes, jusqu’à une heure). Réessayez plus tard ou contactez le support.",
+      "auth.err_too_many_codes": "Trop de demandes de code. Patientez quelques minutes avant de réessayer.",
       "role.PATIENT": "Patient",
       "role.MEDECIN": "Médecin",
       "role.PHARMACIE": "Pharmacie",
@@ -1243,6 +1253,10 @@
       "pro.entry_note": "Note clinique",
       "pro.entry_save": "Enregistrer l’entrée",
       "pro.entry_saved": "Entrée ajoutée au dossier du patient.",
+      "pro.lab_order_title": "Prescrire une analyse",
+      "pro.lab_order_test": "Analyse demandée (ex. glycémie à jeun)",
+      "pro.lab_order_submit": "Envoyer la demande aux laboratoires",
+      "pro.lab_order_sent": "Demande envoyée : un laboratoire vérifié la prendra en charge.",
       "chat.empty": "Aucun message pour l’instant",
       "pro.no_patient_title": "Aucun patient sélectionné",
       "pro.no_patient_desc": "Scannez le QR de partage du patient pour accéder à son dossier (accès consenti).",
@@ -1724,6 +1738,9 @@
       "auth.err_establishment_required": "Establishment name is required.",
       "auth.err_conflict": "This phone, email or license number is already in use.",
       "auth.err_validation": "Please check the information you entered.",
+      "auth.err_code": "Incorrect or expired code. Check it or request a new one; if the problem persists, contact support.",
+      "auth.err_locked": "Too many incorrect codes: sign-in is temporarily blocked (30 minutes, up to an hour). Try again later or contact support.",
+      "auth.err_too_many_codes": "Too many code requests. Wait a few minutes before trying again.",
       "role.PATIENT": "Patient",
       "role.MEDECIN": "Doctor",
       "role.PHARMACIE": "Pharmacy",
@@ -1853,6 +1870,10 @@
       "pro.entry_note": "Clinical note",
       "pro.entry_save": "Save entry",
       "pro.entry_saved": "Entry added to the patient’s record.",
+      "pro.lab_order_title": "Order a lab test",
+      "pro.lab_order_test": "Requested test (e.g. fasting glucose)",
+      "pro.lab_order_submit": "Send the request to laboratories",
+      "pro.lab_order_sent": "Request sent: a verified laboratory will take it on.",
       "chat.empty": "No messages yet",
       "pro.no_patient_title": "No patient selected",
       "pro.no_patient_desc": "Scan the patient's sharing QR to access their record (consented access).",
@@ -2206,7 +2227,14 @@
       "appt.type.PHYSICAL": "In person",
       "appt.type.TELECONSULTATION": "Teleconsultation",
       "appt.cancel_default": "Cancelled by the patient",
+      "appt.cancel_by_doctor": "Cancelled by the doctor",
+      "appt.doctor_cancel_title": "Cancel this appointment?",
+      "appt.doctor_cancel_message": "A consultation already paid is refunded to the patient automatically.",
+      "appt.doctor_cancel_reason_ph": "Reason shown to the patient (optional)",
       "kyc.review_delay": "Review time: 48 business hours.",
+      "kyc.reason": "Reason: {reason}",
+      "kyc.reopen": "Open a new application",
+      "kyc.reopen_needed": "Your former application no longer counts as verification: submit a new complete application.",
       "kyc.no_docs": "No document",
       "kyc.doc_verified": "Verified",
       "kyc.doc_pending": "Pending",
@@ -4733,7 +4761,21 @@
         "admin.user_status.SUSPENDED",
         "admin.user_status.PENDING_KYC",
         "admin.user_status.PENDING_VERIFICATION",
-        "role.ADMIN"
+        "appt.cancel_by_doctor",
+        "appt.doctor_cancel_title",
+        "appt.doctor_cancel_message",
+        "appt.doctor_cancel_reason_ph",
+        "kyc.reason",
+        "kyc.reopen",
+        "kyc.reopen_needed",
+        "auth.err_code",
+        "auth.err_locked",
+        "auth.err_too_many_codes",
+        "role.ADMIN",
+        "pro.lab_order_title",
+        "pro.lab_order_test",
+        "pro.lab_order_submit",
+        "pro.lab_order_sent"
       ],
       "invalid": [],
       "unknown": []
@@ -4759,7 +4801,21 @@
         "admin.user_status.SUSPENDED",
         "admin.user_status.PENDING_KYC",
         "admin.user_status.PENDING_VERIFICATION",
-        "role.ADMIN"
+        "appt.cancel_by_doctor",
+        "appt.doctor_cancel_title",
+        "appt.doctor_cancel_message",
+        "appt.doctor_cancel_reason_ph",
+        "kyc.reason",
+        "kyc.reopen",
+        "kyc.reopen_needed",
+        "auth.err_code",
+        "auth.err_locked",
+        "auth.err_too_many_codes",
+        "role.ADMIN",
+        "pro.lab_order_title",
+        "pro.lab_order_test",
+        "pro.lab_order_submit",
+        "pro.lab_order_sent"
       ],
       "invalid": [],
       "unknown": []

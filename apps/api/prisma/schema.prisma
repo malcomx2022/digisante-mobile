@@ -679,8 +679,9 @@ model Notification {
 model Sos {
   id              String    @id @default(cuid())
   patientId       String
-  latitude        Float
-  longitude       Float
+  // Facultatives (revue R1, 29/11/2026) : une alerte part même sans position.
+  latitude        Float?
+  longitude       Float?
   status          SosStatus @default(ACTIVE)
   resolvedAt      DateTime?
   contactNotified Boolean   @default(false)
@@ -857,9 +858,14 @@ model Dispensation {
 model LabResult {
   id              String    @id @default(cuid())
   labOrderId      String    @unique
-  values          Json
+  // Scellés au repos (revue R3, 29/11/2026) comme le DMP : colonnes `encrypted*` dès que
+  // HEALTH_ENCRYPTION_KEY est posée ; les colonnes en clair ne servent qu'en développement
+  // sans clé et pour l'héritage d'avant la migration.
+  values          Json?
+  encryptedValues String?
   reportUrl       String?
   interpretation  String?
+  encryptedInterpretation String?
   interpretedAt   DateTime?
   interpretedById String?
   createdAt       DateTime  @default(now())

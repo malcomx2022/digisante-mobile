@@ -176,20 +176,38 @@ interface InitiateInput {
   appointmentId?: string;
 }
 
+// Paiements TERMINÉS SANS ENCAISSEMENT : ils ne bloquent plus le RDV (revue M6, 29/11/2026).
+// `Payment.appointmentId` étant @unique, un Mobile Money refusé ou annulé verrouillait le
+// RDV à vie : le patient ne pouvait ni réessayer ni payer autrement. Un paiement PENDING,
+// PROCESSING, COMPLETED ou REFUNDED continue de bloquer (encaissement possible ou acquis).
+const RELEASABLE_PAYMENT_STATUSES = ['FAILED', 'CANCELLED'] as const;
+
 async function payableAppointment(client: Pick<Prisma.TransactionClient, 'appointment'>, userId: string, appointmentId: string) {
   const appt = await client.appointment.findUnique({ where: { id: appointmentId }, select: {
-    status: true, patient: { select: { userId: true } }, doctor: { select: { consultFee: true } }, payment: { select: { id: true } },
+    status: true, patient: { select: { userId: true } }, doctor: { select: { consultFee: true } }, payment: { select: { id: true, status: true } },
   } });
   if (!appt) throw notFound('Rendez-vous introuvable');
   if (appt.patient.userId !== userId) throw forbidden('Ce rendez-vous ne vous appartient pas');
   if (appt.status === 'CANCELLED' || appt.status === 'COMPLETED') throw badRequest('Ce rendez-vous ne peut plus être payé');
-  if (appt.payment) throw badRequest('Ce rendez-vous a déjà un paiement associé');
+  if (appt.payment && !(RELEASABLE_PAYMENT_STATUSES as readonly string[]).includes(appt.payment.status)) {
+    throw badRequest('Ce rendez-vous a déjà un paiement associé');
+  }
   return appt;
 }
 
 async function lockPayableAppointment(tx: Prisma.TransactionClient, userId: string, appointmentId: string) {
   await tx.$queryRaw`SELECT id FROM appointments WHERE id = ${appointmentId} FOR UPDATE`;
-  return payableAppointment(tx, userId, appointmentId);
+  const appt = await payableAppointment(tx, userId, appointmentId);
+  if (appt.payment) {
+    // Détache l'ancien paiement échoué, sous le verrou du RDV et conditionnellement à son
+    // statut terminal : il reste dans l'historique (audit, finance), sans lien au RDV.
+    const released = await tx.payment.updateMany({
+      where: { id: appt.payment.id, appointmentId, status: { in: [...RELEASABLE_PAYMENT_STATUSES] } },
+      data: { appointmentId: null },
+    });
+    if (released.count !== 1) throw badRequest('Ce rendez-vous a déjà un paiement associé');
+  }
+  return appt;
 }
 
 async function lockActivePayer(tx: Prisma.TransactionClient, userId: string) {

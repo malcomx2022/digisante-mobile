@@ -14,6 +14,8 @@ export interface BookingDoctor {
   speciality: string;
   consultFee: string | number;
   profile: { firstName: string; lastName: string; spokenLangs?: string[] } | null;
+  /** Le médecin peut tenir une téléconsultation (droit PRO courant, revue M4). */
+  teleconsultation?: boolean;
 }
 
 type ApptType = 'PHYSICAL' | 'TELECONSULTATION';
@@ -209,7 +211,8 @@ export function BookingModal({
             {/* Étape 3 — type */}
             <p className="font-display font-bold text-[0.75rem] text-stone-600 mt-4 mb-2">{t('booking.choose_type')}</p>
             <div className="grid grid-cols-2 gap-2">
-              {(['PHYSICAL', 'TELECONSULTATION'] as ApptType[]).map((ty) => {
+              {/* Téléconsultation proposée seulement chez un médecin qui peut la démarrer (revue M4). */}
+              {((doctor.teleconsultation ? ['PHYSICAL', 'TELECONSULTATION'] : ['PHYSICAL']) as ApptType[]).map((ty) => {
                 const active = type === ty;
                 return (
                   <button

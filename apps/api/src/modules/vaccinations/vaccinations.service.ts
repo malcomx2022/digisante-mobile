@@ -19,6 +19,9 @@ async function patientIdOf(app: FastifyInstance, userId: string, db: MutationDb 
   return p.id;
 }
 
+/** Retard maximal (jours) au-delà duquel une échéance n'est plus rappelée. */
+export const OVERDUE_REMINDER_DAYS = 30;
+
 function startOfDay(d: Date): Date {
   const x = new Date(d);
   x.setHours(0, 0, 0, 0);
@@ -137,11 +140,16 @@ export async function generateDueReminders(app: FastifyInstance) {
   const startToday = startOfDay(now);
   const horizon = new Date(startToday);
   horizon.setDate(horizon.getDate() + 7);
+  // Borne basse (revue fonctionnelle E1, 29/11/2026) : au-delà de OVERDUE_REMINDER_DAYS de
+  // retard, plus de rappel quotidien. Sans elle, un calendrier ancien (sujet adulte, grossesse
+  // jamais close) relançait chaque échéance passée, chaque jour, indéfiniment.
+  const oldest = new Date(startToday);
+  oldest.setDate(oldest.getDate() - OVERDUE_REMINDER_DAYS);
 
   const due = await app.prisma.vaccination.findMany({
     where: {
       status: 'SCHEDULED',
-      dueDate: { lte: horizon },
+      dueDate: { gte: oldest, lte: horizon },
       OR: [{ lastNotifiedOn: null }, { lastNotifiedOn: { lt: startToday } }],
     },
     select: {
@@ -155,8 +163,16 @@ export async function generateDueReminders(app: FastifyInstance) {
   let generated = 0;
   for (const v of due) {
     const { title, body } = reminderText(v.subject.patient.user.lang, v.vaccineCode, v.subject.name, v.dueDate);
-    await app.prisma.$transaction([
-      app.prisma.notification.create({
+    // Idempotence ATOMIQUE : la marque du jour est posée par une transition conditionnelle ;
+    // seule l'exécution qui la gagne crée la notification (deux crons qui se chevauchent
+    // ne produisent plus de doublon).
+    const created = await app.prisma.$transaction(async (tx) => {
+      const claimed = await tx.vaccination.updateMany({
+        where: { id: v.id, OR: [{ lastNotifiedOn: null }, { lastNotifiedOn: { lt: startToday } }] },
+        data: { lastNotifiedOn: now },
+      });
+      if (claimed.count !== 1) return false;
+      await tx.notification.create({
         data: {
           recipientId: v.subject.patient.userId,
           type: 'SYSTEM',
@@ -166,10 +182,10 @@ export async function generateDueReminders(app: FastifyInstance) {
           status: 'PENDING',
           scheduledAt: now,
         },
-      }),
-      app.prisma.vaccination.update({ where: { id: v.id }, data: { lastNotifiedOn: now } }),
-    ]);
-    generated += 1;
+      });
+      return true;
+    });
+    if (created) generated += 1;
   }
 
   app.log.info({ job: 'vaccination-reminders', generated }, 'génération des rappels de vaccination dus');

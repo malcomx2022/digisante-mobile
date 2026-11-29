@@ -15,7 +15,12 @@ import { isValidServiceToken } from '@/lib/service-token.js';
 import * as maternity from './maternity.service.js';
 
 const idParams = z.object({ id: z.string().cuid() });
-const startSchema = z.object({ lmpDate: z.coerce.date() });
+// Date des dernières règles plausible (revue E1) : ni future, ni plus ancienne que 300 jours
+// (au-delà, la grossesse serait à terme dépassé de plusieurs semaines).
+const LMP_MAX_AGE_MS = 300 * 24 * 3600_000;
+const startSchema = z.object({
+  lmpDate: z.coerce.date().refine((d) => d.getTime() <= Date.now() && d.getTime() >= Date.now() - LMP_MAX_AGE_MS, 'Date des dernières règles invalide'),
+});
 const doneSchema = z.object({ done: z.boolean().default(true), doneAt: z.coerce.date().optional() });
 
 export default async function maternityRoutes(app: FastifyInstance) {

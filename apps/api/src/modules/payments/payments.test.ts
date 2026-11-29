@@ -289,6 +289,35 @@ describe.skipIf(!HAS_INFRA)('Paiements FedaPay & Wallet (intégration)', () => {
     expect(retry.json().payment.status).toBe('PENDING');
   });
 
+  it('M6 (29/11) : un paiement Mobile Money refusé ne verrouille plus le RDV', async () => {
+    const appt = await makeAppt();
+    const first = await initConsult(patientToken, appt.id);
+    expect(first.statusCode).toBe(201);
+    const fedapayId = first.json().payment.fedapayId as string;
+    // Tant que le premier paiement peut encore aboutir, le RDV reste réservé à ce paiement.
+    expect((await initConsult(patientToken, appt.id)).statusCode).toBe(400);
+    expect((await webhook(fedapayId, 'declined')).statusCode).toBe(200);
+    const failed = await app.prisma.payment.findUniqueOrThrow({ where: { fedapayId }, select: { id: true, status: true } });
+    expect(failed.status).toBe('FAILED');
+
+    const retry = await initConsult(patientToken, appt.id);
+    expect(retry.statusCode).toBe(201);
+    // L'ancien paiement reste dans l'historique, détaché ; le nouveau porte le RDV.
+    expect((await app.prisma.payment.findUniqueOrThrow({ where: { id: failed.id } })).appointmentId).toBeNull();
+    expect((await app.prisma.payment.findFirstOrThrow({ where: { appointmentId: appt.id } })).id).toBe(retry.json().payment.id);
+    // Une approbation tardive de l'ancien paiement ne touche pas le nouveau (D-10 inchangé).
+    expect((await webhook(fedapayId)).statusCode).toBe(200);
+    expect((await app.prisma.payment.findUniqueOrThrow({ where: { id: failed.id } })).status).toBe('FAILED');
+    expect((await app.prisma.payment.findUniqueOrThrow({ where: { id: retry.json().payment.id } })).status).toBe('PENDING');
+  });
+
+  it('M8 (29/11) : paiements PHARMACY / LAB_TEST à montant libre refusés (400)', async () => {
+    for (const type of ['PHARMACY', 'LAB_TEST']) {
+      const res = await app.inject({ method: 'POST', url: '/api/v1/payments', headers: auth(patientToken), payload: { type, method: 'WALLET', amount: 500 } });
+      expect(res.statusCode).toBe(400);
+    }
+  });
+
   it('WALLET : recharger un portefeuille AVEC le portefeuille est refusé (400)', async () => {
     const res = await app.inject({
       method: 'POST', url: '/api/v1/payments', headers: auth(patientToken),

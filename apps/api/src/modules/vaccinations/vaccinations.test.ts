@@ -37,11 +37,23 @@ describe.skipIf(!HAS_INFRA)('Vaccination PEV (intégration)', () => {
     await app.close();
   });
 
-  it('ajoute un sujet et génère tout le calendrier PEV', async () => {
-    // Naissance ancienne → toutes les doses sont en retard (utile pour les rappels).
+  // Dates relatives : le générateur ne rappelle que les échéances dans
+  // [aujourd'hui − 30 j ; aujourd'hui + 7 j] (revue fonctionnelle E1, 29/11/2026).
+  const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 3600_000).toISOString().slice(0, 10);
+
+  it('refuse une date de naissance future (422)', async () => {
     const res = await app.inject({
       method: 'POST', url: '/api/v1/vaccinations/subjects', headers: auth(token),
-      payload: { name: 'Bébé Kossi', birthDate: '2024-01-01', isSelf: false },
+      payload: { name: 'Futur', birthDate: daysAgo(-3), isSelf: false },
+    });
+    expect(res.statusCode).toBe(422);
+  });
+
+  it('ajoute un sujet et génère tout le calendrier PEV', async () => {
+    // Naissance à J−10 : doses de naissance en retard de 10 jours, donc rappelables.
+    const res = await app.inject({
+      method: 'POST', url: '/api/v1/vaccinations/subjects', headers: auth(token),
+      payload: { name: 'Bébé Kossi', birthDate: daysAgo(10), isSelf: false },
     });
     expect(res.statusCode).toBe(201);
     expect(res.json().name).toBe('Bébé Kossi');
@@ -72,6 +84,17 @@ describe.skipIf(!HAS_INFRA)('Vaccination PEV (intégration)', () => {
     // Deuxième passage le même jour → rien de neuf (lastNotifiedOn du jour).
     const gen2 = await app.inject({ method: 'POST', url: '/api/v1/vaccinations/reminders/generate', headers: { 'x-service-token': TOKEN } });
     expect(gen2.json().generated).toBe(0);
+  });
+
+  it('un sujet adulte ne reçoit aucun rappel des doses de 0–15 mois (revue E1)', async () => {
+    const adult = await app.inject({
+      method: 'POST', url: '/api/v1/vaccinations/subjects', headers: auth(token),
+      payload: { name: 'Moi', birthDate: '1990-05-01', isSelf: true },
+    });
+    expect(adult.statusCode).toBe(201);
+    await app.inject({ method: 'POST', url: '/api/v1/vaccinations/reminders/generate', headers: { 'x-service-token': TOKEN } });
+    const notified = await app.prisma.vaccination.count({ where: { subjectId: adult.json().id, lastNotifiedOn: { not: null } } });
+    expect(notified).toBe(0);
   });
 
   it('rappels : rejette sans jeton de service (401)', async () => {

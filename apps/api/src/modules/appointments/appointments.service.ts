@@ -11,6 +11,7 @@ import { badRequest, conflict, forbidden, notFound } from '@/lib/errors.js';
 import * as payments from '@/modules/payments/payments.service.js';
 import { lockFinance } from '@/modules/payments/finance.effects.js';
 import { beninDayStartMs, freeSlots, hasStarted, isFuture, overlaps } from './appointments.rules.js';
+import { proDoctorIds } from '@/modules/subscriptions/subscriptions.rights.js';
 
 const fullName = (p: { firstName: string; lastName: string } | null | undefined) =>
   p ? `${p.firstName} ${p.lastName}`.trim() : '—';
@@ -46,10 +47,22 @@ export async function book(app: FastifyInstance, patientUserId: string, input: B
     // Verrou de ligne partagé entre workers PM2 : même si le créneau est encore
     // vide, une seule réservation par médecin contrôle les conflits à la fois.
     // La lecture des RDV et l'insertion doivent rester DANS cette transaction.
-    const [doctor] = await tx.$queryRaw<{ id: string; slotDuration: number }[]>`
-      SELECT "id", "slotDuration" FROM "doctors" WHERE "id" = ${input.doctorId} FOR UPDATE
+    const [doctor] = await tx.$queryRaw<{ id: string; slotDuration: number; verifiedAt: Date | null; status: string; role: string }[]>`
+      SELECT d."id", d."slotDuration", d."verifiedAt", u."status", u."role"
+      FROM "doctors" d JOIN "users" u ON u."id" = d."userId"
+      WHERE d."id" = ${input.doctorId} FOR UPDATE OF d
     `;
     if (!doctor) throw notFound('Médecin introuvable');
+    // Revue M5 (29/11/2026) : on ne réserve qu'auprès d'un médecin vérifié dont le compte est
+    // actif. Même message qu'un médecin absent : l'état du compte d'un tiers n'est pas exposé.
+    if (!doctor.verifiedAt || doctor.status !== 'ACTIVE' || doctor.role !== 'MEDECIN') {
+      throw notFound('Médecin introuvable');
+    }
+    // Revue M4 : une téléconsultation ne se réserve que chez un médecin PRO courant, seul
+    // à pouvoir la démarrer ; sinon le patient payait une consultation impossible à tenir.
+    if (input.type === 'TELECONSULTATION' && !(await proDoctorIds(tx, [doctor.id])).has(doctor.id)) {
+      throw badRequest('Téléconsultation indisponible chez ce médecin : choisissez une consultation au cabinet');
+    }
 
     // Fenêtre glissante : inclut aussi un RDV qui commence avant minuit et
     // chevauche le jour suivant. Les créneaux exactement adjacents restent libres.
