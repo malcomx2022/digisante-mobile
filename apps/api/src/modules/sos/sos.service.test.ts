@@ -119,4 +119,24 @@ describe('triggerSos', () => {
     // langue sans gabarit → repli FR
     expect(sosSmsBody('YOR', 1, 2)).toContain('URGENCE');
   });
+
+  it('SMS SOS sans position (revue R1) : aucun lien de carte, absence de position signalée', async () => {
+    const { sosSmsBody } = await import('./sos.service.js');
+    expect(sosSmsBody('FR', null, null)).toContain('Position non disponible');
+    expect(sosSmsBody('EN', undefined, undefined)).toContain('Location unavailable');
+    for (const lang of ['FR', 'EN', 'FON', 'YOR'] as const) expect(sosSmsBody(lang, null, null)).not.toContain('maps.google');
+  });
+
+  it('alerte SANS position : créée et SMS envoyé au contact (revue R1)', async () => {
+    sendSmsMock.mockImplementation(() => Promise.resolve({ delivered: true }));
+    const { triggerSos } = await import('./sos.service.js');
+    const { app } = makeApp({ emergencyContact: '+2290190000000' });
+
+    const result = await triggerSos(app, { patientId: 'pat_1' });
+
+    // Patient FON (fabrique) : gabarit FON sans position, aucun lien de carte.
+    const sent = sendSmsMock.mock.calls[0]?.[0] as unknown as { body: string };
+    expect(sent.body).toBe('DigiSanté ADANDÓ: SOS ɖé wá.');
+    expect(result.contactNotified).toBe(true);
+  });
 });

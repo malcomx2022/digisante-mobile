@@ -14,8 +14,8 @@ import { buildSosSmsLink, SOS_NUMBER } from '@/lib/sos';
 interface SosAlert {
   id: string;
   status: 'ACTIVE' | 'RESOLVED' | 'FALSE_ALARM';
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   createdAt: string;
   resolvedAt: string | null;
 }

@@ -13,6 +13,10 @@ import { resolveSos, triggerSos } from './sos.service.js';
 
 const idParams = z.object({ id: z.string().cuid() });
 const resolveSchema = z.object({ falseAlarm: z.boolean().default(false) });
+// Les deux coordonnées ensemble, ou aucune (alerte sans position).
+const sosTriggerSchema = z.union([geoPointSchema, z.object({}).strict()]).transform((v) =>
+  'latitude' in v ? v : { latitude: null, longitude: null },
+);
 
 export default async function sosRoutes(app: FastifyInstance) {
   const patient = { preHandler: [app.authenticate, requireRole('PATIENT')] };
@@ -25,7 +29,9 @@ export default async function sosRoutes(app: FastifyInstance) {
 
   // Déclenche une alerte SOS géolocalisée (en ligne).
   app.post('/', patient, async (request, reply) => {
-    const { latitude, longitude } = zParse(geoPointSchema, request.body);
+    // Position FACULTATIVE (revue R1, 29/11/2026) : refuser une alerte sans GPS empêchait
+    // tout SOS au patient qui refuse la géolocalisation. Les deux coordonnées vont ensemble.
+    const { latitude, longitude } = zParse(sosTriggerSchema, request.body ?? {});
     // La logique (création + alerte SMS/notification/audit) vit dans le service.
     const alert = await triggerSos(app, {
       patientId: await patientId(request.user.sub),

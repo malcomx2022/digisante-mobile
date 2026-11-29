@@ -28,15 +28,29 @@ const SOS_SMS: Partial<Record<Lang, (lat: number, lng: number) => string>> = {
     `DigiSanté ADANDÓ: SOS ɖé wá. Tɛn: ${lat}, ${lng}. Map: https://maps.google.com/?q=${lat},${lng}`,
 };
 
-/** Rend le corps du SMS SOS dans la langue du patient (repli FR). */
-export function sosSmsBody(lang: Lang, lat: number, lng: number): string {
+/**
+ * Variante SANS position (revue R1, 29/11/2026) : géolocalisation refusée ou indisponible.
+ * FR/EN signalent l'absence de position. FON reprend la première phrase du gabarit existant
+ * sans la partie position : aucun mot nouveau n'est inventé (§6, jamais de traduction
+ * machine) ; une mention « position inconnue » en Fɔ̀ngbè reste à faire relire nativement.
+ */
+const SOS_SMS_NO_LOCATION: Partial<Record<Lang, string>> = {
+  FR: 'URGENCE DigiSanté : une alerte SOS a été déclenchée. Position non disponible : appelez la personne.',
+  EN: 'DigiSanté EMERGENCY: an SOS alert was triggered. Location unavailable: call the person.',
+  FON: 'DigiSanté ADANDÓ: SOS ɖé wá.',
+};
+
+/** Rend le corps du SMS SOS dans la langue demandée (repli FR), avec ou sans position. */
+export function sosSmsBody(lang: Lang, lat?: number | null, lng?: number | null): string {
+  if (lat == null || lng == null) return SOS_SMS_NO_LOCATION[lang] ?? SOS_SMS_NO_LOCATION.FR!;
   return (SOS_SMS[lang] ?? SOS_SMS.FR!)(lat, lng);
 }
 
 export interface TriggerSosInput {
   patientId: string;
-  latitude: number;
-  longitude: number;
+  /** Absentes quand la position est refusée ou indisponible : l'alerte part quand même. */
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 /**
@@ -45,7 +59,9 @@ export interface TriggerSosInput {
  * a été réellement livré (ni stub, ni notification in-app du patient).
  */
 export async function triggerSos(app: FastifyInstance, input: TriggerSosInput) {
-  const { patientId, latitude, longitude } = input;
+  const { patientId } = input;
+  const latitude = input.latitude ?? null;
+  const longitude = input.longitude ?? null;
 
   // 1) Création de l'alerte — c'est la priorité absolue, jamais bloquée par l'envoi.
   const alert = await app.prisma.sos.create({

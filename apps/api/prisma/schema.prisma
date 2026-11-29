@@ -679,8 +679,9 @@ model Notification {
 model Sos {
   id              String    @id @default(cuid())
   patientId       String
-  latitude        Float
-  longitude       Float
+  // Facultatives (revue R1, 29/11/2026) : une alerte part même sans position.
+  latitude        Float?
+  longitude       Float?
   status          SosStatus @default(ACTIVE)
   resolvedAt      DateTime?
   contactNotified Boolean   @default(false)
