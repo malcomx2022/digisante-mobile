@@ -128,7 +128,7 @@ describe('triggerSos', () => {
   });
 
   it('alerte SANS position : créée et SMS envoyé au contact (revue R1)', async () => {
-    sendSmsMock.mockImplementation(() => Promise.resolve({ delivered: true }));
+    sendSmsMock.mockImplementation(() => Promise.resolve({ delivered: true, stub: false }));
     const { triggerSos } = await import('./sos.service.js');
     const { app } = makeApp({ emergencyContact: '+2290190000000' });
 

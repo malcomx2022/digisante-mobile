@@ -7,10 +7,37 @@ import { Prisma } from '@prisma/client';
 import type { FastifyInstance } from 'fastify';
 
 import { writeAuditWithin } from '@/lib/audit.js';
+import { openMedicalData, openSensitiveText, sealMedicalData, sealSensitiveText } from '@/lib/crypto.js';
 import { badRequest, forbidden, notFound } from '@/lib/errors.js';
 import { authorizedLaboratory } from '@/lib/laboratory-access.js';
 import { assertCareRelationship } from '@/lib/care.js';
 import { detectCriticalValues } from './laboratory.rules.js';
+
+/** Champs scellés d'un résultat tels que stockés (revue R3, 29/11/2026). */
+interface StoredResult {
+  values: Prisma.JsonValue | null;
+  encryptedValues: string | null;
+  interpretation: string | null;
+  encryptedInterpretation: string | null;
+}
+
+/** Valeurs d'un résultat, déchiffrées (héritage en clair lu tel quel). */
+function resultValues(r: Pick<StoredResult, 'values' | 'encryptedValues'>): Record<string, unknown> {
+  return (openMedicalData({ data: r.values, encryptedData: r.encryptedValues }) ?? {}) as Record<string, unknown>;
+}
+
+/** Interprétation déchiffrée, ou null. */
+function resultInterpretation(r: Pick<StoredResult, 'interpretation' | 'encryptedInterpretation'>): string | null {
+  if (!r.interpretation && !r.encryptedInterpretation) return null;
+  return openSensitiveText({ plain: r.interpretation, encrypted: r.encryptedInterpretation });
+}
+
+/** Résultat exposé par l'API : contenu déchiffré, jamais les colonnes scellées. */
+function publicResult<T extends StoredResult>(r: T | null) {
+  if (!r) return null;
+  const { encryptedValues: _v, encryptedInterpretation: _i, ...rest } = r;
+  return { ...rest, values: resultValues(r), interpretation: resultInterpretation(r) };
+}
 
 /** Crée une demande d'analyse (médecin prescripteur). */
 export async function createOrder(
@@ -61,7 +88,16 @@ export async function submitResult(
     // Compare-and-set avant résultat : un seul effet, même en concurrence.
     const changed = await tx.labOrder.updateMany({ where: { id: orderId, labId: lab.id, status: 'PROCESSING', result: { is: null } }, data: { status: 'COMPLETED' } });
     if (changed.count !== 1) throw badRequest('Demande en traitement sans résultat requise');
-    const result = await tx.labResult.create({ data: { labOrderId: orderId, values: input.values as Prisma.InputJsonValue, reportUrl: input.reportUrl } });
+    // Scellement au repos (revue R3) : mêmes primitives que le DMP.
+    const sealed = sealMedicalData(input.values);
+    const result = await tx.labResult.create({
+      data: {
+        labOrderId: orderId,
+        values: sealed.data === undefined ? Prisma.DbNull : (sealed.data as Prisma.InputJsonValue),
+        encryptedValues: sealed.encryptedData,
+        reportUrl: input.reportUrl,
+      },
+    });
     // Notifie le patient que son résultat est disponible (non-critique, in-app).
     await tx.notification.create({
       data: {
@@ -92,7 +128,7 @@ export async function submitResult(
     return { result, order };
   });
 
-  return { result, critical };
+  return { result: publicResult(result), critical };
 }
 
 /** Demandes d'analyse de l'utilisateur (médecin : prescrites ; patient : siennes ;
@@ -101,7 +137,8 @@ export async function listOrders(app: FastifyInstance, actor: { sub: string; rol
   if (actor.role === 'MEDECIN') {
     const doctor = await app.prisma.doctor.findUnique({ where: { userId: actor.sub }, select: { id: true } });
     if (!doctor) throw forbidden('Profil médecin requis');
-    return app.prisma.labOrder.findMany({ where: { prescribedById: doctor.id }, orderBy: { createdAt: 'desc' }, include: { result: true } });
+    const orders = await app.prisma.labOrder.findMany({ where: { prescribedById: doctor.id }, orderBy: { createdAt: 'desc' }, include: { result: true } });
+    return orders.map((o) => ({ ...o, result: publicResult(o.result) }));
   }
   if (actor.role === 'LABORATOIRE') {
     return listIncoming(app, actor.sub);
@@ -109,7 +146,8 @@ export async function listOrders(app: FastifyInstance, actor: { sub: string; rol
   if (actor.role !== 'PATIENT') throw forbidden('Accès aux analyses refusé');
   const patient = await app.prisma.patient.findUnique({ where: { userId: actor.sub }, select: { id: true } });
   if (!patient) throw forbidden('Profil patient requis');
-  return app.prisma.labOrder.findMany({ where: { patientId: patient.id }, orderBy: { createdAt: 'desc' }, include: { result: true } });
+  const orders = await app.prisma.labOrder.findMany({ where: { patientId: patient.id }, orderBy: { createdAt: 'desc' }, include: { result: true } });
+  return orders.map((o) => ({ ...o, result: publicResult(o.result) }));
 }
 
 const patientName = {
@@ -195,7 +233,7 @@ export async function listResultsForDoctor(app: FastifyInstance, doctorUserId: s
       testType: true,
       createdAt: true,
       patient: { select: { user: { select: { profile: { select: { firstName: true, lastName: true } } } } } },
-      result: { select: { values: true, reportUrl: true, interpretation: true, interpretedAt: true, createdAt: true } },
+      result: { select: { values: true, encryptedValues: true, reportUrl: true, interpretation: true, encryptedInterpretation: true, interpretedAt: true, createdAt: true } },
     },
     orderBy: { updatedAt: 'desc' },
     take: 50,
@@ -204,10 +242,10 @@ export async function listResultsForDoctor(app: FastifyInstance, doctorUserId: s
     id: o.id,
     testType: o.testType,
     patient: o.patient.user.profile,
-    values: o.result!.values,
+    values: resultValues(o.result!),
     reportUrl: o.result!.reportUrl,
-    critical: detectCriticalValues(o.result!.values as Record<string, unknown>),
-    interpretation: o.result!.interpretation,
+    critical: detectCriticalValues(resultValues(o.result!)),
+    interpretation: resultInterpretation(o.result!),
     interpretedAt: o.result!.interpretedAt,
     resultAt: o.result!.createdAt,
   }));
@@ -231,8 +269,11 @@ export async function interpretResult(
 
   const updated = await app.prisma.labResult.update({
     where: { id: order.result.id },
-    data: { interpretation, interpretedById: doctorId, interpretedAt: new Date() },
-    select: { id: true, interpretation: true, interpretedAt: true },
+    data: (() => {
+      const sealed = sealSensitiveText(interpretation);
+      return { interpretation: sealed.plain, encryptedInterpretation: sealed.encrypted, interpretedById: doctorId, interpretedAt: new Date() };
+    })(),
+    select: { id: true, interpretedAt: true },
   });
 
   // Notifie le patient que son médecin a interprété le résultat.
@@ -247,7 +288,8 @@ export async function interpretResult(
     },
   });
 
-  return updated;
+  // Réponse en clair au seul auteur (la base ne garde que le texte scellé).
+  return { ...updated, interpretation };
 }
 
 /** Avance le statut de sa demande (SAMPLE_COLLECTED → PROCESSING). */

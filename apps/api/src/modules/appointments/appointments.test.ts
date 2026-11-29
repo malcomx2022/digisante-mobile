@@ -376,6 +376,7 @@ describe.skipIf(!HAS_INFRA)('RDV & téléconsultation (intégration)', () => {
     // couvert par les tests DMP) ; ici on vérifie que le texte ne vit pas sur la consultation.
     expect(written.encryptedData ?? written.data).not.toBeNull();
   });
+
   it('médecin suspendu : absent de l\'annuaire, non réservable (revue M5)', async () => {
     const doctorUser = await app.prisma.doctor.findUniqueOrThrow({ where: { id: doctorId }, select: { userId: true } });
     await app.prisma.user.update({ where: { id: doctorUser.userId }, data: { status: 'SUSPENDED' } });
