@@ -28,6 +28,7 @@ export const ARCHIVE_ROOT = resolve(ROOT, 'docs/validation/archive/L9-3e061d52-2
 export const ARCHIVE_ROOT_2026_11_15 = resolve(ROOT, 'docs/validation/archive/L9-8d0fd9c3-2026-11-16');
 export const ARCHIVE_ROOT_2026_11_16 = resolve(ROOT, 'docs/validation/archive/L9-470492e2-2026-11-17');
 export const ARCHIVE_ROOT_2026_11_17 = resolve(ROOT, 'docs/validation/archive/L9-4d718ebd-2026-11-19');
+export const ARCHIVE_ROOT_2026_11_19 = resolve(ROOT, 'docs/validation/archive/L9-8119542a-2026-11-29');
 export const CAMPAIGNS = [
   {
     id: 'L9-2026-10-14', status: 'archived',
@@ -58,10 +59,17 @@ export const CAMPAIGNS = [
   },
   {
     // Décision du porteur du 19/11/2026 : version du dernier lot de code avant recette.
-    id: 'L9-2026-11-19', status: 'active',
+    id: 'L9-2026-11-19', status: 'archived',
     baseCommit: '780be911ce92bf8801599583489defe6cbd449db', baseLabel: 'export PDF du DMP, assurance déclarée, libellés admin (branche claude/compassionate-goldberg-5fdh2j)',
     snapshot: '8119542a0a194d07e0164534e3a6cb590b215a9246247cccda614166710da4e6',
-    dir: resolve(ROOT, 'docs/validation/L9/campaign-2026-11-19'), referenceDossier: resolve(ROOT, 'docs/validation/L9/Dossier_Clinique_L9.docx'),
+    dir: resolve(ARCHIVE_ROOT_2026_11_19, 'campaign-2026-11-19'), referenceDossier: resolve(ARCHIVE_ROOT_2026_11_19, 'Dossier_Clinique_L9.docx'),
+  },
+  {
+    // Décision du porteur du 29/11/2026 : lot de correction de la revue fonctionnelle (périmètre b).
+    id: 'L9-2026-11-29', status: 'active',
+    baseCommit: '4243457b04dee1da81587299f2e7e1cca13883a9', baseLabel: 'lot de correction de la revue fonctionnelle du 29/11 (branche claude/compassionate-goldberg-5fdh2j)',
+    snapshot: 'a6bd7a2f06990eb0c9e0a2de760e9eb09aab03bd9cd0c55af37013cc67fac3e8',
+    dir: resolve(ROOT, 'docs/validation/L9/campaign-2026-11-29'), referenceDossier: resolve(ROOT, 'docs/validation/L9/Dossier_Clinique_L9.docx'),
   },
 ];
 export const ACTIVE_CAMPAIGN = CAMPAIGNS.find((campaign) => campaign.status === 'active');
