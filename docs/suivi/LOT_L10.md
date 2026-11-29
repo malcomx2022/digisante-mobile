@@ -340,7 +340,7 @@ La nouvelle candidate est la tête de `main` après #264 : `0c2a4017e55d3dd97872
     crée un dossier que sur 404). L'API le permet (`POST /kyc` crée un dossier ouvert), l'écran non. À contrôler en L11 sur
     la base `digisante` (même requête) ; correction = changement de code, donc nouvelle candidate.
   - **Médecin de recette** : période PRO échue le 21/11 (paiement du rejeu C2), donc FREE — **SUBSCRIPTION-A1 et A11
-    deviennent jouables** ; état à constater dans `/pro/subscription` avant tout nouveau paiement.
+    deviennent jouables** ; état à constater dans `/pro/stats` avant tout nouveau paiement (il n'existe pas de page `/pro/subscription`).
   - Restaient à faire à cet état des lieux : CGU (3 comptes), sur le patient urgences accessibles avant acceptation puis
     `/print/dmp` et assurance « Déclarée (non vérifiée) » ; verrou OTP numéro + IP et déverrouillage par `/admin/support`
     (`OTP_RESET`).
@@ -393,4 +393,16 @@ La nouvelle candidate est la tête de `main` après #264 : `0c2a4017e55d3dd97872
       second réseau dont l'IP figure dans la liste blanche de maintenance ; décision du porteur du 28/11 : geste
       considéré comme fait sans ce contrôle. Le cas est couvert par un test automatisé (`auth.test.ts`, « verrou par IP : 5
       échecs d'un attaquant ne privent pas la victime de son code »), pas par un constat sur la cible.
-  - **Restent à faire** : état du médecin dans `/pro/subscription` ; puis **100 cas** (registre vide).
+  - **Message affiché pendant le verrou OTP** (constat opérateur du 29/11, confirmé dans le code à `0c2a401`) : l'API
+    répond 429 `TOO_MANY_REQUESTS` « Compte temporairement verrouillé… », mais l'écran `/login` n'interprète que 409 et
+    422 (`apiErrorMessage` local de `app/login/page.tsx`) et affiche le générique « Une erreur est survenue.
+    Réessayez. ». Le verrou fonctionne ; l'utilisateur n'apprend ni qu'il est verrouillé ni qu'il doit attendre
+    30 minutes. **Anomalie d'interface** à corriger avant production : le correctif ajoute une clé i18n
+    (`messages.ts`, source verrouillée par la campagne L9-2026-11-19) et change le code web, donc nouvelle candidate et
+    nouvelle campagne L9 ; à grouper avec la lacune KYC pharmacie et les 20 clés FON/YOR (décision du porteur).
+  - **29/11/2026 — médecin de recette FREE** (constat opérateur, revérifié le 29/11 à 07:24 WAT) : aucune commande
+    d'abonnement active, la dernière confirmée a pris fin le 21/11 à 23:58 (UTC, fin de la période PRO du rejeu C2).
+    `/pro/stats` affiche le badge FREE et « Période payée expirée · droits FREE » (`subscriptions.status_expired`),
+    capture du 28/11 à 19:04 conservée par l'opérateur, hors registre. SUBSCRIPTION-A1 et A11 sont jouables en l'état.
+  - **Restent à faire** : **100 cas** (registre vide), en commençant par l'infrastructure (I3 à I9) puis
+    SUBSCRIPTION-A1 et A11 tant que le médecin est FREE.
