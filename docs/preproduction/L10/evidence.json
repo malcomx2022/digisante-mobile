@@ -6,6 +6,52 @@
     "environment": "preproduction",
     "sha": "bf828cf0f188b2386b81a52ccb80cccc942bc592"
   },
-  "records": [],
+  "records": [
+    {
+      "caseId": "I3",
+      "result": "PASS",
+      "candidateSha": "bf828cf0f188b2386b81a52ccb80cccc942bc592",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40",
+      "executedAt": "2026-12-04T15:46:52.000Z",
+      "operator": "Gislain",
+      "evidenceRef": "L10-bf828cf-I3"
+    },
+    {
+      "caseId": "I4",
+      "result": "PASS",
+      "candidateSha": "bf828cf0f188b2386b81a52ccb80cccc942bc592",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40",
+      "executedAt": "2026-12-04T15:46:52.000Z",
+      "operator": "Gislain",
+      "evidenceRef": "L10-bf828cf-I4"
+    },
+    {
+      "caseId": "I5",
+      "result": "PASS",
+      "candidateSha": "bf828cf0f188b2386b81a52ccb80cccc942bc592",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40",
+      "executedAt": "2026-12-04T15:49:37.000Z",
+      "operator": "Gislain",
+      "evidenceRef": "L10-bf828cf-I5"
+    },
+    {
+      "caseId": "I8",
+      "result": "PASS",
+      "candidateSha": "bf828cf0f188b2386b81a52ccb80cccc942bc592",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40",
+      "executedAt": "2026-12-04T15:57:27.000Z",
+      "operator": "Gislain",
+      "evidenceRef": "L10-bf828cf-I8"
+    },
+    {
+      "caseId": "I9",
+      "result": "PASS",
+      "candidateSha": "bf828cf0f188b2386b81a52ccb80cccc942bc592",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40",
+      "executedAt": "2026-12-04T16:09:08.000Z",
+      "operator": "Gislain",
+      "evidenceRef": "L10-bf828cf-I9"
+    }
+  ],
   "schemaVersion": 1
 }
