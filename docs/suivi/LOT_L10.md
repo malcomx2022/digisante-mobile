@@ -7,8 +7,8 @@
 > **État courant (04/12/2026) — lire d'abord.** L'en-tête ci-dessus date du 8 octobre et n'est plus à jour ; les
 > sections suivent l'ordre chronologique et chacune décrit l'état **à sa date**. Aujourd'hui : candidate
 > **`bf828cf0f188b2386b81a52ccb80cccc942bc592`** (CI `main` 46252210807) **déployée en préproduction le 04/12**
-> (run 47361040085, voir section « 04/12/2026 — `bf828cf` déployée »), maintenance conservée ; registre L10 vide
-> (**0/100 cas**). Production toujours en `ec6b0dc` sous maintenance. Détail : section « Candidate `bf828cf` déclarée ».
+> (run 47361040085, voir section « 04/12/2026 — `bf828cf` déployée »), maintenance conservée ; registre L10 :
+> **5/100 cas PASS** (I3, I4, I5, I8, I9 — 04/12 ; I6 et I7 ouverts). Production toujours en `ec6b0dc` sous maintenance. Détail : section « Candidate `bf828cf` déclarée ».
 
 ## Reprise Claude Code
 
@@ -469,3 +469,24 @@ d'infrastructure, d'outillage de préproduction ni de workflow ne change : insta
   - **Restent ouverts** : reconstat des anomalies corrigées par #271 et
     gestes de recette induits (ci-dessus) ; **100 cas** (I3 à I9 d'abord, puis SUBSCRIPTION-A1 et A11) ; relecture
     native de la campagne L9-2026-11-29.
+
+- **04/12/2026 — recette L10 sur `bf828cf`, cas d'infrastructure** (opérateur Gislain ; pièces privées hors dépôt,
+  références `L10-bf828cf-<cas>`). Registre : **5 PASS (I3, I4, I5, I8, I9), 95 points ouverts** au gate.
+
+  | Cas | Résultat | Constats principaux |
+  |---|---|---|
+  | I3 | PASS | Node 24.21.0, pnpm 9.12.0 = `packageManager`, lockfile gelé ; maintenance (403 hors liste à 16:25) ; PM2 arrêté avant checkout (run 47361040085) ; HEAD = `bf828cf0…` sans modification ; migrations 38/38 |
+  | I4 | PASS | Certificat Let's Encrypt valide au 12/01/2027, HTTP→HTTPS 301, `certbot renew --dry-run` réussi, cron 03:45/15:45 ; HSTS `max-age=86400` (préprod ; durée longue attendue en production) ; `ready` DB+Redis ; WS 101, 0 `token=` dans les journaux Nginx |
+  | I5 | PASS | `.env` API/web 0600, `/etc/digisante-preprod` 0700 root, `--verify` 43 PASS ; magasin KYC+DMP chiffré 0700, 1/1 fichier ; `backup.key` et `HEALTH_ENCRYPTION_KEY` hors VPS (attestation opérateur) ; audit 125 entrées, 0 lien rompu, 125/125 hash recalculés, `audit_head` inchangé par le déploiement, rôle runtime INSERT/SELECT |
+  | I8 | PASS | Trio `20261204_161127` sur `bf828cf` (`check-backup.mjs` code 0, 1/1 fichier, 38 migrations), fichiers 0400 root ; copie R2 relue (`rclone hashsum sha256 --download` = manifeste) ; sauvegarde nocturne restic → R2 couvrant base, magasin et `/etc/digisante-preprod`. Restauration réelle = L11 |
+  | I9 | PASS | 5 fournisseurs en base, secrets chiffrés, test admin OK du 22/10 ; 13 variables fournisseurs du `.env` vides (base seule source) ; Firebase public + VAPID présents dans le build du 04/12 ; `NEXT_PUBLIC_API_URL` vide ; `devCode` seulement en `NODE_ENV=test`, `production` partout |
+  | I6 | ouvert | Crons réinstallés et tâches */2, */5, */15 observées sans doublon, mais **aucune donnée éligible** (0 rappel, 0 RDV futur, 0 grossesse, 0 sujet PEV) : fixtures synthétiques à créer par l'opérateur ; quotidiennes 03:10/03:20/06:30/06:40 à observer le 05/12 |
+  | I7 | ouvert | Healthwatch 10 sondes OK ; **`ALERT_CMD` préprod était vide** : ajouté le 04/12 (même destinataire que la prod, objet « [DigiSanté] alerte préproduction »), test 17:10 remis au relais (`status=sent`) et **reçu** par l'opérateur ; reconcile 02:30 à observer le 05/12 (référence 04/12 : 4 examinés, 0 résolu, 0 échec) |
+
+  - **Défaut de documentation (non bloquant, outillage sous instantané)** : la requête d'extraction de
+    `scripts/audit/verify-chain.mjs` (`"createdAt" at time zone 'UTC'`) décale d'une heure une colonne
+    `timestamp(3)` sans fuseau quand la session PostgreSQL n'est pas en UTC (hôte : Africa/Porto-Novo) ⇒ 125 faux
+    écarts. Sans conversion, chaîne intègre. À corriger après la recette (change l'instantané L10).
+  - **Durcissement possible** : `lib/filestore.ts` écrit les `.bin` en 0644 (umask) dans un répertoire 0700 ; mode
+    `0o600` à envisager hors recette.
+
