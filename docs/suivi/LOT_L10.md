@@ -444,7 +444,7 @@ d'infrastructure, d'outillage de préproduction ni de workflow ne change : insta
 
   | Étape | Constat |
   |---|---|
-  | Maintenance | snippet `digisante-preprod-maintenance.conf` (liste blanche + `deny all`) inclus dans le vhost ; contrôle depuis une IP hors liste **non refait** |
+  | Maintenance | snippet `digisante-preprod-maintenance.conf` (liste blanche + `deny all`) inclus dans le vhost ; 403 depuis une IP hors liste constaté à 16:25 (ci-dessous) |
   | Crons préprod suspendus | 15:56:20 WAT, copie `/root/cron.digisante-preprod.20261204_155620` (`install`, procédure §3 point 2) |
   | Relevé avant migration | `lab_results` = 0, `sos_alerts` = 4, 36 migrations terminées |
   | Sauvegarde avant | trio `20261204_155624` : `check-backup.mjs` code 0, magasin 1/1 fichier ; copie R2 `immipro-backups/digisante-preprod-fenetre-L10/avant-20261204_155624/`, SHA256 relus depuis R2 = manifeste |
@@ -459,10 +459,13 @@ d'infrastructure, d'outillage de préproduction ni de workflow ne change : insta
   | Fermeture | `PREPROD_DEPLOY_ENABLED=false` (16:11) |
 
   - **Dépôt devenu privé** : le `fetch` HTTPS des miroirs root (plan §3 point 4 b, README §1.a) échoue ; la mise à jour
-    s'est faite en `git@github.com:` avec la clé de déploiement root (`/etc/digisante-preprod/ops.env`). Le miroir de la
-    production (sans `ops.env`) devra recevoir la même configuration avant toute copie root prod.
+    s'est faite en `git@github.com:` avec la clé de déploiement root (`/etc/digisante-preprod/ops.env`). Miroir de la
+    production : `/etc/digisante/ops.env` créé le 04/12 à 16:26 (root 0600, identique à la préproduction), `fetch` SSH
+    vérifié (`7043624..4629395`, `bf828cf` présent) ; copie root prod inchangée (`0c2a401`). Plan §3 point 4 b mis à jour.
   - `install_root_scripts.sh` signale `/var/log/digisante-preprod-cron non fiable` (`/var/log` en 0775 root:syslog sur
     l'hôte) : journal de l'installateur sur la sortie standard seulement, sans effet sur l'installation.
-  - **Restent ouverts** : 403 depuis une IP hors liste ; reconstat des anomalies corrigées par #271 et
+  - **Maintenance** : 403 constaté depuis une IP hors liste (`137.255.117.3`, 16:25:34 WAT, journal
+    `digisante-preprod-access.log` : `/`, `/sw.js`, `/favicon.ico`).
+  - **Restent ouverts** : reconstat des anomalies corrigées par #271 et
     gestes de recette induits (ci-dessus) ; **100 cas** (I3 à I9 d'abord, puis SUBSCRIPTION-A1 et A11) ; relecture
     native de la campagne L9-2026-11-29.
