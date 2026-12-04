@@ -452,7 +452,7 @@ d'infrastructure, d'outillage de préproduction ni de workflow ne change : insta
   | Provisioning, `.env` | aucun |
   | Déploiement | PM2 prod arrêté 16:05:55 ; workflow « Préproduction L10 (manuelle) », run 47361040085, succès ; `deploy_history` `2026-12-04T16:09:53+01:00 0c2a4017… -> bf828cf0… status=SUCCESS stage=complete tooling=46293951…` ; migrations `20261129100000_sos_optional_location` et `20261129110000_lab_result_encrypted` appliquées |
   | `verify_deploy.sh` | migrations PASS (**38/38**), ready DB + Redis, rôle `digisante_preprod_app`, ACL Valkey, ports, scripts root au SHA déployé ; seuls échecs avant reprise : les 13 contrôles cron (attendus) ; après reprise : **PASS, 0 avertissement** |
-  | `provision-ionos.sh --verify` | **à faire** par l'opérateur (mot de passe Valkey) |
+  | `provision-ionos.sh --verify` | 16:23 WAT, lancé par l'opérateur : « vérification : tout est conforme », **0 FAIL** (sondes ACL, rôles PG, logrotate, `backup.key`, magasin B4 1/1) |
   | Contrôles web (depuis le VPS, IP autorisée) | `/showcase` 404 ; nonce CSP différent à chaque requête ; `/api/v1/ready` `db: up, redis: up` |
   | Sauvegarde après | trio `20261204_161127` : code 0, magasin 1/1, `_prisma_migrations` = 38 ; copie R2 `…/apres-20261204_161127/`, SHA256 relus = manifeste |
   | Reprise | PM2 prod relancé 16:10:26 (arrêt ≈ 4 min 30, API et web prod OK) ; crons préprod réinstallés 16:11:34 (`root:root 0644`, identiques à la copie) ; exécutions constatées : dispatch 16:12 et 16:14, rappels 16:15, HTTP 200 |
@@ -463,6 +463,6 @@ d'infrastructure, d'outillage de préproduction ni de workflow ne change : insta
     production (sans `ops.env`) devra recevoir la même configuration avant toute copie root prod.
   - `install_root_scripts.sh` signale `/var/log/digisante-preprod-cron non fiable` (`/var/log` en 0775 root:syslog sur
     l'hôte) : journal de l'installateur sur la sortie standard seulement, sans effet sur l'installation.
-  - **Restent ouverts** : `--verify` ; 403 depuis une IP hors liste ; reconstat des anomalies corrigées par #271 et
+  - **Restent ouverts** : 403 depuis une IP hors liste ; reconstat des anomalies corrigées par #271 et
     gestes de recette induits (ci-dessus) ; **100 cas** (I3 à I9 d'abord, puis SUBSCRIPTION-A1 et A11) ; relecture
     native de la campagne L9-2026-11-29.
