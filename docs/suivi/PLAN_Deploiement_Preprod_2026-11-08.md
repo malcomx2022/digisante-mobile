@@ -114,11 +114,13 @@ Valkey, de Nginx ni de crontab :
    Contrôler que `root-scripts.manifest` porte bien `environment=preproduction` et ce SHA.
 
    **4 b. Copie root de la production au même SHA (P7).** Même procédure, avec le miroir de la production
-   (`/var/lib/digisante/ops.git`, sans `ops.env` : source HTTPS par défaut, dépôt public) :
+   (`/var/lib/digisante/ops.git`). Depuis le 04/12/2026 le dépôt est **privé** : `/etc/digisante/ops.env` (root, 0600)
+   porte `OPS_REPO_URL=git@github.com:malcomx2022/digisante-mobile.git`, clé de déploiement root
+   `/root/.ssh/id_ed25519_digisante_ops` (même configuration que la préproduction) :
    ```bash
    SHA=0c2a4017e55d3dd97872fe159629c5b17c3e33bf
    sudo git --git-dir=/var/lib/digisante/ops.git fetch --no-tags \
-        https://github.com/malcomx2022/digisante-mobile.git '+refs/heads/main:refs/remotes/origin/main'
+        git@github.com:malcomx2022/digisante-mobile.git '+refs/heads/main:refs/remotes/origin/main'
    sudo sh -c "umask 077; git --git-dir=/var/lib/digisante/ops.git show $SHA:infra/deploy/scripts/install_root_scripts.sh > /root/install_root_scripts.sh"
    sudo less /root/install_root_scripts.sh
    sudo DIGISANTE_ENV=production bash /root/install_root_scripts.sh "$SHA"
@@ -231,6 +233,10 @@ Migrations appliquées par `migrate deploy` (36 → 38, sous le propriétaire, p
 | 11. Fermeture | `PREPROD_DEPLOY_ENABLED=false` ; maintenance **laissée**. |
 
 Mémoire (P5) : arrêter la production DigiSanté pendant le build (`sudo -u digisante pm2 stop all`), puis la relancer.
+
+**Exécuté le 04/12/2026** (run 47361040085, `0c2a4017… -> bf828cf0… status=SUCCESS stage=complete`, 38/38, `--verify` 0 FAIL) : constats
+dans `LOT_L10.md`, section « 04/12/2026 — `bf828cf` déployée ». Le dépôt étant devenu **privé**, le `fetch` HTTPS des
+miroirs root échoue : utiliser `git@github.com:malcomx2022/digisante-mobile.git` (clé de déploiement root, `ops.env`).
 
 Retour arrière : les deux migrations ne font qu'assouplir des contraintes et ajouter des colonnes ; `0c2a401` les ignore
 tant qu'aucune alerte SOS sans position ni aucun résultat scellé n'existe. Après une telle écriture, revenir à `0c2a401`
