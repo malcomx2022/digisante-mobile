@@ -232,6 +232,10 @@ Migrations appliquées par `migrate deploy` (36 → 38, sous le propriétaire, p
 
 Mémoire (P5) : arrêter la production DigiSanté pendant le build (`sudo -u digisante pm2 stop all`), puis la relancer.
 
+**Exécuté le 04/12/2026** (run 47361040085, `0c2a4017… -> bf828cf0… status=SUCCESS stage=complete`, 38/38) : constats
+dans `LOT_L10.md`, section « 04/12/2026 — `bf828cf` déployée ». Le dépôt étant devenu **privé**, le `fetch` HTTPS des
+miroirs root échoue : utiliser `git@github.com:malcomx2022/digisante-mobile.git` (clé de déploiement root, `ops.env`).
+
 Retour arrière : les deux migrations ne font qu'assouplir des contraintes et ajouter des colonnes ; `0c2a401` les ignore
 tant qu'aucune alerte SOS sans position ni aucun résultat scellé n'existe. Après une telle écriture, revenir à `0c2a401`
 casserait la lecture de ces lignes : **restaurer le trio d'avant** plutôt que `DEPLOY_ALLOW_ROLLBACK=1`.

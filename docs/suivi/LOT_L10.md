@@ -4,11 +4,11 @@
 > Base main `a3f80a159683a217eeac6b961249b31df97e8aee`, PR #189 fusionnée à 09:32:49 UTC /10:32:49 Africa/Lagos. CI main [37757404974](https://github.com/malcomx2022/digisante-mobile/actions/runs/37757404974) réussie sur ce SHA exact, build-and-test/e2e réussis et deploy ignoré.
 > Statut : **OUTILLAGE CANDIDAT VALIDÉ LOCALEMENT — L10 réel ouvert**. Porteur : préparer l’outillage, accès à fournir ultérieurement. Aucun VPS/domaine/compte fournisseur ou réception/crons/sauvegarde cible attestés. PR/CI finale à vérifier ; aucun merge/deploy automatique.
 
-> **État courant (29/11/2026) — lire d'abord.** L'en-tête ci-dessus date du 8 octobre et n'est plus à jour ; les
-> sections suivent l'ordre chronologique et chacune décrit l'état **à sa date**. Aujourd'hui : candidate déclarée
-> **`bf828cf0f188b2386b81a52ccb80cccc942bc592`** (CI `main` 46252210807), **non déployée** ; la préproduction tourne
-> toujours en `0c2a401` (déployée le 19/11), maintenance conservée ; registre L10 vide (**0/100 cas**). Production
-> toujours en `ec6b0dc` sous maintenance. Détail : section « Candidate `bf828cf` déclarée ».
+> **État courant (04/12/2026) — lire d'abord.** L'en-tête ci-dessus date du 8 octobre et n'est plus à jour ; les
+> sections suivent l'ordre chronologique et chacune décrit l'état **à sa date**. Aujourd'hui : candidate
+> **`bf828cf0f188b2386b81a52ccb80cccc942bc592`** (CI `main` 46252210807) **déployée en préproduction le 04/12**
+> (run 47361040085, voir section « 04/12/2026 — `bf828cf` déployée »), maintenance conservée ; registre L10 vide
+> (**0/100 cas**). Production toujours en `ec6b0dc` sous maintenance. Détail : section « Candidate `bf828cf` déclarée ».
 
 ## Reprise Claude Code
 
@@ -416,7 +416,7 @@ d'infrastructure, d'outillage de préproduction ni de workflow ne change : insta
 
 | Candidate | Déploiement préprod | Registre | Gate |
 |---|---|---|---|
-| `bf828cf0f188b2386b81a52ccb80cccc942bc592` | **Non déployée.** Procédure : `PLAN_Deploiement_Preprod_2026-11-08.md` §3 ter (sauvegarde obligatoire avant migration, copie root préprod recommandée, workflow, `verify_deploy.sh` ligne migrations 38/38) | `evidence.json` : bloc candidat + CI 46252210807, `records: []` (rien à archiver : aucun record sur `0c2a401`) | `CANDIDATE_SHA=bf828cf… pnpm preprod:qualify` code 0 ; `preprod:check` vert, instantané L10 `fa6875c4…` ; `preprod:gate --expected-sha bf828cf…` code 1 : bloc candidat accepté, **100 points ouverts** |
+| `bf828cf0f188b2386b81a52ccb80cccc942bc592` | **Non déployée à la déclaration** ; déployée le 04/12 (ci-dessous). Procédure : `PLAN_Deploiement_Preprod_2026-11-08.md` §3 ter (sauvegarde obligatoire avant migration, copie root préprod recommandée, workflow, `verify_deploy.sh` ligne migrations 38/38) | `evidence.json` : bloc candidat + CI 46252210807, `records: []` (rien à archiver : aucun record sur `0c2a401`) | `CANDIDATE_SHA=bf828cf… pnpm preprod:qualify` code 0 ; `preprod:check` vert, instantané L10 `fa6875c4…` ; `preprod:gate --expected-sha bf828cf…` code 1 : bloc candidat accepté, **100 points ouverts** |
 
 - **Ce que la base garde** : les gestes faits sur `0c2a401` portent sur des données qui survivent au déploiement
   (acceptation des CGU — `TERMS_VERSION` inchangée —, 5 assureurs, couverture déclarée, entrée DMP). Ils ne sont pas
@@ -437,5 +437,32 @@ d'infrastructure, d'outillage de préproduction ni de workflow ne change : insta
   ligne concernée (à relever avant migration, plan §3 ter point 3) ; la production est à contrôler en L11 avant toute
   décision.
 - **Restent ouverts** : précisions de l'opérateur sur l'affichage de la couverture AAB et l'isolement OTP par IP
-  (relevé du 28/11) ; déploiement de `bf828cf` ; **100 cas** (I3 à I9 d'abord, puis SUBSCRIPTION-A1 et A11 tant que le
+  (relevé du 28/11) ; **100 cas** (I3 à I9 d'abord, puis SUBSCRIPTION-A1 et A11 tant que le
   médecin est FREE) ; relecture native de la campagne L9-2026-11-29 (34 clés par langue, 0 critique).
+
+- **04/12/2026 — `bf828cf` déployée en préproduction** (plan §3 ter ; maintenance conservée) :
+
+  | Étape | Constat |
+  |---|---|
+  | Maintenance | snippet `digisante-preprod-maintenance.conf` (liste blanche + `deny all`) inclus dans le vhost ; contrôle depuis une IP hors liste **non refait** |
+  | Crons préprod suspendus | 15:56:20 WAT, copie `/root/cron.digisante-preprod.20261204_155620` (`install`, procédure §3 point 2) |
+  | Relevé avant migration | `lab_results` = 0, `sos_alerts` = 4, 36 migrations terminées |
+  | Sauvegarde avant | trio `20261204_155624` : `check-backup.mjs` code 0, magasin 1/1 fichier ; copie R2 `immipro-backups/digisante-preprod-fenetre-L10/avant-20261204_155624/`, SHA256 relus depuis R2 = manifeste |
+  | Copie root préprod | `bf828cf0…` (20 fichiers, 15:57), manifeste `environment=preproduction` ; installateur identique à celui du 19/11. Copie root prod non refaite (non nécessaire, §3 ter) |
+  | Provisioning, `.env` | aucun |
+  | Déploiement | PM2 prod arrêté 16:05:55 ; workflow « Préproduction L10 (manuelle) », run 47361040085, succès ; `deploy_history` `2026-12-04T16:09:53+01:00 0c2a4017… -> bf828cf0… status=SUCCESS stage=complete tooling=46293951…` ; migrations `20261129100000_sos_optional_location` et `20261129110000_lab_result_encrypted` appliquées |
+  | `verify_deploy.sh` | migrations PASS (**38/38**), ready DB + Redis, rôle `digisante_preprod_app`, ACL Valkey, ports, scripts root au SHA déployé ; seuls échecs avant reprise : les 13 contrôles cron (attendus) ; après reprise : **PASS, 0 avertissement** |
+  | `provision-ionos.sh --verify` | **à faire** par l'opérateur (mot de passe Valkey) |
+  | Contrôles web (depuis le VPS, IP autorisée) | `/showcase` 404 ; nonce CSP différent à chaque requête ; `/api/v1/ready` `db: up, redis: up` |
+  | Sauvegarde après | trio `20261204_161127` : code 0, magasin 1/1, `_prisma_migrations` = 38 ; copie R2 `…/apres-20261204_161127/`, SHA256 relus = manifeste |
+  | Reprise | PM2 prod relancé 16:10:26 (arrêt ≈ 4 min 30, API et web prod OK) ; crons préprod réinstallés 16:11:34 (`root:root 0644`, identiques à la copie) ; exécutions constatées : dispatch 16:12 et 16:14, rappels 16:15, HTTP 200 |
+  | Fermeture | `PREPROD_DEPLOY_ENABLED=false` (16:11) |
+
+  - **Dépôt devenu privé** : le `fetch` HTTPS des miroirs root (plan §3 point 4 b, README §1.a) échoue ; la mise à jour
+    s'est faite en `git@github.com:` avec la clé de déploiement root (`/etc/digisante-preprod/ops.env`). Le miroir de la
+    production (sans `ops.env`) devra recevoir la même configuration avant toute copie root prod.
+  - `install_root_scripts.sh` signale `/var/log/digisante-preprod-cron non fiable` (`/var/log` en 0775 root:syslog sur
+    l'hôte) : journal de l'installateur sur la sortie standard seulement, sans effet sur l'installation.
+  - **Restent ouverts** : `--verify` ; 403 depuis une IP hors liste ; reconstat des anomalies corrigées par #271 et
+    gestes de recette induits (ci-dessus) ; **100 cas** (I3 à I9 d'abord, puis SUBSCRIPTION-A1 et A11) ; relecture
+    native de la campagne L9-2026-11-29.
