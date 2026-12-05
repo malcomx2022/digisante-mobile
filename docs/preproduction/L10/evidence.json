@@ -35,6 +35,15 @@
       "evidenceRef": "L10-bf828cf-I5"
     },
     {
+      "caseId": "I7",
+      "result": "PASS",
+      "candidateSha": "bf828cf0f188b2386b81a52ccb80cccc942bc592",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40",
+      "executedAt": "2026-12-05T02:45:12.000Z",
+      "operator": "Gislain",
+      "evidenceRef": "L10-bf828cf-I7"
+    },
+    {
       "caseId": "I8",
       "result": "PASS",
       "candidateSha": "bf828cf0f188b2386b81a52ccb80cccc942bc592",
