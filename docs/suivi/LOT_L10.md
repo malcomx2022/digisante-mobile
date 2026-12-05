@@ -4,11 +4,11 @@
 > Base main `a3f80a159683a217eeac6b961249b31df97e8aee`, PR #189 fusionnée à 09:32:49 UTC /10:32:49 Africa/Lagos. CI main [37757404974](https://github.com/malcomx2022/digisante-mobile/actions/runs/37757404974) réussie sur ce SHA exact, build-and-test/e2e réussis et deploy ignoré.
 > Statut : **OUTILLAGE CANDIDAT VALIDÉ LOCALEMENT — L10 réel ouvert**. Porteur : préparer l’outillage, accès à fournir ultérieurement. Aucun VPS/domaine/compte fournisseur ou réception/crons/sauvegarde cible attestés. PR/CI finale à vérifier ; aucun merge/deploy automatique.
 
-> **État courant (04/12/2026) — lire d'abord.** L'en-tête ci-dessus date du 8 octobre et n'est plus à jour ; les
+> **État courant (05/12/2026) — lire d'abord.** L'en-tête ci-dessus date du 8 octobre et n'est plus à jour ; les
 > sections suivent l'ordre chronologique et chacune décrit l'état **à sa date**. Aujourd'hui : candidate
 > **`bf828cf0f188b2386b81a52ccb80cccc942bc592`** (CI `main` 46252210807) **déployée en préproduction le 04/12**
 > (run 47361040085, voir section « 04/12/2026 — `bf828cf` déployée »), maintenance conservée ; registre L10 :
-> **5/100 cas PASS** (I3, I4, I5, I8, I9 — 04/12 ; I6 et I7 ouverts). Production toujours en `ec6b0dc` sous maintenance. Détail : section « Candidate `bf828cf` déclarée ».
+> **6/100 cas PASS** (I3, I4, I5, I8, I9 — 04/12 ; I7 — 05/12 ; I6 ouvert). Production toujours en `ec6b0dc` sous maintenance. Détail : section « Candidate `bf828cf` déclarée ».
 
 ## Reprise Claude Code
 
@@ -481,8 +481,11 @@ d'infrastructure, d'outillage de préproduction ni de workflow ne change : insta
   | I8 | PASS | Trio `20261204_161127` sur `bf828cf` (`check-backup.mjs` code 0, 1/1 fichier, 38 migrations), fichiers 0400 root ; copie R2 relue (`rclone hashsum sha256 --download` = manifeste) ; sauvegarde nocturne restic → R2 couvrant base, magasin et `/etc/digisante-preprod`. Restauration réelle = L11 |
   | I9 | PASS | 5 fournisseurs en base, secrets chiffrés, test admin OK du 22/10 ; 13 variables fournisseurs du `.env` vides (base seule source) ; Firebase public + VAPID présents dans le build du 04/12 ; `NEXT_PUBLIC_API_URL` vide ; `devCode` seulement en `NODE_ENV=test`, `production` partout |
   | I6 | ouvert | Crons réinstallés et tâches */2, */5, */15 observées sans doublon, mais **aucune donnée éligible** (0 rappel, 0 RDV futur, 0 grossesse, 0 sujet PEV) : fixtures synthétiques à créer par l'opérateur ; quotidiennes 03:10/03:20/06:30/06:40 à observer le 05/12 |
-  | I7 | ouvert | Healthwatch 10 sondes OK ; **`ALERT_CMD` préprod était vide** : ajouté le 04/12 (même destinataire que la prod, objet « [DigiSanté] alerte préproduction »), test 17:10 remis au relais (`status=sent`) et **reçu** par l'opérateur ; reconcile 02:30 à observer le 05/12 (référence 04/12 : 4 examinés, 0 résolu, 0 échec) |
+  | I7 | PASS (05/12) | Healthwatch 10 sondes OK ; **`ALERT_CMD` préprod était vide** : ajouté le 04/12 (même destinataire que la prod, objet « [DigiSanté] alerte préproduction »), test 17:10 remis au relais (`status=sent`) et **reçu** par l'opérateur ; reconcile réel du 05/12 02:30 sur `bf828cf` : HTTP 200, 4 examinés, 0 résolu, 0 échec, **identique** à la référence du 04/12 ⇒ idempotent ; healthwatch 03:40 : 10 sondes OK, aucune alerte |
 
+  - **05/12/2026** : I7 consigné PASS (registre : **6 PASS, 94 points ouverts**). Nuit du 05/12 sans échec :
+    sauvegarde 01:30, reconcile 02:30, `sync/receipts/prune` 03:10, `retention/purge` 03:20 en HTTP 200.
+    I6 reste ouvert (rappels 06:30/06:40 et RDV confirmé à observer).
   - **Défaut de documentation (non bloquant, outillage sous instantané)** : la requête d'extraction de
     `scripts/audit/verify-chain.mjs` (`"createdAt" at time zone 'UTC'`) décale d'une heure une colonne
     `timestamp(3)` sans fuseau quand la session PostgreSQL n'est pas en UTC (hôte : Africa/Porto-Novo) ⇒ 125 faux
