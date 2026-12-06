@@ -90,6 +90,12 @@ describe.skipIf(!HAS_INFRA)('Annuaire médecins (intégration)', () => {
     const denied = await app.inject({ method: 'PATCH', url: '/api/v1/professionals/me', headers: auth(patientToken), payload: { consultFee: 1 } });
     expect(denied.statusCode).toBe(403);
 
+    // Revue de code 06/12 : tarif entier, strictement positif, plafonné (422 sinon).
+    for (const consultFee of [0, 2500.5, 10_000_000]) {
+      const bad = await app.inject({ method: 'PATCH', url: '/api/v1/professionals/me', headers: auth(drFonToken), payload: { consultFee } });
+      expect(bad.statusCode).toBe(422);
+    }
+
     // Remise en état pour les autres tests de la suite : TOUS les champs touchés,
     // bio comprise (une suite ne doit pas dépendre de l'ordre d'exécution).
     await app.prisma.doctor.update({
@@ -121,6 +127,17 @@ describe.skipIf(!HAS_INFRA)('Annuaire médecins (intégration)', () => {
     expect(body.bio).toContain('Cardiologue');
     expect(body.profile.spokenLangs).toContain('FON');
     expect(body.isVerified).toBe(true);
+  });
+
+  it('fiche détaillée : 404 pour un médecin suspendu (même filtre que l’annuaire, revue de code 06/12)', async () => {
+    const drUser = await app.prisma.doctor.findUniqueOrThrow({ where: { id: drFonId }, select: { userId: true } });
+    await app.prisma.user.update({ where: { id: drUser.userId }, data: { status: 'SUSPENDED' } });
+    try {
+      const res = await app.inject({ method: 'GET', url: `/api/v1/professionals/${drFonId}`, headers: auth(patientToken) });
+      expect(res.statusCode).toBe(404);
+    } finally {
+      await app.prisma.user.update({ where: { id: drUser.userId }, data: { status: 'ACTIVE' } });
+    }
   });
 
   it('avis : refusé sans consultation terminée, puis autorisé après', async () => {

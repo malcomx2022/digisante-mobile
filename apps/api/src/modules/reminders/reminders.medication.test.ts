@@ -1,6 +1,6 @@
 // Test d'intégration des rappels horaires d'observance. CI uniquement.
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { linkCare } from '@/test/care-fixture.js';
 import { REGISTER_TERMS } from '@/test/terms-fixture.js';
@@ -88,6 +88,30 @@ describe.skipIf(!HAS_INFRA)('Rappels horaires d’observance (intégration)', ()
     // Idempotence : pas de doublon le même jour.
     const gen2 = await app.inject({ method: 'POST', url: '/api/v1/reminders/generate', headers: { 'x-service-token': TOKEN } });
     expect(gen2.json().generated).toBe(0);
+  });
+
+  it('rattrape après minuit un rappel de 23:58, sans masquer l’occurrence du soir (revue 06/12)', async () => {
+    const patientId = (await app.prisma.patient.findUniqueOrThrow({ where: { userId: patientUserId }, select: { id: true } })).id;
+    const late = await app.prisma.medicationReminder.create({ data: { patientId, medicationName: 'Tardif', time: '23:58' } });
+    const { generateDueReminders } = await import('./reminders.medication.js');
+    const at = (d: number, h: number, m: number) => { const x = new Date(2027, 0, d, h, m, 0, 0); return x; };
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(at(10, 0, 3)); // le cron de 23:55 est passé avant l'heure, celui de 00:00 après minuit
+      await generateDueReminders(app);
+      const first = await app.prisma.notification.findMany({ where: { recipientId: patientUserId, body: { contains: 'Tardif' } } });
+      expect(first.map((n) => n.scheduledAt?.getTime())).toEqual([at(9, 23, 58).getTime()]);
+
+      vi.setSystemTime(at(10, 0, 8)); // cron suivant : pas de doublon
+      await generateDueReminders(app);
+      vi.setSystemTime(at(10, 23, 59)); // le soir même : occurrence du jour émise
+      await generateDueReminders(app);
+      const all = await app.prisma.notification.findMany({ where: { recipientId: patientUserId, body: { contains: 'Tardif' } }, orderBy: { scheduledAt: 'asc' } });
+      expect(all.map((n) => n.scheduledAt?.getTime())).toEqual([at(9, 23, 58).getTime(), at(10, 23, 58).getTime()]);
+    } finally {
+      vi.useRealTimers();
+      await app.prisma.medicationReminder.delete({ where: { id: late.id } });
+    }
   });
 
   it('rejette le générateur sans jeton de service (401)', async () => {

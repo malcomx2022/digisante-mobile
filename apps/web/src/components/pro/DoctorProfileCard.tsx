@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { Button, CardPagne } from '@/components/ui';
 import { useLocale } from '@/i18n/LocaleProvider';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { professionalsApi } from '@/lib/api/professionals';
 import { usersApi } from '@/lib/api/users';
 
@@ -64,8 +65,9 @@ export function DoctorProfileCard() {
         bio: bio.trim(),
       });
       setSaved(true);
-    } catch {
-      setError(t('auth.error'));
+    } catch (e) {
+      // Refus métier lisible (ex. tarif hors bornes : entier positif, plafonné).
+      setError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setSaving(false);
     }

@@ -31,7 +31,9 @@ const LIST_CACHE_MAX_PAGE = 10; // profondeur réaliste de navigation (borne les
 const updateProSchema = z.object({
   speciality: z.string().trim().min(2).max(120).optional(),
   slotDuration: z.number().int().min(5).max(120).optional(),
-  consultFee: z.number().nonnegative().optional(),
+  // Revue de code du 06/12/2026 : tarif en XOF entier (pas de décimale), strictement positif
+  // (0 rendait le RDV impayable) et plafonné (au-delà de Decimal(12,2) : erreur 500).
+  consultFee: z.number().int().positive().max(1_000_000).optional(),
   bio: z.string().max(2000).optional(),
 });
 
@@ -110,8 +112,10 @@ export default async function professionalsRoutes(app: FastifyInstance) {
   // Fiche publique d'un professionnel (authentifié).
   app.get('/:id', { preHandler: [app.authenticate] }, async (request) => {
     const { id } = zParse(idParams, request.params);
-    const doctor = await app.prisma.doctor.findUnique({
-      where: { id },
+    // Revue de code du 06/12/2026 : même filtre que l'annuaire (M5) — un médecin non vérifié,
+    // suspendu ou effacé n'a pas de fiche publique (404, comme s'il n'existait pas).
+    const doctor = await app.prisma.doctor.findFirst({
+      where: { id, verifiedAt: { not: null }, user: { status: 'ACTIVE', deletedAt: null } },
       select: {
         id: true,
         speciality: true,

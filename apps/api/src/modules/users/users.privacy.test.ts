@@ -8,7 +8,7 @@ import { readEncryptedFile, storeEncryptedFile } from '@/lib/filestore.js';
 import { REGISTER_TERMS } from '@/test/terms-fixture.js';
 
 const HAS_INFRA = Boolean(process.env.DATABASE_URL && process.env.REDIS_URL);
-const PHONES = ['+2290194700001', '+2290194700002', '+2290194700003', '+2290194700004', '+2290194700005'];
+const PHONES = ['+2290194700001', '+2290194700002', '+2290194700003', '+2290194700004', '+2290194700005', '+2290194700006'];
 // patient effacé, patient refusé, admin users:write, admin lecture seule, médecin
 
 describe.skipIf(!HAS_INFRA)('APDP : CGU versionnées et droit à l’effacement (intégration)', () => {
@@ -31,7 +31,7 @@ describe.skipIf(!HAS_INFRA)('APDP : CGU versionnées et droit à l’effacement 
     await app.ready();
     await cleanup();
     const pat = await app.prisma.user.create({
-      data: { phone: PHONES[0], email: 'efface@example.test', role: 'PATIENT', status: 'ACTIVE', profile: { create: { firstName: 'Ama', lastName: 'Efface', emergencyContact: '+2290194799999' } }, patient: { create: {} } },
+      data: { phone: PHONES[0], email: 'efface@example.test', role: 'PATIENT', status: 'ACTIVE', profile: { create: { firstName: 'Ama', lastName: 'Efface', emergencyContact: '+2290194799999' } }, patient: { create: { bloodGroup: 'O+', allergies: ['Pénicilline'], chronicDiseases: ['Asthme'], insuranceNumber: 'INS-SYNTH-1' } } },
       include: { patient: true },
     });
     const other = await app.prisma.user.create({ data: { phone: PHONES[1], role: 'PATIENT', status: 'ACTIVE', patient: { create: {} } } });
@@ -110,6 +110,8 @@ describe.skipIf(!HAS_INFRA)('APDP : CGU versionnées et droit à l’effacement 
     expect(user.status).toBe('SUSPENDED');
     expect(user.deletedAt).not.toBeNull();
     expect(user.profile).toMatchObject({ firstName: 'Compte', lastName: 'supprimé', emergencyContact: null });
+    // Revue de code 06/12 : la fiche médicale d'urgence portée par le patient est effacée.
+    expect(await app.prisma.patient.findUniqueOrThrow({ where: { id: patientId } })).toMatchObject({ bloodGroup: null, allergies: [], chronicDiseases: [], insuranceNumber: null });
     // Conservés, pseudonymisés : paiement et audit.
     expect(await app.prisma.payment.findUnique({ where: { id: payment.id } })).not.toBeNull();
     expect(await app.prisma.auditLog.count({ where: { action: 'ACCOUNT_DELETION_EXECUTED', targetId: patientUserId } })).toBe(1);
@@ -121,5 +123,27 @@ describe.skipIf(!HAS_INFRA)('APDP : CGU versionnées et droit à l’effacement 
     expect(reactivate.statusCode).toBe(400);
     expect((await app.prisma.user.findUniqueOrThrow({ where: { id: patientUserId } })).status).toBe('SUSPENDED');
     expect((await app.inject({ method: 'GET', url: '/api/v1/users/me', headers: auth(patientTok) })).statusCode).toBe(401);
+  });
+
+  it('médecin : effacement refusé tant qu’un rendez-vous à venir reste ouvert (revue de code 06/12)', async () => {
+    const doc = await app.prisma.user.create({
+      data: { phone: PHONES[5], role: 'MEDECIN', status: 'ACTIVE', profile: { create: { firstName: 'Dr', lastName: 'Efface' } }, doctor: { create: { speciality: 'MG', licenseNumber: 'BJ-MED-9471', consultFee: 3000, verifiedAt: new Date() } } },
+      include: { doctor: true },
+    });
+    const docTok = app.jwt.sign({ sub: doc.id, role: 'MEDECIN' }, { expiresIn: '15m' });
+    const otherPatient = await app.prisma.patient.findFirstOrThrow({ where: { user: { phone: PHONES[1] } } });
+    const appt = await app.prisma.appointment.create({
+      data: { patientId: otherPatient.id, doctorId: doc.doctor!.id, scheduledAt: new Date(Date.now() + 2 * 24 * 3600_000), type: 'PHYSICAL', status: 'CONFIRMED' },
+    });
+    const req = await app.inject({ method: 'POST', url: '/api/v1/users/me/deletion-request', headers: auth(docTok) });
+    expect(req.statusCode).toBeLessThan(300);
+    const refused = await app.inject({ method: 'POST', url: `/api/v1/admin/deletion-requests/${req.json().id}/execute`, headers: auth(adminTok) });
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json().details).toEqual({ openAppointments: 1 });
+    expect((await app.prisma.user.findUniqueOrThrow({ where: { id: doc.id } })).deletedAt).toBeNull();
+
+    await app.prisma.appointment.update({ where: { id: appt.id }, data: { status: 'CANCELLED' } });
+    const done = await app.inject({ method: 'POST', url: `/api/v1/admin/deletion-requests/${req.json().id}/execute`, headers: auth(adminTok) });
+    expect(done.statusCode).toBe(200);
   });
 });

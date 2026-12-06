@@ -107,10 +107,19 @@ export async function executeDeletion(app: FastifyInstance, adminId: string, req
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
     const user = await tx.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { role: true, deletedAt: true, patient: { select: { id: true } }, communityWorker: { select: { id: true } } },
+      select: { role: true, deletedAt: true, patient: { select: { id: true } }, doctor: { select: { id: true } }, pharmacy: { select: { id: true } }, lab: { select: { id: true } }, communityWorker: { select: { id: true } } },
     });
     if (user.role === 'ADMIN') throw forbidden('Un compte administrateur se retire par la gestion des admins');
     if (user.deletedAt) throw badRequest('Compte déjà effacé');
+    // Revue de code du 06/12/2026 : un médecin effacé laissait ses rendez-vous à venir
+    // actifs (patients ni prévenus ni remboursés). L'effacement est refusé tant qu'il en reste :
+    // l'annulation passe par l'agenda, qui notifie et rembourse selon les règles existantes.
+    if (user.doctor) {
+      const open = await tx.appointment.count({
+        where: { doctorId: user.doctor.id, status: { in: ['PENDING', 'CONFIRMED'] }, scheduledAt: { gt: new Date() } },
+      });
+      if (open > 0) throw badRequest('Rendez-vous à venir à annuler avant l’effacement', { openAppointments: open });
+    }
 
     const counts = { records: 0, files: 0 };
     let files: string[] = [];
@@ -130,11 +139,17 @@ export async function executeDeletion(app: FastifyInstance, adminId: string, req
       await tx.sos.deleteMany({ where: { patientId } });
       await tx.patientInsurance.deleteMany({ where: { patientId } });
       await tx.chatThread.deleteMany({ where: { patientId } });
+      // Fiche médicale d'urgence portée par le patient (revue de code 06/12) : groupe sanguin,
+      // allergies, maladies chroniques et n° d'assurance sont des données de santé à effacer.
+      await tx.patient.update({ where: { id: patientId }, data: { bloodGroup: null, allergies: [], chronicDiseases: [], insuranceNumber: null } });
     }
     if (user.communityWorker) {
       // Roster et observations tenus par l'ASC sur des tiers : effacés avec son compte.
       await tx.ascBeneficiary.deleteMany({ where: { ascId: user.communityWorker.id } });
     }
+    // Téléphone de la structure : à l'inscription, c'est le numéro personnel du titulaire.
+    if (user.pharmacy) await tx.pharmacy.update({ where: { id: user.pharmacy.id }, data: { phone: '' } });
+    if (user.lab) await tx.lab.update({ where: { id: user.lab.id }, data: { phone: '' } });
     await tx.notification.deleteMany({ where: { recipientId: userId } });
     await tx.beneficiary.deleteMany({ where: { ownerId: userId } });
     await tx.mutationReceipt.deleteMany({ where: { userId } });

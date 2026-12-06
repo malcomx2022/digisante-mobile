@@ -25,14 +25,25 @@ const OPEN_STATUSES: Prisma.KycSubmissionWhereInput['status'] = { in: ['NOT_SUBM
 /** Récupère le dossier ouvert du professionnel, ou le crée. */
 export async function getOrCreateSubmission(app: FastifyInstance, userId: string) {
   if (await laboratory.isLaboratory(app, userId)) return laboratory.open(app, userId);
-  const existing = await app.prisma.kycSubmission.findFirst({
-    where: { userId, status: OPEN_STATUSES },
-    include: { documents: true },
-  });
-  if (existing) return existing;
-  return app.prisma.kycSubmission.create({
-    data: { userId, status: 'NOT_SUBMITTED' },
-    include: { documents: true },
+  // Revue de code du 06/12/2026 : même règle que le laboratoire. Sous verrou du compte, le
+  // DERNIER dossier est rendu tel quel (y compris en revue ou approuvé) ; un nouveau dossier
+  // ne s'ouvre qu'après un refus, ou après une approbation qui ne vaut plus habilitation.
+  // Avant : un dossier en revue n'empêchait pas d'en ouvrir un second (deux dossiers dans la
+  // file, refus du second laissant le badge posé), et deux appels concurrents en créaient deux.
+  return app.prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+    const owner = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { doctor: { select: { verifiedAt: true } }, pharmacy: { select: { verifiedAt: true } } },
+    });
+    const latest = await tx.kycSubmission.findFirst({
+      where: { userId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      include: { documents: true },
+    });
+    const badge = owner.doctor?.verifiedAt ?? owner.pharmacy?.verifiedAt ?? null;
+    if (latest && latest.status !== 'REJECTED' && !(latest.status === 'APPROVED' && !badge)) return latest;
+    return tx.kycSubmission.create({ data: { userId, status: 'NOT_SUBMITTED' }, include: { documents: true } });
   });
 }
 
@@ -185,14 +196,21 @@ export async function getSubmissionForReview(app: FastifyInstance, submissionId:
 }
 
 /** Coche/décoche une pièce justificative comme vérifiée (matérialise la checklist). */
-export async function setDocumentVerified(app: FastifyInstance, documentId: string, verified: boolean) {
+export async function setDocumentVerified(app: FastifyInstance, documentId: string, verified: boolean, adminId?: string, ip?: string | null) {
   const doc = await app.prisma.kycDocument.findUnique({ where: { id: documentId }, select: { id: true, submission: { select: { userId: true } } } });
   if (!doc) throw notFound('Pièce justificative introuvable');
   if (await laboratory.isLaboratory(app, doc.submission.userId)) return laboratory.verifyDocument(app, doc.submission.userId, documentId, verified);
-  return app.prisma.kycDocument.update({
-    where: { id: documentId },
-    data: { verified, verifiedAt: verified ? new Date() : null },
-    select: { id: true, verified: true, verifiedAt: true },
+  // Revue de code du 06/12/2026 : comme pour le laboratoire, la case ne se coche que sur un
+  // dossier EN REVUE (pas sur un dossier déjà décidé), et chaque coche est journalisée
+  // (identifiants seulement).
+  return app.prisma.$transaction(async (tx) => {
+    const updated = await tx.kycDocument.updateMany({
+      where: { id: documentId, submission: { status: 'UNDER_REVIEW' } },
+      data: { verified, verifiedAt: verified ? new Date() : null },
+    });
+    if (updated.count !== 1) throw forbidden('Dossier hors revue');
+    await writeAuditWithin(tx, { action: 'KYC_DOCUMENT_VERIFY', actorId: adminId, targetId: doc.submission.userId, ip, meta: { documentId, verified } });
+    return tx.kycDocument.findUniqueOrThrow({ where: { id: documentId }, select: { id: true, verified: true, verifiedAt: true } });
   });
 }
 

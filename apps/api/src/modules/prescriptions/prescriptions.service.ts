@@ -60,8 +60,15 @@ export async function create(app: FastifyInstance, doctorUserId: string, input: 
   // révélait les allergies de n'importe quel patient via le refus 400).
   const doctor = await assertCareRelationship(app, doctorUserId, patient.id);
 
-  // Vérification d'allergies (bloquante sauf décision explicite du médecin).
-  const conflicts = findAllergyConflicts(input.items, patient.allergies);
+  // Vérification d'allergies (bloquante sauf décision explicite du médecin). Revue de code
+  // du 06/12/2026 : une allergie notée dans le DMP (entrée ALLERGY, saisie par un soignant)
+  // compte aussi. Seul le TITRE (en clair) est lu, côté serveur ; le refus ne renvoie que les
+  // médicaments prescrits en conflit, jamais le libellé de l'allergie ni l'entrée DMP.
+  const dmpAllergies = await app.prisma.medicalRecord.findMany({
+    where: { patientId: patient.id, type: 'ALLERGY' },
+    select: { title: true },
+  });
+  const conflicts = findAllergyConflicts(input.items, [...patient.allergies, ...dmpAllergies.map((r) => r.title)]);
   if (conflicts.length > 0 && !input.overrideAllergyWarning) {
     throw badRequest('Conflit d’allergie détecté', { allergyConflicts: conflicts });
   }
