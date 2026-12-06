@@ -545,4 +545,6 @@ ni de workflow ne change : instantané L10 `fa6875c4…` inchangé.
 
   - **Suite** : observer chaque tâche cron sur `e00f734` (nuit du 06 au 07/12) ; rejouer I3 à I9 ; gestes de recette
     induits ci-dessus. Constat pour I6 sur `bf828cf` : la tâche vaccination de 06:30 a renvoyé `generated: 0` les 05 et
-    06/12 malgré la fixture enfant, la tâche maternité `generated: 1` les deux jours : à expliquer avant de consigner I6.
+    06/12 malgré la fixture enfant, la tâche maternité `generated: 1` les deux jours. Expliqué : toutes les doses de
+    l'enfant de test ont plus de 30 jours de retard ; elles sont exclues par la borne E1 (`OVERDUE_REMINDER_DAYS`,
+    revue du 29/11), donc 0 est le résultat attendu. Nouvelle fixture créée pour I6.
