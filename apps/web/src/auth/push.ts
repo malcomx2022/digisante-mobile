@@ -58,6 +58,9 @@ function readFirebaseConfig(): WebFirebaseConfig | null {
  * si la permission n'est pas accordée. `prompt: false` (reprise de session) ne
  * DEMANDE jamais la permission : on ne surprend pas l'utilisateur à l'ouverture.
  */
+/** Écouteur de premier plan unique pour la page (désabonnement retourné par `onMessage`). */
+let foregroundUnsubscribe: (() => void) | null = null;
+
 async function obtainFcmToken(prompt: boolean): Promise<string | null> {
   try {
     if (typeof window === 'undefined') return null;
@@ -94,7 +97,9 @@ async function obtainFcmToken(prompt: boolean): Promise<string | null> {
     const messaging = getMessaging(app);
     // PREMIER PLAN : FCM n'affiche rien quand l'app est ouverte (seul le SW gère
     // l'arrière-plan). On relaie par le SW pour un rendu et un clic identiques.
-    onMessage(messaging, (payload) => {
+    // Un seul abonnement par page (revue de code du 06/12/2026) : chaque reprise de session
+    // rappelait cette fonction et empilait un écouteur — une notification s'affichait N fois.
+    foregroundUnsubscribe ??= onMessage(messaging, (payload) => {
       const title = payload.notification?.title || 'DigiSanté';
       const body = payload.notification?.body || '';
       const link = payload.data?.link || '/';

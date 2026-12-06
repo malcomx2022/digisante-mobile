@@ -1,4 +1,5 @@
 // Test d'intégration des bénéficiaires (carnet de proches DIASPORA). CI uniquement.
+import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -146,6 +147,22 @@ describe.skipIf(!HAS_INFRA)('Bénéficiaires diaspora (intégration)', () => {
       // Le nom du proche est du texte saisi par le payeur : il n'a rien à faire
       // dans un registre que l'admin peut lire (§4, même principe que REFERRAL_CREATE).
       expect(JSON.stringify(audit.meta)).not.toContain('Maman');
+    });
+
+    it('clé d’envoi : un nouvel essai ne débite pas deux fois, un autre montant est refusé (revue 06/12)', async () => {
+      await cleanBeneficiaries();
+      const id = await addRelative(PHONES[3]);
+      await provision(10_000);
+      const before = Number((await app.prisma.wallet.findUniqueOrThrow({ where: { userId: relativeId } })).balance);
+      const requestId = randomUUID();
+      const send = (amount: number) => app.inject({ method: 'POST', url: `/api/v1/beneficiaries/${id}/send`, headers: auth(diasporaToken), payload: { amount, requestId } });
+      const [a, b] = await Promise.all([send(2000), send(2000)]);
+      expect([a.statusCode, b.statusCode]).toEqual([200, 200]);
+      expect([a.json().replayed, b.json().replayed].sort()).toEqual([false, true]);
+      expect(Number((await app.prisma.wallet.findUniqueOrThrow({ where: { userId: diasporaId } })).balance)).toBe(8000);
+      expect(Number((await app.prisma.wallet.findUniqueOrThrow({ where: { userId: relativeId } })).balance)).toBe(before + 2000);
+      expect(await app.prisma.auditLog.count({ where: { action: 'WALLET_TRANSFER', actorId: diasporaId, meta: { path: ['reference'], equals: `trf_${requestId}` } } })).toBe(1);
+      expect((await send(3000)).statusCode).toBe(409);
     });
 
     it('refuse un solde insuffisant SANS rien créditer', async () => {

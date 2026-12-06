@@ -23,7 +23,9 @@ const financeQuery = z.object({ days: z.coerce.number().int().min(1).max(365).de
 // Liste des paiements : tous statuts (REFUNDED inclus), filtre facultatif.
 const paymentsQuery = paginationSchema.extend({ status: z.enum(PAYMENT_STATUSES).optional() });
 // Remboursement admin : motif libre optionnel.
-const refundBody = z.object({ reason: z.string().trim().max(200).optional() });
+// Revue de code du 06/12/2026 : plus de motif libre (§4). Un ancien client qui l'envoie
+// n'est pas refusé (clé ignorée), il n'est simplement plus enregistré.
+const refundBody = z.object({ allowNegativeBalance: z.boolean().optional() });
 
 export default async function adminFinanceRoutes(app: FastifyInstance) {
   const { withScope } = adminGuards(app);
@@ -98,8 +100,8 @@ export default async function adminFinanceRoutes(app: FastifyInstance) {
   // crédit wallet le cas échéant, journalise PAYMENT_REFUND (idempotent).
   app.post('/finance/payments/:id/refund', withScope('finance:write'), async (request) => {
     const { id } = zParse(idParams, request.params);
-    const { reason } = zParse(refundBody, request.body);
-    return payments.refund(app, id, { actorId: request.user.sub, ip: request.ip, reason });
+    const { allowNegativeBalance } = zParse(refundBody, request.body ?? {});
+    return payments.refund(app, id, { actorId: request.user.sub, ip: request.ip, source: 'ADMIN', allowNegativeBalance });
   });
 
   // Journal des webhooks FedaPay — DÉRIVÉ de l'audit immuable (aucune table

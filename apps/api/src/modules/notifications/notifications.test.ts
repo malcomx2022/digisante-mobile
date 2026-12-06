@@ -75,6 +75,23 @@ describe.skipIf(!HAS_INFRA)('Notifications (intégration)', () => {
     expect((await app.prisma.notification.findUniqueOrThrow({ where: { id: n.id } })).status).toBe('DELIVERED');
   });
 
+  it('dispatch borné : une alerte SOS créée après des rappels passe dans le lot (sélection par priorité)', async () => {
+    const reminders = await app.prisma.notification.createManyAndReturn({
+      data: Array.from({ length: 3 }, (_, i) => ({ recipientId: userId, type: 'SYSTEM' as const, channel: 'IN_APP' as const, title: 'R', body: `rappel ${i}`, status: 'PENDING' as const })),
+      select: { id: true },
+    });
+    const sos = await app.prisma.notification.create({
+      data: { recipientId: userId, type: 'SOS_ALERT', channel: 'IN_APP', title: 'SOS', body: 'urgence', status: 'PENDING' },
+    });
+    ids.push(...reminders.map((r) => r.id), sos.id);
+    const { dispatchPending } = await import('./notifications.service.js');
+    await dispatchPending(app, 1);
+    expect((await app.prisma.notification.findUniqueOrThrow({ where: { id: sos.id } })).status).not.toBe('PENDING');
+    const stillPending = await app.prisma.notification.count({ where: { id: { in: reminders.map((r) => r.id) }, status: 'PENDING' } });
+    expect(stillPending).toBe(3);
+    await dispatchPending(app); // vide la file pour les tests suivants
+  });
+
   it('liste + marquage comme lue', async () => {
     const list = await app.inject({ method: 'GET', url: '/api/v1/notifications', headers: auth(token) });
     expect(list.statusCode).toBe(200);

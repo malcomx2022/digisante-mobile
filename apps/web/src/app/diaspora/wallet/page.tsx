@@ -7,6 +7,7 @@ import { SpaceHeader } from '@/components/ui/SpaceHeader';
 import { ErrorState, Skeleton } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { get, post } from '@/lib/api/client';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/useApi';
 import { paymentOutcome } from '@/lib/payments';
 import { formatDate, formatNumber } from '@/i18n/format';
@@ -67,8 +68,9 @@ export default function WalletPage() {
       // développement — est refusé par `paymentOutcome` et part en erreur.)
       setMsg(`✓ ${t('wallet.topup_initiated')}`);
       setTick((x) => x + 1);
-    } catch {
-      setMsg(t('auth.error'));
+    } catch (e) {
+      // Refus métier (montant hors bornes, compte inactif…) affiché tel quel (revue 06/12).
+      setMsg(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(false);
     }

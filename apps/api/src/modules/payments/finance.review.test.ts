@@ -131,4 +131,26 @@ describe.skipIf(!HAS_INFRA)('Revue L7 — lectures et anomalies intégrées', ()
     expect(await app.prisma.financeEntry.count({ where: { paymentId: late.payment.id, kind: 'REFUND' } })).toBe(0);
     expect(await app.prisma.financeOperation.count({ where: { requestId: `refund:${late.payment.id}` } })).toBe(0);
   });
+  it('signale un abonnement encaissé sans droit PRO ni remboursement (revue de code 06/12)', async () => {
+    const mk = async (order: { startsAt: Date | null; revokedAt: Date | null } | null) => {
+      const payment = await app.prisma.payment.create({ data: { userId: doctorUser, type: 'SUBSCRIPTION', method: 'MTN_MOMO', amount: 5000, status: 'COMPLETED', fedapayId: `sub-${randomUUID()}` } });
+      if (order) {
+        await app.prisma.subscriptionOrder.create({ data: { doctorId, requestId: randomUUID(), paymentId: payment.id, plan: 'PRO', catalogVersion: 'test', amount: 5000, periodMonths: 1,
+          startsAt: order.startsAt, endsAt: order.startsAt ? new Date(order.startsAt.getTime() + 30 * 86_400_000) : null, revokedAt: order.revokedAt } });
+      }
+      return payment.id;
+    };
+    const active = await mk({ startsAt: new Date(), revokedAt: null });
+    const neverActivated = await mk({ startsAt: null, revokedAt: null });
+    const revoked = await mk({ startsAt: new Date(), revokedAt: new Date() });
+    try {
+      const { anomalies } = await import('./finance.service.js');
+      const ids = (await anomalies(app, 1, 1000)).data.map((r) => r.id);
+      expect(ids).not.toContain(active);
+      expect(ids).toContain(neverActivated);
+      expect(ids).toContain(revoked);
+    } finally {
+      await app.prisma.payment.deleteMany({ where: { id: { in: [active, neverActivated, revoked] } } });
+    }
+  });
 });

@@ -102,7 +102,7 @@ export default async function kycRoutes(app: FastifyInstance) {
   app.post('/documents/:id/verify', admin, async (request) => {
     const { id } = zParse(idParams, request.params);
     const { verified } = zParse(z.object({ verified: z.boolean() }), request.body);
-    return kyc.setDocumentVerified(app, id, verified);
+    return kyc.setDocumentVerified(app, id, verified, request.user.sub, request.ip);
   });
 
   app.post('/submissions/:id/review', admin, async (request) => {

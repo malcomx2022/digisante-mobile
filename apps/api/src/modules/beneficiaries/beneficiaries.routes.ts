@@ -21,7 +21,9 @@ const bodySchema = z.object({
 const idParams = z.object({ id: z.string().cuid() });
 
 // Montant en FCFA : entier positif (la devise n'a pas de subdivision en usage).
-const sendSchema = z.object({ amount: z.number().int().positive() });
+// `requestId` : clé d'idempotence du client (revue de code 06/12/2026), facultative pour
+// rester compatible avec un client plus ancien.
+const sendSchema = z.object({ amount: z.number().int().positive(), requestId: z.string().uuid().optional() });
 
 export default async function beneficiariesRoutes(app: FastifyInstance) {
   const diaspora = { preHandler: [app.authenticate, requireRole('DIASPORA')] };
@@ -49,7 +51,7 @@ export default async function beneficiariesRoutes(app: FastifyInstance) {
   // le solde de l'expéditeur doit déjà être approvisionné (`/wallet/topup`).
   app.post('/:id/send', diaspora, async (request) => {
     const { id } = zParse(idParams, request.params);
-    const { amount } = zParse(sendSchema, request.body);
-    return beneficiaries.sendMoney(app, request.user.sub, id, amount);
+    const { amount, requestId } = zParse(sendSchema, request.body);
+    return beneficiaries.sendMoney(app, request.user.sub, id, amount, requestId);
   });
 }

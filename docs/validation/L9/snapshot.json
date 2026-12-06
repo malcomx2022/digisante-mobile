@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "sourceSnapshotSha256": "a6bd7a2f06990eb0c9e0a2de760e9eb09aab03bd9cd0c55af37013cc67fac3e8",
+  "sourceSnapshotSha256": "fb9da2d19775f93abff69813cb7312e2a9fdb24f6f094eecc62d8106b3b9d508",
   "sources": [
     {
       "path": "apps/web/src/i18n/messages.ts",
-      "sha256": "b6ac037b858223b1acdda340af7f29b27ac87f289ad88ca4675f2986831a7760"
+      "sha256": "3f5e87d64ba5e2a5351ede40e7473742652949fa9fa27a57a0c9478941c3e52b"
     },
     {
       "path": "packages/shared/src/triage.ts",
@@ -52,7 +52,7 @@
     },
     {
       "path": "apps/web/src/components/chat/ChatRoom.tsx",
-      "sha256": "76977c9cd93a49c715746fdd7b7594cbafb23795e4c553785f66ade50ee6de75"
+      "sha256": "2b4f3ab4edd38889a404b86135384e2446011a7b559abf8a9b2bd7ffdd80fc20"
     },
     {
       "path": "packages/shared/src/posology.ts",
@@ -60,11 +60,11 @@
     },
     {
       "path": "apps/api/src/modules/prescriptions/prescriptions.rules.ts",
-      "sha256": "010d649597f7162b7454d2109affb4f3948cfedce33ad8b6f48a9b0d6b29dd2b"
+      "sha256": "da47388eee35d7b7ac32eb1b246fa7e2d694a987581245b55f68ceaa682010df"
     },
     {
       "path": "apps/api/src/modules/prescriptions/prescriptions.service.ts",
-      "sha256": "cfe64c73bb5095dea217c26967c813a76a5def070e36f6d462d3871ad6250789"
+      "sha256": "03570b9d2f894e251cc71f39aa1491bbd1507cde12ceb3e2ae83e8f7cc7b51ce"
     },
     {
       "path": "apps/api/src/modules/prescriptions/prescriptions.routes.ts",
@@ -1006,7 +1006,7 @@
       "finance.recent_completed": "Paiements confirmés récents",
       "finance.refund": "Rembourser",
       "finance.refund_confirm": "Rembourser ce paiement de {amount} XOF ? (reversal interne, action journalisée)",
-      "finance.refund_reason": "Motif du remboursement (optionnel)",
+      "finance.refund_allow_negative": "Recharge déjà dépensée : accepter un solde négatif pour ce portefeuille",
       "admin.ops": "Ops",
       "ops.subtitle": "Santé système · jobs · événements",
       "ops.infra": "Infrastructure",
@@ -2383,7 +2383,7 @@
       "finance.recent_completed": "Recent confirmed payments",
       "finance.refund": "Refund",
       "finance.refund_confirm": "Refund this payment of {amount} XOF? (internal reversal, logged)",
-      "finance.refund_reason": "Refund reason (optional)",
+      "finance.refund_allow_negative": "Top-up already spent: accept a negative balance for this wallet",
       "admin.ops": "Ops",
       "ops.subtitle": "System health · jobs · events",
       "ops.infra": "Infrastructure",
@@ -3095,7 +3095,6 @@
       "finance.recent_completed": "Akwɛ e è sú bɔ è ɖexlɛ́ ɖò azǎn yɔywɛ ɖé ɖíe é",
       "finance.refund": "Akwɛ yíyí",
       "finance.refund_confirm": "Mi na lɛ vɔ na {amount} XOF akwɛ enɛ ɔ à ? (reversion interne, action enregistrée)",
-      "finance.refund_reason": "Hwɛjijɔ e wu è na yí akwɛ é (é sixu nyí mɔ̌ ǎ)",
       "admin.ops": "Ops",
       "ops.subtitle": "Lanmɛ na nɔ ganji · azɔ lɛ · nuwiwa lɛ",
       "ops.infra": "Nǔɖogbɛ lɛ",
@@ -4233,7 +4232,6 @@
       "finance.recent_completed": "Laipe timo owo sisan",
       "finance.refund": "agbapada",
       "finance.refund_confirm": "Pada owo sisan {amount} XOF yi pada bi? (iyipada inu, iṣẹ ti a wọle)",
-      "finance.refund_reason": "Idi fun agbapada (aṣayan)",
       "admin.ops": "Ops",
       "ops.subtitle": "Eto ilera · ise · iṣẹlẹ",
       "ops.infra": "Amayederun",
@@ -4768,6 +4766,7 @@
         "kyc.reason",
         "kyc.reopen",
         "kyc.reopen_needed",
+        "finance.refund_allow_negative",
         "auth.err_code",
         "auth.err_locked",
         "auth.err_too_many_codes",
@@ -4808,6 +4807,7 @@
         "kyc.reason",
         "kyc.reopen",
         "kyc.reopen_needed",
+        "finance.refund_allow_negative",
         "auth.err_code",
         "auth.err_locked",
         "auth.err_too_many_codes",

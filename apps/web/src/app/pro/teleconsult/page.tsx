@@ -6,7 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ConsultationRoom, ConsultationRoomFallback } from '@/components/consult/ConsultationRoom';
 import { ConfirmDialog } from '@/components/ui';
 import { useLocale } from '@/i18n/LocaleProvider';
-import { ApiRequestError, postNow } from '@/lib/api/client';
+import { ApiRequestError, get, postNow } from '@/lib/api/client';
+import { apiErrorMessage } from '@/lib/api/errors';
 
 // D-06 (PRO) — Téléconsultation côté MÉDECIN. Même salle que le patient ; en plus,
 // la clôture (`POST /consultations/:id/end`, médecin uniquement) qui passe la
@@ -32,10 +33,23 @@ function ProTeleconsult() {
       await postNow(`/consultations/${consultationId}/end`, text ? { report: text } : {});
       router.push('/pro/agenda');
     } catch (e) {
-      // Échec : on reste dans la salle (consultation toujours ACTIVE en base) et le
-      // texte saisi est conservé. 403 = pas de partage DMP : clore sans compte rendu.
+      // Revue de code du 06/12/2026 : un échec AMBIGU (réseau, 5xx, réponse perdue) ne dit pas
+      // si la clôture a eu lieu. On relit l'état : consultation plus active ⇒ l'agenda
+      // (qui montre l'état réel) ; toujours active ⇒ on reste, texte conservé.
+      const ambiguous = !(e instanceof ApiRequestError) || e.status >= 500;
+      if (ambiguous) {
+        try {
+          await get(`/consultations/${consultationId}/session`);
+        } catch (check) {
+          if (check instanceof ApiRequestError && check.status >= 400 && check.status < 500 && check.status !== 401) {
+            router.push('/pro/agenda');
+            return;
+          }
+        }
+      }
       setBusy(false);
-      setEndError(e instanceof ApiRequestError && e.status === 403 ? t('teleconsult.report_denied') : t('auth.error'));
+      // 403 = pas de partage DMP : clore sans compte rendu. Autre refus métier : tel quel.
+      setEndError(e instanceof ApiRequestError && e.status === 403 ? t('teleconsult.report_denied') : apiErrorMessage(e, t('auth.error')));
     }
   }
 

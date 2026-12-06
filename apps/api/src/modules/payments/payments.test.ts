@@ -334,7 +334,7 @@ describe.skipIf(!HAS_INFRA)('Paiements FedaPay & Wallet (intégration)', () => {
     const payment = await app.prisma.payment.findUniqueOrThrow({ where: { fedapayId }, select: { id: true } });
 
     const before = await app.prisma.auditLog.count({ where: { action: 'PAYMENT_REFUND' } });
-    const r1 = await payments.refund(app, payment.id, { actorId: patientUserId, reason: 'test_admin' });
+    const r1 = await payments.refund(app, payment.id, { actorId: patientUserId });
     expect('refunded' in r1 && r1.refunded).toBe(true);
     const refunded = await app.prisma.payment.findUniqueOrThrow({ where: { id: payment.id }, select: { status: true } });
     expect(refunded.status).toBe('REFUNDED');
@@ -357,7 +357,7 @@ describe.skipIf(!HAS_INFRA)('Paiements FedaPay & Wallet (intégration)', () => {
     const balBefore = Number(w1.json().balance);
 
     const payment = await app.prisma.payment.findUniqueOrThrow({ where: { fedapayId }, select: { id: true } });
-    await payments.refund(app, payment.id, { actorId: patientUserId, reason: 'topup_error' });
+    await payments.refund(app, payment.id, { actorId: patientUserId });
 
     const w2 = await app.inject({ method: 'GET', url: '/api/v1/wallet', headers: auth(patientToken) });
     expect(Number(w2.json().balance)).toBe(balBefore - amountXof);

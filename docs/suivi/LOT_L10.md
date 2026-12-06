@@ -493,3 +493,9 @@ d'infrastructure, d'outillage de préproduction ni de workflow ne change : insta
   - **Durcissement possible** : `lib/filestore.ts` écrit les `.bin` en 0644 (umask) dans un répertoire 0700 ; mode
     `0o600` à envisager hors recette.
 
+  - **06/12/2026 — candidate `bf828cf` périmée par le lot de correction de la revue de code** (décision du porteur,
+    « TOUT », `docs/REVUE_Code_2026-12-06.md`) : code applicatif modifié (dont paiements §5) et **migration 39**
+    (`appointments.fee`). Les 6 PASS consignés sur `bf828cf` restent liés à ce SHA ; après fusion, déclarer la nouvelle
+    candidate (`preprod:qualify`), la redéployer (39/39 migrations, sauvegarde avant/après) et rejouer les cas
+    d'infrastructure. Instantané L10 inchangé (`fa6875c4…`) : les deux défauts d'outillage ci-dessus restent à traiter
+    hors recette.

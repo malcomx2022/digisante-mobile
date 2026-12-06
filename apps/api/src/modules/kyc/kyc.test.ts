@@ -135,6 +135,11 @@ describe.skipIf(!HAS_INFRA)('KYC (intégration)', () => {
     const submit = await app.inject({ method: 'POST', url: '/api/v1/kyc/submit', headers: auth(caregiverToken) });
     const submissionId = submit.json().id as string;
 
+    // Revue de code 06/12 : pendant la revue, POST /kyc rend le même dossier (pas de second).
+    const again = await app.inject({ method: 'POST', url: '/api/v1/kyc', headers: auth(caregiverToken) });
+    expect(again.json().id).toBe(submissionId);
+    expect(await app.prisma.kycSubmission.count({ where: { userId: again.json().userId, status: 'UNDER_REVIEW' } })).toBe(1);
+
     // Détail admin : pièces visibles + aperçu CNOM (format plausible) + non vérifiées.
     const detail = await app.inject({ method: 'GET', url: `/api/v1/kyc/submissions/${submissionId}`, headers: auth(adminToken) });
     expect(detail.statusCode).toBe(200);
@@ -166,6 +171,11 @@ describe.skipIf(!HAS_INFRA)('KYC (intégration)', () => {
     });
     expect(revision.statusCode).toBe(200);
     expect(revision.json().status).toBe('NEEDS_REVISION');
+
+    // Revue de code 06/12 : plus de coche sur un dossier qui n'est plus en revue ; coche journalisée.
+    const late = await app.inject({ method: 'POST', url: `/api/v1/kyc/documents/${docId}/verify`, headers: auth(adminToken), payload: { verified: false } });
+    expect(late.statusCode).toBe(403);
+    expect(await app.prisma.auditLog.count({ where: { action: 'KYC_DOCUMENT_VERIFY', meta: { path: ['documentId'], equals: docId } } })).toBe(1);
 
     // Audit : KYC_REVISION (renvoi) + KYC_SUBMIT (soumission) bien journalisés.
     expect(await app.prisma.auditLog.count({ where: { action: 'KYC_REVISION' } })).toBeGreaterThanOrEqual(1);

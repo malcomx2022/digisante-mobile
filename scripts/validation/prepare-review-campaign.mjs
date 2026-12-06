@@ -24,11 +24,14 @@ import { REFERENCES, CONSULTED_ON } from './review-references.mjs';
 // -C1 du phrasier, décision du porteur). Ses retours restent liés à 470492e2….
 // L9-2026-11-17 : kit archivé le 19 novembre 2026 avec son instantané (lot
 // export PDF/assurance/libellés admin, décision du porteur). Retours liés à 4d718ebd….
+// L9-2026-11-29 : kit archivé le 6 décembre 2026 avec son instantané (lot de correction
+// de la revue de code du 06/12, décision du porteur). Retours liés à a6bd7a2f….
 export const ARCHIVE_ROOT = resolve(ROOT, 'docs/validation/archive/L9-3e061d52-2026-11-07');
 export const ARCHIVE_ROOT_2026_11_15 = resolve(ROOT, 'docs/validation/archive/L9-8d0fd9c3-2026-11-16');
 export const ARCHIVE_ROOT_2026_11_16 = resolve(ROOT, 'docs/validation/archive/L9-470492e2-2026-11-17');
 export const ARCHIVE_ROOT_2026_11_17 = resolve(ROOT, 'docs/validation/archive/L9-4d718ebd-2026-11-19');
 export const ARCHIVE_ROOT_2026_11_19 = resolve(ROOT, 'docs/validation/archive/L9-8119542a-2026-11-29');
+export const ARCHIVE_ROOT_2026_11_29 = resolve(ROOT, 'docs/validation/archive/L9-a6bd7a2f-2026-12-06');
 export const CAMPAIGNS = [
   {
     id: 'L9-2026-10-14', status: 'archived',
@@ -66,10 +69,17 @@ export const CAMPAIGNS = [
   },
   {
     // Décision du porteur du 29/11/2026 : lot de correction de la revue fonctionnelle (périmètre b).
-    id: 'L9-2026-11-29', status: 'active',
+    id: 'L9-2026-11-29', status: 'archived',
     baseCommit: '4243457b04dee1da81587299f2e7e1cca13883a9', baseLabel: 'lot de correction de la revue fonctionnelle du 29/11 (branche claude/compassionate-goldberg-5fdh2j)',
     snapshot: 'a6bd7a2f06990eb0c9e0a2de760e9eb09aab03bd9cd0c55af37013cc67fac3e8',
-    dir: resolve(ROOT, 'docs/validation/L9/campaign-2026-11-29'), referenceDossier: resolve(ROOT, 'docs/validation/L9/Dossier_Clinique_L9.docx'),
+    dir: resolve(ARCHIVE_ROOT_2026_11_29, 'campaign-2026-11-29'), referenceDossier: resolve(ARCHIVE_ROOT_2026_11_29, 'Dossier_Clinique_L9.docx'),
+  },
+  {
+    // Décision du porteur du 06/12/2026 (« TOUT ») : lot de correction de la revue de code.
+    id: 'L9-2026-12-06', status: 'active',
+    baseCommit: '704f123adb9bdf53c037fdf094fa1b8eb37f83b3', baseLabel: 'lot de correction de la revue de code du 06/12 (branche claude/compassionate-goldberg-5fdh2j)',
+    snapshot: 'fb9da2d19775f93abff69813cb7312e2a9fdb24f6f094eecc62d8106b3b9d508',
+    dir: resolve(ROOT, 'docs/validation/L9/campaign-2026-12-06'), referenceDossier: resolve(ROOT, 'docs/validation/L9/Dossier_Clinique_L9.docx'),
   },
 ];
 export const ACTIVE_CAMPAIGN = CAMPAIGNS.find((campaign) => campaign.status === 'active');

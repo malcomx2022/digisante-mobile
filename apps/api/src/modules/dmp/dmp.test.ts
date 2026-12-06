@@ -99,6 +99,19 @@ describe.skipIf(!HAS_INFRA)('DMP & prescriptions (intégration)', () => {
     expect(conflict.statusCode).toBe(400);
     expect(conflict.json().details.allergyConflicts).toContain('Pénicilline');
 
+    // Revue de code 06/12 : allergie notée dans le DMP (entrée ALLERGY), orthographe sans
+    // accent côté prescription. Le refus ne renvoie que le médicament prescrit.
+    await app.prisma.medicalRecord.create({ data: { patientId, type: 'ALLERGY', title: 'Ibuprofène' } });
+    const dmpConflict = await app.inject({
+      method: 'POST',
+      url: '/api/v1/prescriptions',
+      headers: auth(doctorToken),
+      payload: { patientId, validUntil, items: [{ medicationName: 'Ibuprofene 400', dosage: '400mg', frequency: '3x/j', duration: '3j' }] },
+    });
+    expect(dmpConflict.statusCode).toBe(400);
+    expect(dmpConflict.json().details.allergyConflicts).toEqual(['Ibuprofene 400']);
+    expect(JSON.stringify(dmpConflict.json())).not.toContain('Ibuprofène');
+
     const ok = await app.inject({
       method: 'POST',
       url: '/api/v1/prescriptions',

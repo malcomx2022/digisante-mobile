@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import type { FastifyInstance } from 'fastify';
 
-import { badRequest, notFound } from '@/lib/errors.js';
+import { badRequest, conflict, notFound } from '@/lib/errors.js';
 
 /** Récupère (ou crée) le portefeuille de l'utilisateur. */
 export async function getOrCreateWallet(app: FastifyInstance, userId: string) {
@@ -150,6 +150,13 @@ export async function debit(
   return { balance, reference };
 }
 
+export interface TransferOptions {
+  /** Clé d'idempotence fournie par le client (UUID), stable entre deux tentatives. */
+  requestId?: string;
+  /** Effets liés exécutés dans la transaction du transfert (seulement s'il a lieu). */
+  within?: (tx: Prisma.TransactionClient, reference: string) => Promise<void>;
+}
+
 /**
  * Envoie de l'argent à un proche : débit de l'expéditeur ET crédit du
  * destinataire dans **UNE SEULE transaction**. C'est ce qui distingue ce
@@ -168,7 +175,8 @@ export async function transfer(
   toUserId: string,
   amount: number,
   description?: string,
-) {
+  opts: TransferOptions = {},
+): Promise<{ balance: Prisma.Decimal; reference: string; replayed: boolean }> {
   if (!Number.isInteger(amount) || amount <= 0) throw badRequest('Montant invalide');
   // Un transfert vers soi-même serait un no-op qui gonfle le registre de deux
   // lignes contradictoires sur le MÊME portefeuille.
@@ -180,14 +188,34 @@ export async function transfer(
   // plutôt que de refuser l'envoi.
   const receiver = await getOrCreateWallet(app, toUserId);
 
-  const reference = `trf_${randomUUID()}`;
-  const balance = await app.prisma.$transaction(async (tx) => {
-    const remaining = await debitWithin(tx, sender.id, { amount, description }, reference, 'TRANSFER');
+  // Revue de code du 06/12/2026 : une clé fournie par le client (même valeur avant et après une
+  // coupure) rend l'envoi IDEMPOTENT — un nouvel appui après une réponse perdue ne débite pas
+  // deux fois. Sans clé, comportement historique (référence aléatoire).
+  const reference = opts.requestId ? `trf_${opts.requestId}` : `trf_${randomUUID()}`;
+  return app.prisma.$transaction(async (tx) => {
+    // Verrous des DEUX portefeuilles dans l'ordre des identifiants : deux envois croisés
+    // (A→B ∥ B→A) prenaient les verrous dans des ordres opposés (risque d'interblocage).
+    const ordered = [sender.id, receiver.id].sort();
+    await tx.$queryRaw`SELECT id FROM wallets WHERE id IN (${Prisma.join(ordered)}) ORDER BY id FOR UPDATE`;
+    if (opts.requestId) {
+      const previous = await tx.walletTransaction.findFirst({
+        where: { walletId: sender.id, type: 'TRANSFER', reference },
+        select: { amount: true },
+      });
+      if (previous) {
+        if (!previous.amount.equals(amount)) throw conflict('Clé d’envoi déjà utilisée pour un autre montant');
+        const { balance } = await tx.wallet.findUniqueOrThrow({ where: { id: sender.id }, select: { balance: true } });
+        return { balance, reference, replayed: true };
+      }
+    }
+    const balance = await debitWithin(tx, sender.id, { amount, description }, reference, 'TRANSFER');
     await tx.walletTransaction.create({
       data: { walletId: receiver.id, type: 'TRANSFER_IN', amount: new Prisma.Decimal(amount), reference, description },
     });
     await tx.wallet.update({ where: { id: receiver.id }, data: { balance: { increment: amount } } });
-    return remaining;
+    // Effets liés (notification, audit) dans la MÊME transaction : jamais d'argent déplacé
+    // sans trace, ni de trace sans argent déplacé.
+    if (opts.within) await opts.within(tx, reference);
+    return { balance, reference, replayed: false };
   });
-  return { balance, reference };
 }

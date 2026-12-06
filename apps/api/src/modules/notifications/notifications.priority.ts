@@ -22,3 +22,8 @@ export function priorityOf(type: NotificationType): number {
 export function sortByPriority<T extends { type: NotificationType }>(items: T[]): T[] {
   return [...items].sort((a, b) => priorityOf(b.type) - priorityOf(a.type));
 }
+
+/** Types par priorité décroissante : le dispatch SÉLECTIONNE dans cet ordre (pas seulement trie). */
+export function typesByPriority(): NotificationType[] {
+  return (Object.keys(PRIORITY) as NotificationType[]).sort((a, b) => priorityOf(b) - priorityOf(a));
+}

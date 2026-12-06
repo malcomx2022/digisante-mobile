@@ -12,7 +12,7 @@ import { sendPush } from '@/services/firebase.js';
 import { sendEmail } from '@/services/resend.js';
 import { sendSms } from '@/services/twilio.js';
 import { localize, pushMirrorText } from './notifications.templates.js';
-import { sortByPriority } from './notifications.priority.js';
+import { sortByPriority, typesByPriority } from './notifications.priority.js';
 
 /**
  * Push FCM vers l'appareil COURANT du destinataire. La liaison peut avoir été
@@ -92,17 +92,31 @@ async function deliver(
   return delivered;
 }
 
+function findDue(app: FastifyInstance, type: NotificationType, now: Date, take: number) {
+  return app.prisma.notification.findMany({
+    where: { type, status: 'PENDING', OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    take,
+    include: { recipient: { select: { phone: true, email: true, lang: true } } },
+  });
+}
+
 /**
  * Traite les notifications dues (PENDING, programmées dans le passé ou immédiates),
  * par ordre de priorité. Marque SENT/DELIVERED/FAILED.
  */
 export async function dispatchPending(app: FastifyInstance, limit = 100) {
   const now = new Date();
-  const pending = await app.prisma.notification.findMany({
-    where: { status: 'PENDING', OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] },
-    take: limit,
-    include: { recipient: { select: { phone: true, email: true, lang: true } } },
-  });
+  // Revue de code du 06/12/2026 : la sélection elle-même suit la priorité. Avant, `take: limit`
+  // sans ordre pouvait laisser une alerte SOS hors du lot derrière 100 rappels ordinaires
+  // (fan-out d'une campagne, rappels du matin) ; le tri n'opérait que sur le lot déjà pris.
+  // Dans un même type : les plus anciennes d'abord.
+  const pending: Awaited<ReturnType<typeof findDue>> = [];
+  for (const type of typesByPriority()) {
+    const remaining = limit - pending.length;
+    if (remaining <= 0) break;
+    pending.push(...(await findDue(app, type, now, remaining)));
+  }
 
   const ordered = sortByPriority(pending);
   let sent = 0;

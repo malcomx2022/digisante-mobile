@@ -305,10 +305,14 @@ export async function verifyOtp(
   const sourcesKey = otpRedisKeys.lockedSources(phone, epoch);
   const globalKey = otpRedisKeys.global(phone);
   // Verrou du couple numéro + IP et comptage des sources verrouillées (console support).
+  // NX : une source verrouillée n'est comptée qu'une fois, même si des vérifications
+  // parallèles dépassent le seuil ensemble (revue de code 06/12/2026 : la branche « au-delà
+  // du seuil » posait le verrou sans le compter, la console le croyait levé).
   const lockSource = () => app.redis.eval(`
-    redis.call('SET', KEYS[1], '1', 'EX', ARGV[1])
-    redis.call('INCR', KEYS[2])
-    redis.call('EXPIRE', KEYS[2], ARGV[1])
+    if redis.call('SET', KEYS[1], '1', 'EX', ARGV[1], 'NX') then
+      redis.call('INCR', KEYS[2])
+      redis.call('EXPIRE', KEYS[2], ARGV[1])
+    end
     return 1
   `, 2, lockKey, sourcesKey, OTP_LOCK_SECONDS);
 
@@ -333,7 +337,7 @@ export async function verifyOtp(
     throw tooManyRequests("Trop d'échecs sur ce numéro. Réessayez dans une heure.");
   }
   if (attempts > OTP_MAX_ATTEMPTS) {
-    await app.redis.set(lockKey, '1', 'EX', OTP_LOCK_SECONDS);
+    await lockSource();
     throw tooManyRequests("Trop d'échecs. Compte verrouillé 30 minutes.");
   }
 
@@ -382,7 +386,16 @@ export async function verifyOtp(
   }
 
   if (user.status === 'PENDING_VERIFICATION') {
-    await app.prisma.user.update({ where: { id: user.id }, data: { status: 'ACTIVE' } });
+    // Transition gardée (revue de code 06/12/2026) : une suspension posée entre la lecture
+    // ci-dessus et cette écriture n'est jamais écrasée ; elle est relue et refusée.
+    const { count } = await app.prisma.user.updateMany({ where: { id: user.id, status: 'PENDING_VERIFICATION' }, data: { status: 'ACTIVE' } });
+    if (count === 0) {
+      const current = await app.prisma.user.findUnique({ where: { id: user.id }, select: { status: true } });
+      if (current?.status !== 'ACTIVE') {
+        await writeAudit(app.prisma, { action: 'AUTH_FAIL', actorId: user.id, ip, meta: { reason: 'suspended' } });
+        throw unauthorized('Compte suspendu. Contactez le support.');
+      }
+    }
     user.status = 'ACTIVE';
   }
 

@@ -15,6 +15,10 @@ async function patientIdOf(app: FastifyInstance, userId: string): Promise<string
   return p.id;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Fenêtre de rattrapage de l'occurrence de la veille (> intervalle du cron, 5 min). */
+const CATCH_UP_MS = 30 * 60 * 1000;
+
 function startOfDay(d: Date): Date {
   const x = new Date(d);
   x.setHours(0, 0, 0, 0);
@@ -82,10 +86,21 @@ export async function generateDueReminders(app: FastifyInstance) {
   let generated = 0;
   for (const r of reminders) {
     const [h, m] = r.time.split(':').map((x) => Number(x));
-    const due = new Date(startToday);
-    due.setHours(h, m, 0, 0);
-    if (now < due) continue; // l'heure n'est pas encore passée
-    if (r.lastGeneratedOn && r.lastGeneratedOn >= startToday) continue; // déjà généré aujourd'hui
+    const dueToday = new Date(startToday);
+    dueToday.setHours(h, m, 0, 0);
+    // Occurrence à émettre : celle d'aujourd'hui si l'heure est passée ; sinon, RATTRAPAGE de
+    // celle d'hier si elle tombe dans les CATCH_UP_MS précédents (revue de code du 06/12/2026 :
+    // un rappel réglé entre 23:56 et 23:59 n'était jamais émis, le cron des 5 min passant
+    // le jour suivant). `lastGeneratedOn` porte l'heure de l'occurrence émise, de sorte que le
+    // rattrapage d'hier ne masque pas l'occurrence de ce soir.
+    let due: Date | null = null;
+    if (now >= dueToday) due = dueToday;
+    else {
+      const dueYesterday = new Date(dueToday.getTime() - DAY_MS);
+      if (now.getTime() - dueYesterday.getTime() <= CATCH_UP_MS) due = dueYesterday;
+    }
+    if (!due) continue;
+    if (r.lastGeneratedOn && r.lastGeneratedOn >= startOfDay(due)) continue; // occurrence déjà émise
 
     const { title, body } = reminderText(r.patient.user.lang, r.medicationName);
     await app.prisma.$transaction([
@@ -100,7 +115,7 @@ export async function generateDueReminders(app: FastifyInstance) {
           scheduledAt: due,
         },
       }),
-      app.prisma.medicationReminder.update({ where: { id: r.id }, data: { lastGeneratedOn: now } }),
+      app.prisma.medicationReminder.update({ where: { id: r.id }, data: { lastGeneratedOn: due } }),
     ]);
     generated += 1;
   }

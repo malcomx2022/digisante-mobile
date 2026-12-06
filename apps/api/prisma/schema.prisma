@@ -452,6 +452,10 @@ model Appointment {
   cancelReason   String?
   triage         Json?
   reminderSentAt DateTime? // rappel de RDV généré (idempotence du générateur)
+  // Tarif FIGÉ à la réservation (revue de code 06/12/2026) : le patient paie le prix affiché
+  // au moment de réserver, même si le médecin modifie son tarif ensuite. NULL = RDV antérieur
+  // à la migration (repli sur le tarif courant du médecin, comportement historique).
+  fee            Decimal?          @db.Decimal(12, 2)
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 

@@ -301,6 +301,17 @@ describe.skipIf(!HAS_INFRA)('Auth (intégration)', () => {
     await resetOtp(PHONE);
   });
 
+  it('vérifications parallèles au-delà du seuil : la source verrouillée est comptée une seule fois (revue de code 06/12)', async () => {
+    await resetOtp(PHONE);
+    const code = (await askCode('198.51.100.8')).json().devCode as string;
+    const wrong = code === '000000' ? '111111' : '000000';
+    const results = await Promise.all(Array.from({ length: 8 }, () => verify(wrong, '203.0.113.8')));
+    expect(results.some((r) => r.statusCode === 429)).toBe(true);
+    const { otpLockState } = await import('./auth.service.js');
+    expect(await otpLockState(app, PHONE)).toMatchObject({ locked: true, lockedSources: 1 });
+    await resetOtp(PHONE);
+  });
+
   it('plafond global : 20 échecs répartis sur plusieurs IP bloquent le numéro et détruisent le code', async () => {
     await resetOtp(PHONE);
     const code = (await askCode('198.51.100.8')).json().devCode as string;

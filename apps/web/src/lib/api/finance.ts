@@ -73,7 +73,9 @@ export const financeApi = {
   webhooks: (page = 1, pageSize = 20) => get<Paginated<WebhookEntry>>(`/admin/finance/webhooks?page=${page}&pageSize=${pageSize}`),
   payments: (status: string | null, page = 1, pageSize = 10) =>
     get<Paginated<AdminPayment>>(`/admin/finance/payments?page=${page}&pageSize=${pageSize}${status ? `&status=${encodeURIComponent(status)}` : ''}`),
-  refund: (id: string, reason?: string) => postNow<{ status: string }>(`/admin/finance/payments/${id}/refund`, { reason }),
+  // Revue de code du 06/12/2026 : plus de motif libre ; forcer un solde négatif est un choix explicite.
+  refund: (id: string, allowNegativeBalance = false) =>
+    postNow<{ status: string }>(`/admin/finance/payments/${id}/refund`, { allowNegativeBalance }),
 };
 
 export interface FinanceOperation {
