@@ -47,8 +47,8 @@ export async function book(app: FastifyInstance, patientUserId: string, input: B
     // Verrou de ligne partagé entre workers PM2 : même si le créneau est encore
     // vide, une seule réservation par médecin contrôle les conflits à la fois.
     // La lecture des RDV et l'insertion doivent rester DANS cette transaction.
-    const [doctor] = await tx.$queryRaw<{ id: string; slotDuration: number; verifiedAt: Date | null; status: string; role: string }[]>`
-      SELECT d."id", d."slotDuration", d."verifiedAt", u."status", u."role"
+    const [doctor] = await tx.$queryRaw<{ id: string; slotDuration: number; consultFee: Prisma.Decimal; verifiedAt: Date | null; status: string; role: string }[]>`
+      SELECT d."id", d."slotDuration", d."consultFee", d."verifiedAt", u."status", u."role"
       FROM "doctors" d JOIN "users" u ON u."id" = d."userId"
       WHERE d."id" = ${input.doctorId} FOR UPDATE OF d
     `;
@@ -81,7 +81,8 @@ export async function book(app: FastifyInstance, patientUserId: string, input: B
     }
 
     return tx.appointment.create({
-      data: { patientId, doctorId: doctor.id, type: input.type, status: 'PENDING', scheduledAt: input.scheduledAt },
+      // Tarif lu sous le verrou de la ligne médecin, figé sur le RDV (revue de code 06/12/2026).
+      data: { patientId, doctorId: doctor.id, type: input.type, status: 'PENDING', scheduledAt: input.scheduledAt, fee: doctor.consultFee },
     });
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
@@ -124,7 +125,7 @@ export async function listMine(
     consultationId: a.consultation?.id ?? null,
     consultationStatus: a.consultation?.status ?? null,
     // Paiement de la consultation : tarif du médecin + état (pour le bouton « Payer »).
-    fee: a.doctor.consultFee.toNumber(),
+    fee: (a.fee ?? a.doctor.consultFee).toNumber(),
     paid: a.payment?.status === 'COMPLETED',
     paymentStatus: a.payment?.status ?? null,
     paymentId: a.payment?.id ?? null,
@@ -224,7 +225,7 @@ export async function cancel(
     // encore en attente restent à rapprocher s'ils sont confirmés plus tard.
     if (appt.doctor.userId === user.sub) {
       const paid = await tx.payment.findFirst({ where: { appointmentId: id, status: 'COMPLETED' }, select: { id: true } });
-      if (paid) await payments.refundWithin(tx, paid.id, { actorId: user.sub, ip, reason: 'doctor_cancel' });
+      if (paid) await payments.refundWithin(tx, paid.id, { actorId: user.sub, ip, source: 'DOCTOR_CANCEL' });
     }
     return tx.appointment.findUniqueOrThrow({ where: { id } });
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 30_000 });

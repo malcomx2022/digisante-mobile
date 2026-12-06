@@ -91,6 +91,50 @@ describe.skipIf(!HAS_INFRA)('Revue §5 — paiements et annulation du RDV', () =
     ]);
   });
 
+  it('tarif figé au RDV : la hausse du médecin après réservation ne change pas le prix (revue 06/12)', async () => {
+    const appt = await app.prisma.appointment.create({ data: { patientId, doctorId, type: 'PHYSICAL', status: 'CONFIRMED', scheduledAt: new Date(), fee: 3000 } });
+    await app.prisma.doctor.update({ where: { id: doctorId }, data: { consultFee: 9000 } });
+    const bought = await pay(appt.id); expect(bought.statusCode, bought.body).toBe(201);
+    expect(Number(bought.json().payment.amount)).toBe(3000);
+    expect(await balance()).toBe(7000);
+  });
+
+  it('référence marchande propre à chaque tentative sur un même RDV (revue 06/12)', async () => {
+    let seq = 0;
+    vi.mocked(globalThis.fetch).mockImplementation(async (url) => String(url).endsWith('/token')
+      ? new Response(JSON.stringify({ url: 'https://sandbox-process.fedapay.com/review-synthetic-token' }))
+      : new Response(JSON.stringify({ 'v1/transaction': { id: `attempt-${randomUUID()}-${seq++}` } })));
+    const appt = await appointment();
+    const first = await pay(appt.id, 'MTN_MOMO'); expect(first.statusCode, first.body).toBe(201);
+    await app.prisma.payment.update({ where: { id: first.json().payment.id }, data: { status: 'FAILED' } });
+    expect((await pay(appt.id, 'MTN_MOMO')).statusCode).toBe(201);
+    const refs = vi.mocked(globalThis.fetch).mock.calls
+      .filter(([url]) => !String(url).endsWith('/token'))
+      .map(([, init]) => (JSON.parse(String(init!.body)) as { merchant_reference?: string }).merchant_reference);
+    expect(refs).toHaveLength(2);
+    expect(refs[0]).toMatch(new RegExp(`^${appt.id}-[0-9a-f]{8}$`));
+    expect(refs[1]).toMatch(new RegExp(`^${appt.id}-[0-9a-f]{8}$`));
+    expect(refs[0]).not.toBe(refs[1]);
+  });
+
+  it('annuler une recharge déjà dépensée exige le choix explicite du solde négatif (revue 06/12)', async () => {
+    const topup = await app.prisma.payment.create({ data: { userId: patientUser, type: 'WALLET_TOPUP', method: 'MTN_MOMO', amount: 15000, status: 'COMPLETED', fedapayId: `topup-${randomUUID()}` } });
+    const refundCall = (payload: Record<string, unknown>) => app.inject({ method: 'POST', url: `/api/v1/admin/finance/payments/${topup.id}/refund`, headers: auth(adminUser, 'ADMIN'), payload });
+    const refused = await refundCall({ reason: 'texte libre ignoré' });
+    expect(refused.statusCode, refused.body).toBe(400);
+    expect(refused.json().details).toMatchObject({ code: 'REFUND_NEGATIVE_BALANCE' });
+    expect((await app.prisma.payment.findUniqueOrThrow({ where: { id: topup.id } })).status).toBe('COMPLETED');
+    expect(await balance()).toBe(10000);
+    const forced = await refundCall({ allowNegativeBalance: true });
+    expect(forced.statusCode, forced.body).toBe(200);
+    expect(await balance()).toBe(-5000);
+    const log = await app.prisma.auditLog.findFirstOrThrow({ where: { targetId: topup.id, action: 'PAYMENT_REFUND' } });
+    expect(JSON.stringify(log.meta)).not.toMatch(/texte libre|reason/);
+    expect(log.meta).toMatchObject({ negativeBalanceAllowed: true });
+    const move = await app.prisma.walletTransaction.findFirstOrThrow({ where: { reference: topup.id, type: 'REFUND' } });
+    expect(move.description).toBe('Remboursement');
+  });
+
   it('échec du crédit : ni RDV annulé, ni remboursement partiel ; nouvelle tentative possible', async () => {
     const appt = await appointment();
     const bought = await pay(appt.id); expect(bought.statusCode, bought.body).toBe(201);
@@ -229,7 +273,7 @@ describe.skipIf(!HAS_INFRA)('Revue §5 — paiements et annulation du RDV', () =
     const bought = await pay(appt.id); expect(bought.statusCode, bought.body).toBe(201);
     const paymentId = bought.json().payment.id as string;
     const [refunded, cancelled] = await Promise.all([
-      payments.refund(app, paymentId, { actorId: adminUser, reason: 'Rapprochement de recette' }), cancel(appt.id),
+      payments.refund(app, paymentId, { actorId: adminUser }), cancel(appt.id),
     ]);
     expect(refunded.status).toBe('REFUNDED');
     expect(cancelled.statusCode, cancelled.body).toBe(200);

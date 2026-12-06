@@ -12,7 +12,7 @@
 import { normalizeBeninPhone } from '@digisante/shared';
 import type { FastifyInstance } from 'fastify';
 
-import { writeAudit } from '@/lib/audit.js';
+import { writeAuditWithin } from '@/lib/audit.js';
 import { badRequest, notFound } from '@/lib/errors.js';
 import * as wallet from '@/modules/wallet/wallet.service.js';
 
@@ -137,6 +137,7 @@ export async function sendMoney(
   ownerId: string,
   beneficiaryId: string,
   amount: number,
+  requestId?: string,
 ) {
   const beneficiary = await app.prisma.beneficiary.findFirst({
     where: { id: beneficiaryId, ownerId },
@@ -157,19 +158,24 @@ export async function sendMoney(
   });
   const senderName = sender.profile ? `${sender.profile.firstName} ${sender.profile.lastName}` : 'Un proche';
 
-  const result = await wallet.transfer(app, ownerId, recipient.id, amount, `Envoi à ${beneficiary.name}`);
-
   const { title, body } = transferText(recipient.lang, senderName, amount);
-  await app.prisma.notification.create({
-    data: { recipientId: recipient.id, type: 'SYSTEM', channel: 'IN_APP', title, body, status: 'PENDING' },
+  // Revue de code du 06/12/2026 : notification et audit dans la transaction du transfert
+  // (avant, écrits APRÈS : une panne entre les deux laissait un transfert sans trace), et
+  // rejouables sans doublon grâce à la clé d'envoi.
+  const result = await wallet.transfer(app, ownerId, recipient.id, amount, `Envoi à ${beneficiary.name}`, {
+    requestId,
+    within: async (tx, reference) => {
+      await tx.notification.create({
+        data: { recipientId: recipient.id, type: 'SYSTEM', channel: 'IN_APP', title, body, status: 'PENDING' },
+      });
+      await writeAuditWithin(tx, {
+        action: 'WALLET_TRANSFER',
+        actorId: ownerId,
+        targetId: recipient.id,
+        meta: { beneficiaryId: beneficiary.id, amount, reference },
+      });
+    },
   });
 
-  await writeAudit(app.prisma, {
-    action: 'WALLET_TRANSFER',
-    actorId: ownerId,
-    targetId: recipient.id,
-    meta: { beneficiaryId: beneficiary.id, amount, reference: result.reference },
-  });
-
-  return { sent: true, balance: result.balance, reference: result.reference };
+  return { sent: true, balance: result.balance, reference: result.reference, replayed: result.replayed };
 }

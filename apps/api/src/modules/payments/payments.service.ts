@@ -3,6 +3,8 @@
 // Webhook : HMAC vérifié AVANT traitement, idempotence par fedapayId/statut.
 // Une recharge confirmée (WALLET_TOPUP) crédite le portefeuille.
 // ─────────────────────────────────────────────────────────────
+import { randomBytes } from 'node:crypto';
+
 import type { PaymentMethod, PaymentType } from '@digisante/shared';
 import { Prisma } from '@prisma/client';
 import type { FastifyInstance } from 'fastify';
@@ -124,16 +126,31 @@ async function flagLateApproval(
 export async function refund(
   app: FastifyInstance,
   paymentId: string,
-  opts: { actorId: string; ip?: string | null; reason?: string },
+  opts: RefundOptions,
 ): Promise<{ idempotent: true; status: string } | { refunded: true; status: string }> {
   return app.prisma.$transaction((tx) => refundWithin(tx, paymentId, opts), PAYMENT_TX);
+}
+
+/**
+ * Options de remboursement (revue de code du 06/12/2026). Plus de motif libre : il finissait
+ * dans l'audit lu par l'admin et dans l'historique du portefeuille du payeur, texte libre
+ * possiblement médical (§4) ; le mouvement porte un libellé fixe. `allowNegativeBalance` :
+ * seule l'annulation d'une RECHARGE déjà dépensée rend le solde négatif ; elle exige
+ * désormais ce choix explicite de l'opérateur au lieu de se produire en silence.
+ */
+export interface RefundOptions {
+  actorId: string;
+  ip?: string | null;
+  /** Origine CODÉE (jamais du texte libre), conservée dans l'audit. */
+  source?: 'ADMIN' | 'DOCTOR_CANCEL';
+  allowNegativeBalance?: boolean;
 }
 
 /** Même reversal interne, dans la transaction de l'appelant (annulation du RDV). */
 export async function refundWithin(
   tx: Prisma.TransactionClient,
   paymentId: string,
-  opts: { actorId: string; ip?: string | null; reason?: string },
+  opts: RefundOptions,
 ): Promise<{ idempotent: true; status: string } | { refunded: true; status: string }> {
   // Toujours avant paiement/doctor/wallet ; l'appelant peut déjà tenir ce verrou.
   await lockFinance(tx);
@@ -149,6 +166,13 @@ export async function refundWithin(
   // administrateurs, annulation de RDV ∥ action admin) + reversal dans la même
   // transaction : un seul remboursement effectif, jamais de double reversal.
   await assertRefundNotReserved(tx, payment.id);
+  if (payment.type === 'WALLET_TOPUP' && !opts.allowNegativeBalance) {
+    // Solde lu sous verrou de ligne : un débit concurrent ne peut pas s'intercaler.
+    const [row] = await tx.$queryRaw<{ balance: Prisma.Decimal }[]>`SELECT balance FROM wallets WHERE "userId" = ${payment.userId} FOR UPDATE`;
+    if ((row?.balance.toNumber() ?? 0) < payment.amount.toNumber()) {
+      throw badRequest('Solde insuffisant : la recharge a déjà été dépensée', { code: 'REFUND_NEGATIVE_BALANCE' });
+    }
+  }
   const { count } = await tx.payment.updateMany({ where: { id: payment.id, status: 'COMPLETED' }, data: { status: 'REFUNDED' } });
   if (count === 0) return { idempotent: true, status: 'REFUNDED' };
   if (payment.type === 'SUBSCRIPTION') await revokeWithin(tx, payment.id);
@@ -156,18 +180,21 @@ export async function refundWithin(
     const refundWallet = await tx.wallet.upsert({ where: { userId: payment.userId },
       create: { userId: payment.userId, balance: 0, currency: 'XOF' }, update: {} });
     if (payment.type === 'WALLET_TOPUP') {
-      await wallet.refundWithin(tx, refundWallet.id, payment.amount.toNumber(), payment.id, opts.reason ?? 'Remboursement');
+      await wallet.refundWithin(tx, refundWallet.id, payment.amount.toNumber(), payment.id, REFUND_WALLET_LABEL);
     } else {
-      await wallet.creditWithin(tx, refundWallet.id, payment.amount.toNumber(), payment.id, opts.reason ?? 'Remboursement', 'REFUND_IN');
+      await wallet.creditWithin(tx, refundWallet.id, payment.amount.toNumber(), payment.id, REFUND_WALLET_LABEL, 'REFUND_IN');
     }
   }
   await refundFinanceWithin(tx, payment.id, opts.actorId);
   await writeAuditWithin(tx, {
     action: 'PAYMENT_REFUND', actorId: opts.actorId, targetId: payment.id, ip: opts.ip,
-    meta: { fedapayId: payment.fedapayId, type: payment.type, amount: payment.amount.toString(), reason: opts.reason ?? null },
+    meta: { fedapayId: payment.fedapayId, type: payment.type, amount: payment.amount.toString(), source: opts.source ?? null, negativeBalanceAllowed: payment.type === 'WALLET_TOPUP' ? Boolean(opts.allowNegativeBalance) : undefined },
   });
   return { refunded: true, status: 'REFUNDED' };
 }
+
+/** Libellé fixe du mouvement de portefeuille d'un remboursement (jamais le motif opérateur). */
+const REFUND_WALLET_LABEL = 'Remboursement';
 
 interface InitiateInput {
   type: PaymentType;
@@ -184,7 +211,7 @@ const RELEASABLE_PAYMENT_STATUSES = ['FAILED', 'CANCELLED'] as const;
 
 async function payableAppointment(client: Pick<Prisma.TransactionClient, 'appointment'>, userId: string, appointmentId: string) {
   const appt = await client.appointment.findUnique({ where: { id: appointmentId }, select: {
-    status: true, patient: { select: { userId: true } }, doctor: { select: { consultFee: true } }, payment: { select: { id: true, status: true } },
+    status: true, fee: true, patient: { select: { userId: true } }, doctor: { select: { consultFee: true } }, payment: { select: { id: true, status: true } },
   } });
   if (!appt) throw notFound('Rendez-vous introuvable');
   if (appt.patient.userId !== userId) throw forbidden('Ce rendez-vous ne vous appartient pas');
@@ -231,8 +258,10 @@ export async function initiate(app: FastifyInstance, userId: string, input: Init
   if (input.type === 'CONSULTATION') {
     if (!input.appointmentId) throw badRequest('Un rendez-vous (appointmentId) est requis pour payer une consultation');
     const appt = await payableAppointment(app.prisma, userId, input.appointmentId);
-    // Montant AUTORITATIF serveur : tarif du médecin, la valeur client est ignorée.
-    amount = appt.doctor.consultFee.toNumber();
+    // Montant AUTORITATIF serveur, la valeur client est ignorée : tarif FIGÉ à la réservation
+    // (revue de code 06/12/2026 — un médecin qui change son tarif après coup ne change plus le
+    // prix d'un RDV déjà pris), à défaut (RDV antérieur) le tarif courant du médecin.
+    amount = (appt.fee ?? appt.doctor.consultFee).toNumber();
   } else if (input.appointmentId) {
     throw badRequest('appointmentId non applicable à ce type de paiement');
   }
@@ -317,7 +346,10 @@ export async function initiate(app: FastifyInstance, userId: string, input: Init
     // Référence lisible dans le tableau de bord FedaPay pour le rapprochement.
     // On n'a pas encore l'id du paiement local à ce stade (il est créé après la
     // transaction amont) : le RDV est la seule référence stable disponible ici.
-    merchantReference: input.appointmentId ?? null,
+    // Revue de code du 06/12/2026 : suffixe propre à la TENTATIVE — depuis M6, un RDV peut
+    // porter plusieurs tentatives (échouée puis relancée) et une référence marchande
+    // réutilisée est ambiguë au rapprochement (voire refusée en doublon).
+    merchantReference: input.appointmentId ? `${input.appointmentId}-${randomBytes(4).toString('hex')}` : null,
     customer: payer
       ? {
           firstname: payer.profile?.firstName,

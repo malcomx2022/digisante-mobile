@@ -1,7 +1,7 @@
 'use client';
 
 import { LANGUAGE_LIST } from '@digisante/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { Button, CardPagne, ConfirmDialog, Nkyinkyim } from '@/components/ui';
 import { SpaceHeader } from '@/components/ui/SpaceHeader';
@@ -32,6 +32,8 @@ export default function BeneficiariesPage() {
   const [sendAmount, setSendAmount] = useState('');
   const [pendingSend, setPendingSend] = useState<Beneficiary | null>(null);
   const [sending, setSending] = useState(false);
+  // Clé d'idempotence de l'envoi en cours (proche + montant), conservée entre deux essais.
+  const sendAttempt = useRef<{ key: string; requestId: string } | null>(null);
   const [sentMsg, setSentMsg] = useState<string | null>(null);
 
   const { data, loading, error } = useApi<Beneficiary[]>(() => beneficiariesApi.list(), [tick]);
@@ -78,8 +80,13 @@ export default function BeneficiariesPage() {
     if (!target || !Number.isFinite(amount) || amount <= 0) return;
     setSending(true);
     setActionError(null);
+    // Même proche et même montant ⇒ même clé : un nouvel essai après un échec réseau ou une
+    // réponse perdue est reconnu par le serveur au lieu de débiter une seconde fois.
+    const key = `${target.id}:${Math.trunc(amount)}`;
+    if (sendAttempt.current?.key !== key) sendAttempt.current = { key, requestId: crypto.randomUUID() };
     try {
-      const res = await beneficiariesApi.send(target.id, Math.trunc(amount));
+      const res = await beneficiariesApi.send(target.id, Math.trunc(amount), sendAttempt.current.requestId);
+      sendAttempt.current = null;
       setSentMsg(t('beneficiaries.sent', { name: target.name, amount: formatNumber(amount) }));
       setSendFor(null);
       setSendAmount('');
@@ -87,6 +94,8 @@ export default function BeneficiariesPage() {
       return res;
     } catch (e) {
       // Solde insuffisant / proche sans compte : le serveur explique, on relaie.
+      // Refus définitif (4xx) : l'envoi n'a pas eu lieu, un nouvel essai est un nouvel envoi.
+      if (e instanceof ApiRequestError && e.status >= 400 && e.status < 500) sendAttempt.current = null;
       setActionError(e instanceof ApiRequestError && e.status === 400 ? e.error.message : t('auth.error'));
     } finally {
       setSending(false);

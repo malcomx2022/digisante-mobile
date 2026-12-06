@@ -38,7 +38,7 @@ export default function AdminFinance() {
   const data = ov.data;
 
   const [target, setTarget] = useState<AdminPayment | null>(null);
-  const [reason, setReason] = useState('');
+  const [allowNegative, setAllowNegative] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -47,9 +47,9 @@ export default function AdminFinance() {
     setBusy(true);
     setErr(null);
     try {
-      await financeApi.refund(target.id, reason.trim() || undefined);
+      await financeApi.refund(target.id, target.type === 'WALLET_TOPUP' && allowNegative);
       setTarget(null);
-      setReason('');
+      setAllowNegative(false);
       setTick((x) => x + 1);
     } catch (e) {
       // Refus métier (ex. paiement déjà réservé) affiché tel quel ; générique en repli.
@@ -195,7 +195,7 @@ export default function AdminFinance() {
                         <span className="flex items-center gap-2 whitespace-nowrap">
                           <span className="text-stone-400">{dt(p.createdAt)}</span>
                           {canRefund && p.status === 'COMPLETED' && (
-                            <Button variant="sos" className="text-[0.6875rem] px-2.5 py-1" onClick={() => { setErr(null); setReason(''); setTarget(p); }}>
+                            <Button variant="sos" className="text-[0.6875rem] px-2.5 py-1" onClick={() => { setErr(null); setAllowNegative(false); setTarget(p); }}>
                               {t('finance.refund')}
                             </Button>
                           )}
@@ -254,15 +254,20 @@ export default function AdminFinance() {
         message={target ? t('finance.refund_confirm', { amount: xof(target.amount) }) : ''}
         confirmLabel={t('finance.refund')}
         onConfirm={doRefund}
-        onCancel={() => setTarget(null)}
+        onCancel={() => { setTarget(null); setAllowNegative(false); }}
       >
-        <input
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          placeholder={t('finance.refund_reason')}
-          aria-label={t('finance.refund_reason')}
-          className="w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-indigo-600"
-        />
+        {target?.type === 'WALLET_TOPUP' && (
+          // Annuler une recharge déjà dépensée rend le solde négatif : choix explicite (revue 06/12).
+          <label className="flex items-start gap-2 text-[0.875rem] text-stone-700">
+            <input
+              type="checkbox"
+              checked={allowNegative}
+              onChange={(e) => setAllowNegative(e.target.checked)}
+              className="mt-1 h-4 w-4"
+            />
+            <span>{t('finance.refund_allow_negative')}</span>
+          </label>
+        )}
       </ConfirmDialog>
     </>
   );

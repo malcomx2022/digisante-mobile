@@ -208,6 +208,12 @@ export async function anomalies(app: FastifyInstance, page: number, pageSize: nu
     OR (p.type = 'CONSULTATION' AND p.status = 'COMPLETED' AND a.status = 'CANCELLED' AND NOT EXISTS (SELECT 1 FROM finance_entries e WHERE e."paymentId" = p.id AND e.kind = 'REFUND'))
     OR (p.status = 'REFUNDED' AND p.method <> 'WALLET' AND NOT EXISTS (SELECT 1 FROM finance_operation_items i JOIN finance_operations o ON o.id = i."operationId" WHERE i."paymentId" = p.id AND o.kind = 'REFUND'))
     OR (p.status IN ('FAILED', 'CANCELLED') AND EXISTS (SELECT 1 FROM audit_logs l WHERE l.action = 'PAYMENT_LATE_APPROVAL' AND l."targetId" = p.id))
+    -- Revue de code du 06/12/2026 : abonnement encaissé sans droit PRO effectif (commande
+    -- absente, jamais activée — abandon avant confirmation tardive — ou révoquée) et sans
+    -- opération de remboursement : l'argent est pris, rien n'est rendu, à traiter à la main.
+    OR (p.type = 'SUBSCRIPTION' AND p.status = 'COMPLETED'
+        AND NOT EXISTS (SELECT 1 FROM subscription_orders s WHERE s."paymentId" = p.id AND s."startsAt" IS NOT NULL AND s."revokedAt" IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM finance_operation_items i JOIN finance_operations o ON o.id = i."operationId" WHERE i."paymentId" = p.id AND o.kind = 'REFUND'))
     ORDER BY p."createdAt", p.id LIMIT ${pageSize + 1} OFFSET ${(page - 1) * pageSize}`;
   return { data: rows.slice(0, pageSize), hasMore: rows.length > pageSize, page };
 }

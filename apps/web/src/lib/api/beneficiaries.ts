@@ -48,5 +48,8 @@ export const beneficiariesApi = {
   // Envoi d'argent : `online` car un transfert ne doit PAS partir en file
   // hors-ligne — le solde serait débité plus tard, sans que l'utilisateur
   // sache si l'envoi a eu lieu.
-  send: (id: string, amount: number) => postNow<SendMoneyResult>(`/beneficiaries/${id}/send`, { amount }).then(online),
+  // `requestId` : clé stable entre deux tentatives du MÊME envoi (revue de code 06/12/2026) —
+  // un nouvel appui après une réponse perdue ne débite pas deux fois.
+  send: (id: string, amount: number, requestId: string) =>
+    postNow<SendMoneyResult>(`/beneficiaries/${id}/send`, { amount, requestId }).then(online),
 };
