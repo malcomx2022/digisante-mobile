@@ -891,7 +891,7 @@
 "finance.recent_completed","","Paiements confirmés récents","Recent confirmed payments","Laipe timo owo sisan",""
 "finance.refund","","Rembourser","Refund","agbapada",""
 "finance.refund_confirm","","Rembourser ce paiement de {amount} XOF ? (reversal interne, action journalisée)","Refund this payment of {amount} XOF? (internal reversal, logged)","Pada owo sisan {amount} XOF yi pada bi? (iyipada inu, iṣẹ ti a wọle)",""
-"finance.refund_reason","","Motif du remboursement (optionnel)","Refund reason (optional)","Idi fun agbapada (aṣayan)",""
+"finance.refund_allow_negative","","Recharge déjà dépensée : accepter un solde négatif pour ce portefeuille","Top-up already spent: accept a negative balance for this wallet","",""
 "admin.ops","","Ops","Ops","Ops",""
 "ops.subtitle","","Santé système · jobs · événements","System health · jobs · events","Eto ilera · ise · iṣẹlẹ",""
 "ops.infra","","Infrastructure","Infrastructure","Amayederun",""

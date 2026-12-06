@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "sourceSnapshotSha256": "fb9da2d19775f93abff69813cb7312e2a9fdb24f6f094eecc62d8106b3b9d508",
+  "artifacts": {
+    "source-snapshot.json": "237a0dfd80792bb073627f3f917411d19e991be655c475484e92e64e2f0555f9",
+    "source-messages.fon.csv": "093bcdc9cc80583319e52e3dc62360be73f6131bd81dde1b828d61877095cc66",
+    "source-phrasebook.fon.csv": "a1e9aa7758154193a268c65ca3139e8c8d5daaeb4ab8fff393082048ecb0bcc7",
+    "source-messages.yor.csv": "04329da9defb3bb7a03475138b2470bd79cd515a742cbe7acae324a0b58be7ee",
+    "source-phrasebook.yor.csv": "666ba54f274b0d930634cf901874c359a2b9e2c31cdbc4052cb6055bee7571de"
+  }
+}

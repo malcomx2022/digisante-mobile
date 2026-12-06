@@ -6,13 +6,13 @@
   "patientPages": 23,
   "models": 54,
   "enums": 32,
-  "migrations": 38,
+  "migrations": 39,
   "apiTestFiles": 103,
   "webTestFiles": 21,
   "e2eSpecFiles": 13,
   "smokeTestFiles": 6,
-  "apiTests": 779,
-  "webTests": 153,
+  "apiTests": 791,
+  "webTests": 155,
   "e2eTests": 36,
-  "unitTests": 932
+  "unitTests": 946
 }

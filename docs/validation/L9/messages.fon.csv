@@ -891,7 +891,7 @@
 "finance.recent_completed","","Paiements confirmés récents","Recent confirmed payments","Akwɛ e è sú bɔ è ɖexlɛ́ ɖò azǎn yɔywɛ ɖé ɖíe é",""
 "finance.refund","","Rembourser","Refund","Akwɛ yíyí",""
 "finance.refund_confirm","","Rembourser ce paiement de {amount} XOF ? (reversal interne, action journalisée)","Refund this payment of {amount} XOF? (internal reversal, logged)","Mi na lɛ vɔ na {amount} XOF akwɛ enɛ ɔ à ? (reversion interne, action enregistrée)",""
-"finance.refund_reason","","Motif du remboursement (optionnel)","Refund reason (optional)","Hwɛjijɔ e wu è na yí akwɛ é (é sixu nyí mɔ̌ ǎ)",""
+"finance.refund_allow_negative","","Recharge déjà dépensée : accepter un solde négatif pour ce portefeuille","Top-up already spent: accept a negative balance for this wallet","",""
 "admin.ops","","Ops","Ops","Ops",""
 "ops.subtitle","","Santé système · jobs · événements","System health · jobs · events","Lanmɛ na nɔ ganji · azɔ lɛ · nuwiwa lɛ",""
 "ops.infra","","Infrastructure","Infrastructure","Nǔɖogbɛ lɛ",""
