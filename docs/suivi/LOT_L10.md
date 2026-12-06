@@ -6,8 +6,8 @@
 
 > **État courant (06/12/2026) — lire d'abord.** L'en-tête ci-dessus date du 8 octobre et n'est plus à jour ; les
 > sections suivent l'ordre chronologique et chacune décrit l'état **à sa date**. Aujourd'hui : candidate déclarée
-> **`e00f73437409057279a9b0e60540f7e399a8afa1`** (CI `main` 47634363549), **non déployée** ; la préproduction tourne
-> toujours en `bf828cf` (déployée le 04/12), maintenance conservée ; registre L10 vide (**0/100 cas**), les 6 PASS de
+> **`e00f73437409057279a9b0e60540f7e399a8afa1`** (CI `main` 47634363549), **déployée en préproduction le 06/12**
+> (run 47638860201, 39/39 migrations), maintenance conservée ; registre L10 vide (**0/100 cas**), les 6 PASS de
 > `bf828cf` étant archivés. Production toujours en `ec6b0dc` sous maintenance. Détail : section « Candidate `e00f734` déclarée ».
 
 ## Reprise Claude Code
@@ -509,7 +509,7 @@ ni de workflow ne change : instantané L10 `fa6875c4…` inchangé.
 
 | Candidate | Déploiement préprod | Registre | Gate |
 |---|---|---|---|
-| `e00f73437409057279a9b0e60540f7e399a8afa1` | **Non déployée.** Procédure : `PLAN_Deploiement_Preprod_2026-11-08.md` §3 quater (sauvegarde obligatoire avant migration, copie root préprod recommandée, workflow, `verify_deploy.sh` ligne migrations 39/39) | `evidence.json` : bloc candidat + CI 47634363549, `records: []` ; les 6 records de `bf828cf` archivés octet pour octet dans `docs/preproduction/archive/L10-bf828cf-2026-12-06/` (SHA-256 `2323abf1…`) | `CANDIDATE_SHA=e00f734… pnpm preprod:qualify` code 0 ; `preprod:check` vert, instantané L10 `fa6875c4…` ; `preprod:gate --expected-sha e00f734…` code 1 : bloc candidat accepté, **100 points ouverts** |
+| `e00f73437409057279a9b0e60540f7e399a8afa1` | **Non déployée à la déclaration** ; déployée le 06/12 (ci-dessous). Procédure : `PLAN_Deploiement_Preprod_2026-11-08.md` §3 quater (sauvegarde obligatoire avant migration, copie root préprod recommandée, workflow, `verify_deploy.sh` ligne migrations 39/39) | `evidence.json` : bloc candidat + CI 47634363549, `records: []` ; les 6 records de `bf828cf` archivés octet pour octet dans `docs/preproduction/archive/L10-bf828cf-2026-12-06/` (SHA-256 `2323abf1…`) | `CANDIDATE_SHA=e00f734… pnpm preprod:qualify` code 0 ; `preprod:check` vert, instantané L10 `fa6875c4…` ; `preprod:gate --expected-sha e00f734…` code 1 : bloc candidat accepté, **100 points ouverts** |
 
 - **À rejouer après redéploiement** : I3 à I9 (infrastructure inchangée : mêmes constats attendus, migrations 39/39,
   trio de sauvegarde sur `e00f734`) ; I6 reste à constater avec des données éligibles (rappel de traitement, RDV
@@ -524,3 +524,25 @@ ni de workflow ne change : instantané L10 `fa6875c4…` inchangé.
 - **Restent ouverts** : I6 ; SUBSCRIPTION-A1 ; précisions de l'opérateur sur la couverture AAB et l'isolement OTP par IP ;
   relecture native de la campagne L9-2026-12-06 (35 clés par langue, 0 critique) ; les deux défauts d'outillage du 05/12.
 
+- **06/12/2026 — `e00f734` déployée en préproduction** (plan §3 quater ; maintenance conservée ; étapes lancées par
+  l'opérateur depuis le VPS, journal hors dépôt) :
+
+  | Étape | Constat |
+  |---|---|
+  | Maintenance | 403 depuis une adresse hors liste constaté à 11:25:26 WAT (contrôle par `127.0.0.1`) |
+  | Crons préprod suspendus | 11:25:26 WAT, copie `/root/cron-suspendu-digisante-preprod/digisante-preprod.20261206_112526` |
+  | Relevé avant migration | `appointments` = 9 (lecture `postgres`) |
+  | Sauvegarde avant | trio `20261206_112915` : `check-backup.mjs` code 0, magasin 1/1 fichier ; copie R2 `immipro-backups/digisante-preprod-fenetre-e00f734/avant-20261206_112915/`, SHA-256 relus depuis R2 (`rclone hashsum sha256 --download`) = fichiers locaux |
+  | Copie root préprod | `e00f7343…` (20 fichiers, 11:29:50), manifeste `environment=preproduction`, miroir mis à jour en `git@github.com:` (`ops.env`). Copie root prod non refaite (non nécessaire, §3 quater) |
+  | Provisioning, `.env` | aucun |
+  | Déploiement | PM2 prod arrêté 11:25:27 ; workflow « Préproduction L10 (manuelle) », run 47638860201, succès ; `deploy_history` `2026-12-06T11:34:31+01:00 bf828cf0… -> e00f7343… status=SUCCESS stage=complete tooling=e8feccaf…` ; migration `20261206100000_appointment_fee` appliquée |
+  | `verify_deploy.sh` | crons suspendus (11:50) : migrations PASS (**39/39**), seuls échecs = les 13 contrôles cron (attendus) ; rejoué après reprise (11:52) : code 0, **34 PASS, 0 FAIL, 0 avertissement** |
+  | `provision-ionos.sh --verify` | 11:50, crons suspendus : 2 FAIL, tous deux sur la crontab absente (attendu) ; non rejoué après reprise (crontab réinstallée identique à la copie) |
+  | Contrôles web (depuis le VPS, IP autorisée) | `/showcase` 404 ; nonce CSP différent à chaque requête ; `/api/v1/ready` `db: up, redis: up` ; PM2 préprod : 2 API + 1 web, 0 redémarrage |
+  | Sauvegarde après | trio `20261206_115129` : code 0, magasin 1/1 ; `appointments` = 9 (inchangé) ; copie R2 `…/apres-20261206_115129/`, SHA-256 relus = locaux |
+  | Reprise | crons préprod réinstallés 11:51:32 (`install -o root -g root -m 0644`, identiques à la copie) ; dispatch 11:52 HTTP 200 ; PM2 prod relancé 11:51:33 (arrêt ≈ 26 min), `ready` prod 200 |
+  | Fermeture | `PREPROD_DEPLOY_ENABLED=false` (11:51:34) |
+
+  - **Suite** : observer chaque tâche cron sur `e00f734` (nuit du 06 au 07/12) ; rejouer I3 à I9 ; gestes de recette
+    induits ci-dessus. Constat pour I6 sur `bf828cf` : la tâche vaccination de 06:30 a renvoyé `generated: 0` les 05 et
+    06/12 malgré la fixture enfant, la tâche maternité `generated: 1` les deux jours : à expliquer avant de consigner I6.
