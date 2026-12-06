@@ -242,6 +242,37 @@ Retour arrière : les deux migrations ne font qu'assouplir des contraintes et aj
 tant qu'aucune alerte SOS sans position ni aucun résultat scellé n'existe. Après une telle écriture, revenir à `0c2a401`
 casserait la lecture de ces lignes : **restaurer le trio d'avant** plutôt que `DEPLOY_ALLOW_ROLLBACK=1`.
 
+## 3 quater. Redéploiement de `e00f734` sur la préproduction en `bf828cf` (06/12/2026)
+
+Même procédure que le §3 ter, avec **1 migration additive**. Aucun fichier sous `infra/`, `scripts/infra/`,
+`scripts/preproduction/` ni `.github/` ne change entre `bf828cf` et `e00f734` (contrôlé par `git diff --stat`) : rôle PG,
+ACL Valkey, Nginx, crontab, `.env` et copies root restent ceux du 04/12. Instantané L10 `fa6875c4…` inchangé.
+
+Migration appliquée par `migrate deploy` (38 → 39, sous le propriétaire, puis bloc `runtime-grants.sql`) :
+- `20261206100000_appointment_fee` : colonne `appointments.fee` facultative (tarif figé à la réservation). Aucune ligne
+  modifiée : les RDV existants gardent `NULL` et se paient au tarif courant du médecin, comme avant.
+
+| §3 | Pour `e00f734` |
+|---|---|
+| 1. Maintenance | Revérifier (403 depuis une IP hors liste). |
+| 2. Crons suspendus | **Oui**, copie horodatée, heure consignée. |
+| 3. Sauvegarde avant | **Oui, obligatoire** : trio + `check-backup.mjs` code 0 + copie R2 (`rclone hashsum sha256 --download`). Relever en lecture `postgres` : `SELECT count(*) FROM appointments;`. |
+| 4. Copie root préprod | **Recommandée** au nouveau SHA (sinon WARN « installés au SHA bf828cf », 0 fichier différent). Miroir root par `git@github.com:…` (dépôt privé). |
+| 4 b. Copie root prod | **Pas nécessaire.** |
+| 5. Provisioning | **Rien à appliquer.** Constat au point 8 par `--verify`. |
+| 6. `.env` | Inchangé. |
+| 7. Déploiement | Workflow « Préproduction L10 (manuelle) », `sha=e00f734…` (SHA complet ci-dessous), `maintenance_confirmed=true`, `PREPROD_DEPLOY_ENABLED=true` le temps de la fenêtre. Attendu : `bf828cf0… -> e00f734… status=SUCCESS stage=complete`, stades `migrate` et `grants` passés. |
+| 8. Vérifications | `--verify` 0 FAIL ; `verify_deploy.sh` sans `--run-jobs` : ligne migrations **39 terminées**, 0 en attente / en échec / inconnue. `/showcase` 404, nonce CSP renouvelé. |
+| 9. Sauvegarde après | **Oui**, trio + `check-backup.mjs` (39 migrations) + copie R2. |
+| 10. Reprise des crons | **Oui**, `install -o root -g root -m 0644`, puis observation d'une exécution de chaque tâche. |
+| 11. Fermeture | `PREPROD_DEPLOY_ENABLED=false` ; maintenance **laissée**. |
+
+Mémoire (P5) : arrêter la production DigiSanté pendant le build (`sudo -u digisante pm2 stop all`), puis la relancer.
+
+Retour arrière : la colonne est facultative et ignorée par `bf828cf` ; un retour par `DEPLOY_ALLOW_ROLLBACK=1` reste
+possible même après des réservations (le tarif figé serait simplement ignoré). Restaurer le trio d'avant reste la voie
+sûre en cas de doute.
+
 ## 4. Retour arrière
 
 - **Échec avant migration** : `deploy.sh` s'arrête sans rollback automatique. Corriger et relancer sur le même SHA.
