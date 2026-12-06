@@ -6,7 +6,7 @@ import { MUTATION_CLOCK_SKEW_MS, MUTATION_MAX_AGE_MS, isReplayableMutation, muta
 
 import { isVaultOpen, VaultLockedError } from '@/lib/offline/vault';
 import { isOnline } from '@/lib/offline/online';
-import { allFailed, allQueued, archiveFailed, enqueue, flush, getQueueOwner, hasReplayIdentity, PermanentReplayError, remove, type QueuedMutation } from '@/lib/offline/queue';
+import { allFailed, allQueued, archiveFailed, enqueue, flush, getQueueOwner, hasReplayIdentity, PermanentReplayError, remove, sealedPendingCount, type QueuedMutation } from '@/lib/offline/queue';
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? '';
 const PREFIX = '/api/v1';
@@ -227,6 +227,19 @@ export class OfflineError extends Error {
 }
 
 /**
+ * Une action précédente reste à reprendre ou vérifier (ticket ambigu) : la nouvelle saisie est
+ * refusée. Erreur TYPÉE (revue de code du 06/12/2026) : l'écran la traduit (`vault.review_notice`)
+ * et renvoie vers la revue, au lieu d'afficher un message français codé en dur.
+ */
+export class PendingReviewError extends Error {
+  readonly code = 'SYNC_PENDING_REVIEW';
+  constructor() {
+    super('Action précédente à vérifier avant une nouvelle saisie');
+    this.name = 'PendingReviewError';
+  }
+}
+
+/**
  * Actions JAMAIS mises en file, quel que soit l'appelant : argent (un transfert ou
  * un paiement rejoué des heures plus tard, sans retour à l'utilisateur, peut
  * partir deux fois), authentification (un OTP ou une déconnexion rejoués sous la
@@ -266,8 +279,12 @@ export async function mutate<T>(
   if (covered && opts.queue !== false) {
     // FIFO : les actions plus anciennes passent d'abord (même clé), et un reçu déjà
     // commité lève à lui seul le blocage « à vérifier ».
+    // Coffre fermé : les actions scellées plus anciennes sont illisibles, donc invisibles de
+    // `allQueued` — un ticket en ligne les doublerait (revue de code du 06/12/2026). On les
+    // compte par leurs métadonnées et on demande d'ouvrir le coffre pour les envoyer d'abord.
+    if (!isVaultOpen() && (await sealedPendingCount()) > 0) throw new VaultLockedError();
     if (isOnline() && (await allQueued()).some((m) => !inFlight.has(m.id))) await flushQueue().catch(() => undefined);
-    if (await unresolvedTicket()) throw new Error('Action précédente à vérifier avant une nouvelle saisie');
+    if (await unresolvedTicket()) throw new PendingReviewError();
     if (mutationOwner !== getQueueOwner()) throw new VaultLockedError();
   }
   // Persister AVANT fetch : la fermeture d'onglet après commit serveur reste reprenable.

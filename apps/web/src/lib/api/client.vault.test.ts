@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localAll } from '@/lib/offline/db';
 import { allFailed, allQueued, setQueueOwner } from '@/lib/offline/queue';
 import { createVault, lockVault, purgeLocal } from '@/lib/offline/vault';
-import { flushQueue, post, setRefreshHandler, setSessionExpiredHandler } from './client';
+import { flushQueue, PendingReviewError, post, setRefreshHandler, setSessionExpiredHandler } from './client';
 
 beforeEach(async () => { await purgeLocal(); setQueueOwner('A'); vi.stubGlobal('navigator', { onLine: true }); vi.stubGlobal('fetch', vi.fn()); setRefreshHandler(null); setSessionExpiredHandler(null); });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); lockVault(false); });
@@ -67,5 +67,20 @@ describe('Actions sans coffre L4', () => {
   it('changement de compte pendant la préparation : aucune action de A envoyée ou mise en file pour B', async () => {
     const task = post('/maternity', { lmpDate: '2026-09-01' }); setQueueOwner('B');
     await expect(task).rejects.toThrow('verrouillé'); expect(fetch).not.toHaveBeenCalled(); expect(await localAll('pendingSealed')).toEqual([]);
+  });
+  it('coffre fermé avec actions scellées plus anciennes : nouvelle saisie refusée, aucun envoi (revue 06/12)', async () => {
+    await createVault('phrase synthétique locale L4');
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(await post('/maternity', { lmpDate: '2026-09-01' })).toEqual({ queued: true });
+    lockVault(false);
+    vi.stubGlobal('navigator', { onLine: true });
+    await expect(post('/chat/threads/t1/messages', { body: 'bonjour' })).rejects.toThrow('verrouillé');
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await localAll('pendingSealed')).toHaveLength(1);
+  });
+  it('action à vérifier : erreur typée, traduisible par l’écran', async () => {
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError('network'));
+    await expect(post('/vaccinations/subjects', { name: 'X' })).rejects.toThrow();
+    await expect(post('/vaccinations/subjects', { name: 'X' })).rejects.toBeInstanceOf(PendingReviewError);
   });
 });

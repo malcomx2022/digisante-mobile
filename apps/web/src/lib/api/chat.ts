@@ -1,5 +1,5 @@
 // Messagerie patient ↔ médecin (module chat backend).
-import { get, post, postNow } from './client';
+import { get, mutate, post, postNow } from './client';
 
 export interface ChatCounterpart {
   role: 'PATIENT' | 'MEDECIN';
@@ -39,5 +39,8 @@ export const chatApi = {
   /** Envoi : hors-ligne → mis en file (retourne { queued: true }), rejoué au retour réseau. */
   sendMessage: (threadId: string, body: string) =>
     post<ChatMessage>(`/chat/threads/${threadId}/messages`, { body }),
-  markRead: (threadId: string) => post<{ updated: number }>(`/chat/threads/${threadId}/read`),
+  // Accusé de lecture JAMAIS mis en file (revue de code du 06/12/2026) : un ticket ambigu
+  // d'accusé bloquait l'envoi du message suivant. Perdu hors ligne, il est refait à la
+  // prochaine ouverture du fil.
+  markRead: (threadId: string) => mutate<{ updated: number }>('POST', `/chat/threads/${threadId}/read`, undefined, { queue: false }),
 };

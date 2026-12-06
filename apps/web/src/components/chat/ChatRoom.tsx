@@ -8,6 +8,7 @@ import { Empty, ErrorState, Loading } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { cn } from '@/lib/cn';
 import { chatApi, type ChatMessage, type ChatThread } from '@/lib/api/chat';
+import { PendingReviewError } from '@/lib/api/client';
 import { openChatSocket } from '@/lib/realtime/chatSocket';
 
 type Theme = 'patient' | 'pro';
@@ -164,7 +165,7 @@ function ChatRoomInner({ theme, counterpartParam }: ChatRoomProps) {
       if (selectedIdRef.current !== threadId || conversationEpoch.current !== epoch) return;
       // Échec d'envoi : on marque le message optimiste comme ÉCHOUÉ (renvoi possible).
       setMessages((m) => m.map((msg) => (msg.id === optimisticId ? { ...msg, pending: false, failed: true } : msg)));
-      setError(e instanceof Error ? e.message : t('auth.error'));
+      setError(e instanceof PendingReviewError ? t('vault.review_notice') : e instanceof Error ? e.message : t('auth.error'));
     }
   }
 

@@ -57,6 +57,8 @@ export const allQueued = () => readable('pendingSealed');
 export const allFailed = async () => await readable('failedSealed') as FailedMutation[];
 export const pendingCount = async () => (await rows('pendingSealed')).length;
 export const failedCount = async () => (await rows('failedSealed')).length;
+/** Actions SCELLÉES en attente, comptées par métadonnées seules (lisible coffre fermé). */
+export const sealedPendingCount = async () => (await rows('pendingSealed')).filter((r) => r.sealed).length;
 async function removeOwn(store: LocalStore, id: string) {
   const owner = currentOwner();
   await localTx([store], 'readwrite', (tx) => {
