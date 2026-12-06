@@ -8,9 +8,9 @@
 | Point | Décision / état |
 |---|---|
 | Version à déployer | **`main` après fusion de la PR #228** (décision du porteur du 08/11/2026) : la recette L10 se fait une seule fois sur la configuration visée pour la production. **Mise à jour du 17/11/2026** : la candidate devient la tête de `main` après #260 (voir ligne suivante). |
-| SHA candidat | **`bf828cf0f188b2386b81a52ccb80cccc942bc592`** = `main` après #271 (29/11/2026, lot de correction de la revue fonctionnelle) ; CI `main` run 46252210807, qualifiée par `preprod:qualify` le 29/11/2026 (code 0). Elle remplace `0c2a401` (déployée le 19/11, 0/100 cas, gestes de recette joués), **périmée** par #271 (code, 2 migrations). Historique : `0c2a401` remplaçait `e959db1` (déployée le 17/11, PV signé le 19/11 : A = GO, B = NO-GO), périmée par #262 et #264 ; `e959db1` remplaçait `8ed7e540` (fusion de #228, run 42442126623), périmée par `5e697e2` et `395a849`. |
+| SHA candidat | **`e00f73437409057279a9b0e60540f7e399a8afa1`** = `main` après #276 (06/12/2026, lot de correction de la revue de code) ; CI `main` run 47634363549, qualifiée par `preprod:qualify` le 06/12/2026 (code 0). Elle remplace `bf828cf` (déployée le 04/12, 6 PASS archivés), **périmée** par #276 (code, §5, 1 migration). Historique : `bf828cf` remplaçait `0c2a401`, périmée par #271 ; `0c2a401` remplaçait `e959db1`, périmée par #262 et #264 ; `e959db1` remplaçait `8ed7e540` (fusion de #228), périmée par `5e697e2` et `395a849`. |
 | Qualification | CI `main` réussie sur ce SHA exact, jobs `build-and-test` **et** `e2e` (`pnpm preprod:qualify` avec `CANDIDATE_SHA`, ou étape de garde du workflow `preproduction.yml`). |
-| Version en service | `0c2a401` (déployée le 19/11/2026, `deploy_history` 16:15:46 SUCCESS), **sous maintenance**, 0 preuve enregistrée. Avant elle, `e959db1` (17/11) et `ace0c689` (recette abandonnée le 08/11). Aucune preuve ne se transfère (§6). |
+| Version en service | `bf828cf` (déployée le 04/12/2026, run 47361040085, SUCCESS), **sous maintenance**, 6 PASS archivés avec elle. Avant elle, `0c2a401` (19/11), `e959db1` (17/11) et `ace0c689` (recette abandonnée le 08/11). Aucune preuve ne se transfère (§6). |
 | Prérequis bloquant | CI de la PR #228 verte, puis fusion par le porteur. |
 
 ## 1. Ce qui change depuis `ace0c689`
@@ -261,7 +261,7 @@ Migration appliquée par `migrate deploy` (38 → 39, sous le propriétaire, pui
 | 4 b. Copie root prod | **Pas nécessaire.** |
 | 5. Provisioning | **Rien à appliquer.** Constat au point 8 par `--verify`. |
 | 6. `.env` | Inchangé. |
-| 7. Déploiement | Workflow « Préproduction L10 (manuelle) », `sha=e00f734…` (SHA complet ci-dessous), `maintenance_confirmed=true`, `PREPROD_DEPLOY_ENABLED=true` le temps de la fenêtre. Attendu : `bf828cf0… -> e00f734… status=SUCCESS stage=complete`, stades `migrate` et `grants` passés. |
+| 7. Déploiement | Workflow « Préproduction L10 (manuelle) », `sha=e00f73437409057279a9b0e60540f7e399a8afa1`, `maintenance_confirmed=true`, `PREPROD_DEPLOY_ENABLED=true` le temps de la fenêtre. Attendu : `bf828cf0… -> e00f7343… status=SUCCESS stage=complete`, stades `migrate` et `grants` passés. |
 | 8. Vérifications | `--verify` 0 FAIL ; `verify_deploy.sh` sans `--run-jobs` : ligne migrations **39 terminées**, 0 en attente / en échec / inconnue. `/showcase` 404, nonce CSP renouvelé. |
 | 9. Sauvegarde après | **Oui**, trio + `check-backup.mjs` (39 migrations) + copie R2. |
 | 10. Reprise des crons | **Oui**, `install -o root -g root -m 0644`, puis observation d'une exécution de chaque tâche. |
