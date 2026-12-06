@@ -8,9 +8,9 @@
 | Point | Décision / état |
 |---|---|
 | Version à déployer | **`main` après fusion de la PR #228** (décision du porteur du 08/11/2026) : la recette L10 se fait une seule fois sur la configuration visée pour la production. **Mise à jour du 17/11/2026** : la candidate devient la tête de `main` après #260 (voir ligne suivante). |
-| SHA candidat | **`bf828cf0f188b2386b81a52ccb80cccc942bc592`** = `main` après #271 (29/11/2026, lot de correction de la revue fonctionnelle) ; CI `main` run 46252210807, qualifiée par `preprod:qualify` le 29/11/2026 (code 0). Elle remplace `0c2a401` (déployée le 19/11, 0/100 cas, gestes de recette joués), **périmée** par #271 (code, 2 migrations). Historique : `0c2a401` remplaçait `e959db1` (déployée le 17/11, PV signé le 19/11 : A = GO, B = NO-GO), périmée par #262 et #264 ; `e959db1` remplaçait `8ed7e540` (fusion de #228, run 42442126623), périmée par `5e697e2` et `395a849`. |
+| SHA candidat | **`e00f73437409057279a9b0e60540f7e399a8afa1`** = `main` après #276 (06/12/2026, lot de correction de la revue de code) ; CI `main` run 47634363549, qualifiée par `preprod:qualify` le 06/12/2026 (code 0). Elle remplace `bf828cf` (déployée le 04/12, 6 PASS archivés), **périmée** par #276 (code, §5, 1 migration). Historique : `bf828cf` remplaçait `0c2a401`, périmée par #271 ; `0c2a401` remplaçait `e959db1`, périmée par #262 et #264 ; `e959db1` remplaçait `8ed7e540` (fusion de #228), périmée par `5e697e2` et `395a849`. |
 | Qualification | CI `main` réussie sur ce SHA exact, jobs `build-and-test` **et** `e2e` (`pnpm preprod:qualify` avec `CANDIDATE_SHA`, ou étape de garde du workflow `preproduction.yml`). |
-| Version en service | `0c2a401` (déployée le 19/11/2026, `deploy_history` 16:15:46 SUCCESS), **sous maintenance**, 0 preuve enregistrée. Avant elle, `e959db1` (17/11) et `ace0c689` (recette abandonnée le 08/11). Aucune preuve ne se transfère (§6). |
+| Version en service | `bf828cf` (déployée le 04/12/2026, run 47361040085, SUCCESS), **sous maintenance**, 6 PASS archivés avec elle. Avant elle, `0c2a401` (19/11), `e959db1` (17/11) et `ace0c689` (recette abandonnée le 08/11). Aucune preuve ne se transfère (§6). |
 | Prérequis bloquant | CI de la PR #228 verte, puis fusion par le porteur. |
 
 ## 1. Ce qui change depuis `ace0c689`
@@ -241,6 +241,37 @@ miroirs root échoue : utiliser `git@github.com:malcomx2022/digisante-mobile.git
 Retour arrière : les deux migrations ne font qu'assouplir des contraintes et ajouter des colonnes ; `0c2a401` les ignore
 tant qu'aucune alerte SOS sans position ni aucun résultat scellé n'existe. Après une telle écriture, revenir à `0c2a401`
 casserait la lecture de ces lignes : **restaurer le trio d'avant** plutôt que `DEPLOY_ALLOW_ROLLBACK=1`.
+
+## 3 quater. Redéploiement de `e00f734` sur la préproduction en `bf828cf` (06/12/2026)
+
+Même procédure que le §3 ter, avec **1 migration additive**. Aucun fichier sous `infra/`, `scripts/infra/`,
+`scripts/preproduction/` ni `.github/` ne change entre `bf828cf` et `e00f734` (contrôlé par `git diff --stat`) : rôle PG,
+ACL Valkey, Nginx, crontab, `.env` et copies root restent ceux du 04/12. Instantané L10 `fa6875c4…` inchangé.
+
+Migration appliquée par `migrate deploy` (38 → 39, sous le propriétaire, puis bloc `runtime-grants.sql`) :
+- `20261206100000_appointment_fee` : colonne `appointments.fee` facultative (tarif figé à la réservation). Aucune ligne
+  modifiée : les RDV existants gardent `NULL` et se paient au tarif courant du médecin, comme avant.
+
+| §3 | Pour `e00f734` |
+|---|---|
+| 1. Maintenance | Revérifier (403 depuis une IP hors liste). |
+| 2. Crons suspendus | **Oui**, copie horodatée, heure consignée. |
+| 3. Sauvegarde avant | **Oui, obligatoire** : trio + `check-backup.mjs` code 0 + copie R2 (`rclone hashsum sha256 --download`). Relever en lecture `postgres` : `SELECT count(*) FROM appointments;`. |
+| 4. Copie root préprod | **Recommandée** au nouveau SHA (sinon WARN « installés au SHA bf828cf », 0 fichier différent). Miroir root par `git@github.com:…` (dépôt privé). |
+| 4 b. Copie root prod | **Pas nécessaire.** |
+| 5. Provisioning | **Rien à appliquer.** Constat au point 8 par `--verify`. |
+| 6. `.env` | Inchangé. |
+| 7. Déploiement | Workflow « Préproduction L10 (manuelle) », `sha=e00f73437409057279a9b0e60540f7e399a8afa1`, `maintenance_confirmed=true`, `PREPROD_DEPLOY_ENABLED=true` le temps de la fenêtre. Attendu : `bf828cf0… -> e00f7343… status=SUCCESS stage=complete`, stades `migrate` et `grants` passés. |
+| 8. Vérifications | `--verify` 0 FAIL ; `verify_deploy.sh` sans `--run-jobs` : ligne migrations **39 terminées**, 0 en attente / en échec / inconnue. `/showcase` 404, nonce CSP renouvelé. |
+| 9. Sauvegarde après | **Oui**, trio + `check-backup.mjs` (39 migrations) + copie R2. |
+| 10. Reprise des crons | **Oui**, `install -o root -g root -m 0644`, puis observation d'une exécution de chaque tâche. |
+| 11. Fermeture | `PREPROD_DEPLOY_ENABLED=false` ; maintenance **laissée**. |
+
+Mémoire (P5) : arrêter la production DigiSanté pendant le build (`sudo -u digisante pm2 stop all`), puis la relancer.
+
+Retour arrière : la colonne est facultative et ignorée par `bf828cf` ; un retour par `DEPLOY_ALLOW_ROLLBACK=1` reste
+possible même après des réservations (le tarif figé serait simplement ignoré). Restaurer le trio d'avant reste la voie
+sûre en cas de doute.
 
 ## 4. Retour arrière
 
