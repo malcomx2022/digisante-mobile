@@ -1,0 +1,137 @@
+# Revue des écrans par module — 8 décembre 2026
+
+Branche `claude/adoring-mccarthy-66gss3`, depuis main `f16ee97` + lot de la revue de code du 06/12. Demande du porteur : revue complète des écrans, module par module, pour corrections.
+
+## 1. Périmètre et méthode
+
+- **Périmètre** : les 76 pages de `apps/web` et leurs composants, en six lots : patient (23 pages), médecin, pharmacie + laboratoire, diaspora + ASC, administration, socle commun (connexion, inscription, pages légales, navigation, hors-ligne).
+- **Grille commune** par écran : parcours et états (chargement, vide, erreur, hors-ligne), actions et leurs refus, cohérence avec l'API, design system « Wax & Terre », accessibilité (focus, libellés), i18n, confidentialité §4.
+- **Déroulé** : lecture par lot, vérification de chaque constat dans le code, corrections par lots de fichiers disjoints, relecture du diff.
+- **Contraintes respectées** :
+  - sources figées par la campagne `L9-2026-12-06` non modifiées (`validation:campaign:check` vert) ;
+  - aucune clé i18n ajoutée (`messages.ts` est figé) : seules des clés existantes sont réutilisées ;
+  - logique de paiement §5 non modifiée (affichage seulement) ;
+  - aucune dépendance ajoutée, aucune migration.
+
+## 2. Corrections appliquées
+
+### 2.1 Serveur et socle (commit `da931a1`)
+
+| Constat | Correction |
+|---|---|
+| `ConfirmDialog` reprenait le focus à chaque frappe dans un champ enfant (motif de refus, remboursement) | Focus posé à l'ouverture seulement ; nouvelle prop `confirmDisabled` |
+| Messagerie : seuls les 50 **premiers** messages d'un fil étaient affichés | `listMessages` : la page 1 porte les plus récents (test ajouté) |
+| Le patient ne pouvait pas ouvrir le fil de son médecin depuis un RDV | `doctorId` exposé par `GET /appointments` |
+
+### 2.2 Espace patient
+
+- **Téléconsultation jamais proposée à la réservation** : `teleconsultation` n'était pas transmis à la fenêtre de réservation depuis l'annuaire ni la fiche médecin. Corrigé.
+- **Rendez-vous** : un paiement échoué ou annulé redevient payable ; refus de l'API affichés ; double appui sur l'annulation bloqué ; lien « Rejoindre » avec le médecin.
+- **SOS** : un seul envoi à la fois (un double appui créait deux alertes et deux SMS) ; échec de clôture affiché ; plus de numéro factice `+2290100000000` quand `NEXT_PUBLIC_SOS_NUMBER` est vide.
+- **DMP** : détail d'une entrée lisible par le patient ; partage désactivé tant que le profil n'est pas chargé ; révocation et ré-octroi protégés du double appui.
+- **Rappels** : l'état « pris » est repris du serveur au rechargement, et annulé si l'envoi échoue.
+- **Observance, pharmacie, assurance, fiche d'urgence, profil, résultats, pièces jointes, partage DMP, vie privée** : erreurs de chargement visibles, refus de l'API affichés, gardes de double appui, anneaux de focus, `aria-pressed`.
+- **Tableau de bord** : tuile téléconsultation vers les rendez-vous, tuile messagerie, erreur des RDV affichée.
+
+### 2.3 Espace médecin (commit `ded911a`)
+
+- **Dossier partagé** : le médecin ne voyait que le **titre** des entrées partagées. Il lit désormais le contenu et les pièces jointes, dans la portée consentie (jeton de partage envoyé en en-tête).
+- **Résultats de laboratoire** : pastille « Normal » retirée quand aucune valeur surveillée n'est reconnue.
+- **Agenda** : bouton de confirmation d'un RDV en attente, lien vers le patient, statut calculé.
+- **Téléconsultation, orientations, relecture éducative, statistiques, revenus, fiche professionnelle** : erreurs affichées, gardes de double appui, focus.
+
+### 2.4 Pharmacie, laboratoire, diaspora, ASC (commit `ded911a`)
+
+- **Pharmacie** : le scan affiche posologie, prescripteur et statut ; prix du stock validé ; suppression sous `ConfirmDialog` ; le dossier KYC annonce les deux pièces exigées.
+- **Laboratoire** : un résultat vide n'est plus publiable ; garde de double envoi.
+- **Diaspora** : une recharge saisie « 10,50 » ne devient plus 1 050 ; « Envoyer de l'argent » mène au carnet de proches.
+- **ASC** : virgule décimale acceptée (la mesure était perdue en silence) ; erreurs affichées ; retrait d'un bénéficiaire.
+
+### 2.5 Administration
+
+- **Support** : la fiche du compte précédent ne reste plus affichée pendant le chargement du suivant ; note vidée à la sélection.
+- **KYC** : approbation et rejet sous confirmation ; « Approuver » exige pour une pharmacie, comme pour un laboratoire, les deux pièces cochées (règle serveur).
+- **Effacements, administrateurs, intégrations, éducation, campagnes** : actions sensibles sous `ConfirmDialog`, erreurs affichées dans le dialogue ou sous la ligne, pagination de l'éducation.
+- **Utilisateurs** : pas d'action de suspension sur une ligne administrateur ; rôles et statuts traduits.
+- **Finances** : affichage seul (erreur de remboursement dans le dialogue, erreur de webhook affichée).
+- **Tableau de bord** : l'erreur remplace les zéros ; bloc KYC masqué sans le droit correspondant.
+
+### 2.6 Socle commun
+
+- **Déconnexion** : confirmation seulement s'il reste des actions hors-ligne non synchronisées, que la déconnexion efface.
+- **Langue** : le changement est enregistré sur le compte (langue des SMS et notifications), sans bloquer.
+- **Acceptation des conditions** : l'écran propose la déconnexion et le choix de langue.
+- **Connexion et inscription** : retour à l'étape du numéro, « Renvoyer » désactivé pendant l'envoi.
+- **Navigation basse** à trois entrées (ASC, laboratoire) centrée ; page 404 dans le design system ; anneaux de focus manquants.
+
+## 3. Preuves
+
+| Contrôle | Résultat |
+|---|---|
+| `pnpm --filter @digisante/web typecheck` | 0 erreur |
+| `pnpm --filter @digisante/web lint` | 0 erreur |
+| Tests web | 166 réussis |
+| Tests API (PostgreSQL 16 et Redis locaux) | 838 réussis, 103 fichiers |
+| `pnpm validation:campaign:check`, `validation:check` | verts, instantané `fb9da2d1…` inchangé |
+| `pnpm i18n:check` | EN 100 %, FON/YOR 97 % (inchangé) |
+| `pnpm metrics:check` | vert après mise à jour (792 tests API déclarés, 947 au total) |
+
+**Limites** :
+
+- aucun écran n'a été ouvert dans un navigateur ni sur appareil ; les e2e n'ont pas été lancés ;
+- la CI de la PR ne démarre pas : GitHub refuse les jobs pour un motif de facturation du compte ;
+- PostgreSQL local en version 16, pas 18.
+
+## 4. Constats laissés ouverts
+
+### 4.1 Textes Fɔ̀ngbè corrompus (à traiter en priorité)
+
+17 textes FON et 1 texte YOR de `messages.ts` sont illisibles (caractères cyrilliques mal encodés, restes du premier jet machine). Un locuteur voit une suite de symboles.
+
+- FON : `subscriptions.pending`, `subscriptions.confirmed`, `subscriptions.confirm`, `subscriptions.cancel_pending`, `legal.gate_desc`, `deletions.execute`, `revenue.definition`, `revenue.refunds`, `vault.erase_unowned`, `vault.resume`, `labkyc.save`, `labkyc.documents`, `dmpdoc.delete`, `referrals.cancel`, `referrals.cancel_title`, `proprofile.save`.
+- FON `offline.sos_active` : une syllabe répétée sur toute la ligne.
+- YOR : `subscriptions.cancel_pending`.
+
+`messages.ts` est figé par la campagne L9 et ces textes exigent une relecture native : non corrigés ici. Le repli FR ne joue pas, puisqu'un texte existe.
+
+### 4.2 Dans des fichiers figés par la campagne L9
+
+- **Triage** : résultat « domicile » possible sans aucune réponse.
+- **Maternité, vaccinations** : échecs d'enregistrement non affichés ; date maximale calculée en UTC.
+- **Messagerie** (`ChatRoom`) : l'erreur d'envoi n'est jamais rendue ; focus et libellés. Panneau du phrasier : anneaux de focus (correction préparée puis retirée, le fichier est figé).
+- **Prescription** : envoi possible avec des lignes incomplètes ; sélecteur de patient limité à 100 RDV.
+- **Ordonnances patient** : statut de délivrance non affiché.
+- **Constantes** : tension saisie à moitié acceptée.
+
+### 4.3 Exigent une nouvelle clé i18n
+
+- annulation par le patient d'un RDV payé : aucun avertissement sur le remboursement ;
+- interprétation du médecin absente de `/patient/results` (aucun libellé adapté) ;
+- message propre à `requiresNewShare` ; textes des dialogues de confirmation (titre seul aujourd'hui) ;
+- titre de la page 404 ; libellé du mode audio ; « voir plus » dans l'annuaire ;
+- tarif hors borne à l'inscription d'un médecin : valeur ignorée sans message.
+
+### 4.4 Serveur ou paiement (§5) — décision requise
+
+- un paiement `PENDING` abandonné bloque le RDV jusqu'à la réconciliation ;
+- opérations financières : l'administrateur doit saisir l'identifiant interne du médecin ;
+- notification de délivrance : texte français en dur dans `pharmacy.service.ts` ;
+- `GET /reminders` renvoie tous les types de notifications programmées ; marquer « lue » une notification `PENDING` annule son envoi ;
+- échéance d'assurance à minuit UTC ;
+- `Pharmacy.geolat/geolong` jamais renseignés : le tri « près de moi » ne trie rien ;
+- aucun écran pour modifier le corps d'un article ; catalogue d'assureurs présent seulement dans le seed ;
+- `sw.js` : constante de version jamais incrémentée.
+
+### 4.5 Produit et confidentialité
+
+- le jeton de partage DMP figure dans l'URL de `/pro/patient` (§4 : à sortir de l'URL) ;
+- les notifications ne portent aucun lien vers l'écran concerné ;
+- `NEXT_PUBLIC_SOS_NUMBER` est vide dans les modèles préprod et prod : la ligne d'appel du contact d'urgence est masquée tant qu'elle n'est pas renseignée ;
+- thème de l'espace ASC (bloc indigo, hors palette de l'espace) ;
+- ouverture d'une pièce après un `await` (`window.open`) à vérifier sur iOS.
+
+## 5. Suite
+
+1. Décision du porteur sur une nouvelle campagne L9 pour corriger les points 4.1 à 4.3 (ils touchent tous `messages.ts` ou une source figée).
+2. Arbitrage des points 4.4 et 4.5.
+3. Recette sur appareil des écrans corrigés, puis nouvelle candidate.
