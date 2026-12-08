@@ -135,3 +135,66 @@ Branche `claude/adoring-mccarthy-66gss3`, depuis main `f16ee97` + lot de la revu
 1. Décision du porteur sur une nouvelle campagne L9 pour corriger les points 4.1 à 4.3 (ils touchent tous `messages.ts` ou une source figée).
 2. Arbitrage des points 4.4 et 4.5.
 3. Recette sur appareil des écrans corrigés, puis nouvelle candidate.
+
+## 6. Second lot — nouvelle campagne L9 et points restants (8 décembre 2026)
+
+Décision du porteur du 08/12 : ouvrir une nouvelle campagne L9 et corriger les points restants. Campagne
+`L9-2026-12-08` (base `8354834`, instantané `52e9bafa…`, fiche `docs/suivi/CAMPAGNE_L9_2026-12-08.md`) ; `L9-2026-12-06`
+archivée à l'identique. Aucune migration, aucune dépendance, logique de paiement §5 non modifiée.
+
+**Rectificatif du §4.1** : 17 textes FON étaient illisibles, aucun texte YOR. Le texte YOR de
+`subscriptions.cancel_pending` est lisible et conservé.
+
+### 6.1 Corrigés
+
+| Point | Correction |
+|---|---|
+| 4.1 Textes FON illisibles | les 17 textes sont retirés : le français s'affiche jusqu'à la relecture native (aucune traduction automatique) |
+| 4.2 Triage | pas de résultat sans toutes les réponses, sauf urgence dès qu'un signe rouge est coché |
+| 4.2 Maternité, vaccinations | échecs affichés, gardes de double appui, date du jour en heure locale |
+| 4.2 Messagerie, phrasier | erreur d'envoi affichée ; focus et libellés |
+| 4.2 Prescription | ligne incomplète bloquante ; sélecteur de patient lisant jusqu'à 20 pages de RDV |
+| 4.2 Ordonnances patient, constantes | statut de délivrance affiché ; tension incomplète refusée |
+| 4.3 Clés nouvelles (26, FR/EN) | avertissement d'annulation d'un RDV payé, interprétation du médecin, `requiresNewShare`, textes des confirmations, page 404, mode audio, « voir plus », tarif hors borne |
+| 4.4 Avis de délivrance | texte par gabarit, dans la langue du patient |
+| 4.4 Rappels et notifications | `GET /reminders` ne renvoie que les rappels de traitement ; lire une notification en attente n'annule plus son envoi |
+| 4.4 Assurance | couverture jusqu'à la fin du jour d'échéance à Porto-Novo |
+| 4.4 Position des pharmacies | `PUT /pharmacy/location` et carte « position » sur le profil pharmacie : le tri « près de moi » peut trier |
+| 4.5 Jeton de partage DMP | sorti de l'URL : fragment dans le lien, mémoire dans l'écran, URL nettoyée |
+| 4.5 Thème ASC | bloc de signalement aligné sur le vert de l'espace |
+| 4.5 Ouverture d'une pièce | lien de téléchargement, ou onglet ouvert avant l'attente (aperçu KYC admin) |
+
+Le constat « `sw.js` : version jamais incrémentée » était infondé : rien à corriger.
+
+### 6.2 Non corrigés
+
+| Point | Raison |
+|---|---|
+| Paiement `PENDING` abandonné qui bloque le RDV jusqu'à la réconciliation | logique de paiement gelée (§5) : revue explicite et re-tests des webhooks requis |
+| Opérations financières : saisie de l'identifiant interne du médecin | exige une évolution de l'API admin ou finance |
+| Notifications sans lien vers l'écran concerné | choix produit, modèle de données à étendre |
+| Aucun écran pour modifier le corps d'un article ; assureurs seulement dans le seed | fonctions à spécifier |
+| `NEXT_PUBLIC_SOS_NUMBER` vide dans les modèles préprod et prod | valeur à fournir par le porteur |
+
+### 6.3 Écarts introduits ou relevés
+
+- Un rappel créé par `POST /reminders` avec un titre libre n'apparaît plus dans `GET /reminders` ; le distinguer
+  proprement demande une colonne, donc une migration.
+- L'écriture de la position d'une pharmacie n'est pas auditée.
+- `/pro/patient` ouvert sans jeton ne charge rien, même avec un consentement actif (antérieur à ce lot).
+- Ordonnance émise hors ligne : l'écran annonce « signée et émise » alors qu'elle est en file (relevé, non vérifié).
+
+### 6.4 Preuves du second lot
+
+| Contrôle | Résultat |
+|---|---|
+| Typecheck et lint web | 0 erreur |
+| Tests web | 166 réussis |
+| Tests API (PostgreSQL 16 et Redis locaux) | 845 réussis, 103 fichiers |
+| `pnpm i18n:check` | EN 100 %, FON 93 % (78 sans texte), YOR 95 % (61), 1 critique par langue |
+| `validation:check`, `validation:campaign:check` | verts ; les sept kits archivés sont intègres |
+| Dossier clinique L9 | régénéré, validation OOXML et concordance des empreintes |
+| `pnpm metrics:check` | vert (195 endpoints, 954 tests déclarés) |
+
+Limites inchangées : aucun écran ouvert dans un navigateur ni sur appareil, e2e non lancés (le scénario
+`dmp-share-navigation` a été modifié sans être exécuté), CI de la PR bloquée par la facturation du compte GitHub.

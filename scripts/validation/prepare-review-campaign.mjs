@@ -26,12 +26,15 @@ import { REFERENCES, CONSULTED_ON } from './review-references.mjs';
 // export PDF/assurance/libellés admin, décision du porteur). Retours liés à 4d718ebd….
 // L9-2026-11-29 : kit archivé le 6 décembre 2026 avec son instantané (lot de correction
 // de la revue de code du 06/12, décision du porteur). Retours liés à a6bd7a2f….
+// L9-2026-12-06 : kit archivé le 8 décembre 2026 avec son instantané (points restants
+// de la revue des écrans du 08/12, décision du porteur). Retours liés à fb9da2d1….
 export const ARCHIVE_ROOT = resolve(ROOT, 'docs/validation/archive/L9-3e061d52-2026-11-07');
 export const ARCHIVE_ROOT_2026_11_15 = resolve(ROOT, 'docs/validation/archive/L9-8d0fd9c3-2026-11-16');
 export const ARCHIVE_ROOT_2026_11_16 = resolve(ROOT, 'docs/validation/archive/L9-470492e2-2026-11-17');
 export const ARCHIVE_ROOT_2026_11_17 = resolve(ROOT, 'docs/validation/archive/L9-4d718ebd-2026-11-19');
 export const ARCHIVE_ROOT_2026_11_19 = resolve(ROOT, 'docs/validation/archive/L9-8119542a-2026-11-29');
 export const ARCHIVE_ROOT_2026_11_29 = resolve(ROOT, 'docs/validation/archive/L9-a6bd7a2f-2026-12-06');
+export const ARCHIVE_ROOT_2026_12_06 = resolve(ROOT, 'docs/validation/archive/L9-fb9da2d1-2026-12-08');
 export const CAMPAIGNS = [
   {
     id: 'L9-2026-10-14', status: 'archived',
@@ -76,10 +79,17 @@ export const CAMPAIGNS = [
   },
   {
     // Décision du porteur du 06/12/2026 (« TOUT ») : lot de correction de la revue de code.
-    id: 'L9-2026-12-06', status: 'active',
+    id: 'L9-2026-12-06', status: 'archived',
     baseCommit: '704f123adb9bdf53c037fdf094fa1b8eb37f83b3', baseLabel: 'lot de correction de la revue de code du 06/12 (branche claude/compassionate-goldberg-5fdh2j)',
     snapshot: 'fb9da2d19775f93abff69813cb7312e2a9fdb24f6f094eecc62d8106b3b9d508',
-    dir: resolve(ROOT, 'docs/validation/L9/campaign-2026-12-06'), referenceDossier: resolve(ROOT, 'docs/validation/L9/Dossier_Clinique_L9.docx'),
+    dir: resolve(ARCHIVE_ROOT_2026_12_06, 'campaign-2026-12-06'), referenceDossier: resolve(ARCHIVE_ROOT_2026_12_06, 'Dossier_Clinique_L9.docx'),
+  },
+  {
+    // Décision du porteur du 08/12/2026 : nouvelle campagne pour les points restants de la revue des écrans.
+    id: 'L9-2026-12-08', status: 'active',
+    baseCommit: '83548348f067a997c478e59945b503e4da831a86', baseLabel: 'points restants de la revue des écrans du 08/12 (branche claude/adoring-mccarthy-66gss3)',
+    snapshot: '52e9bafad69b18ec42d963a2112626c1fb600693789c0364168706029aaf6c77',
+    dir: resolve(ROOT, 'docs/validation/L9/campaign-2026-12-08'), referenceDossier: resolve(ROOT, 'docs/validation/L9/Dossier_Clinique_L9.docx'),
   },
 ];
 export const ACTIVE_CAMPAIGN = CAMPAIGNS.find((campaign) => campaign.status === 'active');

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "sourceSnapshotSha256": "fb9da2d19775f93abff69813cb7312e2a9fdb24f6f094eecc62d8106b3b9d508",
+  "sourceSnapshotSha256": "52e9bafad69b18ec42d963a2112626c1fb600693789c0364168706029aaf6c77",
   "sources": [
     {
       "path": "apps/web/src/i18n/messages.ts",
-      "sha256": "3f5e87d64ba5e2a5351ede40e7473742652949fa9fa27a57a0c9478941c3e52b"
+      "sha256": "b017d3466df5aaab8c42703bfa74cb27ffb6df85e7b5f6b76168868948e4b5a8"
     },
     {
       "path": "packages/shared/src/triage.ts",
@@ -12,7 +12,7 @@
     },
     {
       "path": "apps/web/src/app/patient/triage/page.tsx",
-      "sha256": "3e868a69682e77116e70e40166243285d2fdcb4ba57760fe08b137fa63b7f40b"
+      "sha256": "b1a9434f268aeaa0228c817f5d7ce07938669538a3134fb075f283a670990f74"
     },
     {
       "path": "packages/shared/src/pev.ts",
@@ -28,7 +28,7 @@
     },
     {
       "path": "apps/web/src/app/patient/vaccinations/page.tsx",
-      "sha256": "d47b1b6b242760bdf1f2bce9abc94795d711d5567f0c381a38c2693107f3f871"
+      "sha256": "3ecbdf5b8dfd0e54b6b7d8d30291dd6c0701467297a13fae97728f44e9fa31d6"
     },
     {
       "path": "packages/shared/src/maternity.ts",
@@ -44,7 +44,7 @@
     },
     {
       "path": "apps/web/src/app/patient/maternity/page.tsx",
-      "sha256": "acedbb1f835ade6dbeb95a1c42b3d5ed5ff1585bc6a047b3f151313a4f9710a9"
+      "sha256": "f6824c4c102e281023321a5c92ab725dca943e1a3cde453bec202e4678f49c9e"
     },
     {
       "path": "packages/shared/src/phrasebook.ts",
@@ -52,7 +52,7 @@
     },
     {
       "path": "apps/web/src/components/chat/ChatRoom.tsx",
-      "sha256": "2b4f3ab4edd38889a404b86135384e2446011a7b559abf8a9b2bd7ffdd80fc20"
+      "sha256": "80e4df77bf59991cb2e84aa160e601748570aaa34b9a60bbe90681ff1a831582"
     },
     {
       "path": "packages/shared/src/posology.ts",
@@ -72,11 +72,11 @@
     },
     {
       "path": "apps/web/src/app/pro/prescribe/page.tsx",
-      "sha256": "91c05f623c73a3a4d05af5f25b4d53431578312c3d9ea74d327e2064234248b5"
+      "sha256": "cc66fb6ad2eef317695fa06fd9adb4e849cfff1172fb25ceb510c96ee6d30a83"
     },
     {
       "path": "apps/web/src/app/patient/prescriptions/page.tsx",
-      "sha256": "7a5225d323f85af5c603a783966beb524b3c3c5762914c12e391db0ff68bb20b"
+      "sha256": "a40337801eb624cfc4e72b907300c242cf27870e916f3d39d964b117f6e55a05"
     },
     {
       "path": "apps/web/src/components/patient/PrescriptionPosology.tsx",
@@ -84,7 +84,7 @@
     },
     {
       "path": "apps/web/src/app/patient/vitals/page.tsx",
-      "sha256": "98e182f69a3484f248a13ff564664bad3198c0c9e8a2a20ca5f350809cc5df84"
+      "sha256": "6e43a8f5ef560cfd31ae9ad3ab5435f81fc3a38095359ad853d04165dfcadefd"
     },
     {
       "path": "apps/api/src/modules/dmp/dmp.routes.ts",
@@ -104,7 +104,7 @@
     },
     {
       "path": "apps/web/src/app/patient/education/page.tsx",
-      "sha256": "3cc144e800547e4513a1b3cd442e4d25a60d1a462abc25123063979f0a9adad8"
+      "sha256": "5f1549067b9107666bb0f871bbe7534fc65ba3b0b68f63c0ee745309576c2ca4"
     },
     {
       "path": "apps/api/prisma/seed.ts",
@@ -1283,7 +1283,33 @@
       "scan.or_paste": "ou collez le lien",
       "scan.unsupported": "Scan non supporté sur ce navigateur — saisissez le code manuellement.",
       "scan.denied": "Accès caméra refusé.",
-      "scan.fallback": "Fermez et saisissez le code manuellement."
+      "scan.fallback": "Fermez et saisissez le code manuellement.",
+      "notfound.title": "Page introuvable",
+      "notfound.desc": "Cette page n’existe pas ou n’est plus disponible.",
+      "profile.logout_pending_warning": "Des actions hors ligne ne sont pas encore synchronisées. Si vous vous déconnectez, elles seront effacées de cet appareil et ne seront pas envoyées.",
+      "admin.add_admin_confirm": "Ce compte recevra les droits d’administration du profil type choisi.",
+      "edu.publish_confirm": "Ce contenu sera visible par les utilisateurs dès la publication.",
+      "integrations.disable_confirm": "Les fonctions qui dépendent de ce service ne fonctionneront plus tant qu’il reste désactivé. Les clés enregistrées sont conservées.",
+      "campaigns.delete_confirm": "Ce brouillon de campagne sera supprimé définitivement.",
+      "auth.err_consult_fee": "Le tarif doit être compris entre 1 et 1 000 000 FCFA. Corrigez-le ou laissez le champ vide.",
+      "triage.answer_all": "Répondez à toutes les questions pour voir le conseil.",
+      "vitals.bp_incomplete": "Saisissez les deux chiffres de la tension (systolique et diastolique), ou aucun.",
+      "appt.pay_cancel_no_refund": "Ce rendez-vous est payé. Si vous l’annulez vous-même, le paiement n’est pas remboursé automatiquement.",
+      "results.interpretation": "Avis de votre médecin",
+      "dmp.requires_new_share": "Aucune entrée n’est rattachée à cet accès. Partagez de nouveau l’entrée concernée avec ce soignant.",
+      "doctors.more": "Voir plus de médecins",
+      "teleconsult.audio_mode": "Mode audio : la caméra est coupée",
+      "prescribe.incomplete_line": "Complétez chaque ligne : médicament, posologie, fréquence et durée.",
+      "pharmacie.location_title": "Position de l’officine",
+      "pharmacie.location_hint": "Elle permet aux patients de trouver la pharmacie la plus proche. Relevez-la depuis l’officine.",
+      "pharmacie.location_use": "Utiliser ma position",
+      "pharmacie.location_missing": "Aucune position enregistrée.",
+      "pharmacie.location_set": "Une position est enregistrée.",
+      "pharmacie.location_saved": "Position enregistrée.",
+      "pharmacie.location_unavailable": "Position indisponible. Autorisez la localisation dans votre navigateur, puis réessayez.",
+      "pharmacie.location_confirm_title": "Enregistrer cette position ?",
+      "pharmacie.location_confirm": "Elle sera utilisée pour indiquer aux patients la distance jusqu’à votre officine. Confirmez seulement si vous êtes sur place.",
+      "pharmacie.location_save": "Enregistrer"
     },
     "en": {
       "finance_ops.anomalies": "Anomalies awaiting reconciliation",
@@ -2455,7 +2481,33 @@
       "edu.waiting_review": "Awaiting doctor review",
       "edu.published": "Published",
       "edu.tr_source": "Source (FR)",
-      "edu.save_tr": "Save"
+      "edu.save_tr": "Save",
+      "notfound.title": "Page not found",
+      "notfound.desc": "This page does not exist or is no longer available.",
+      "profile.logout_pending_warning": "Some offline actions have not been synced yet. If you log out, they will be erased from this device and will not be sent.",
+      "admin.add_admin_confirm": "This account will receive the administration rights of the selected preset.",
+      "edu.publish_confirm": "This content will be visible to users as soon as it is published.",
+      "integrations.disable_confirm": "Features that depend on this service will stop working while it is disabled. Saved keys are kept.",
+      "campaigns.delete_confirm": "This campaign draft will be permanently deleted.",
+      "auth.err_consult_fee": "The fee must be between 1 and 1,000,000 FCFA. Correct it or leave the field empty.",
+      "triage.answer_all": "Answer every question to see the advice.",
+      "vitals.bp_incomplete": "Enter both blood pressure numbers (systolic and diastolic), or neither.",
+      "appt.pay_cancel_no_refund": "This appointment is paid. If you cancel it yourself, the payment is not refunded automatically.",
+      "results.interpretation": "Your doctor’s comment",
+      "dmp.requires_new_share": "No entry is linked to this access. Share the entry again with this caregiver.",
+      "doctors.more": "Show more doctors",
+      "teleconsult.audio_mode": "Audio mode: the camera is off",
+      "prescribe.incomplete_line": "Complete every line: medication, dosage, frequency and duration.",
+      "pharmacie.location_title": "Pharmacy location",
+      "pharmacie.location_hint": "It lets patients find the nearest pharmacy. Record it from the pharmacy itself.",
+      "pharmacie.location_use": "Use my location",
+      "pharmacie.location_missing": "No location saved.",
+      "pharmacie.location_set": "A location is saved.",
+      "pharmacie.location_saved": "Location saved.",
+      "pharmacie.location_unavailable": "Location unavailable. Allow location access in your browser, then try again.",
+      "pharmacie.location_confirm_title": "Save this location?",
+      "pharmacie.location_confirm": "It will be used to show patients the distance to your pharmacy. Confirm only if you are on site.",
+      "pharmacie.location_save": "Save"
     },
     "fon": {
       "common.greeting": "Kú dó gbɛ̀",
@@ -3348,12 +3400,10 @@
       "finance_ops.anomalies": "Nǔ e ma sɔgbe ǎ lɛ é ɖò te kpɔ́n hwɛsɔkɛ mɛ",
       "finance_ops.anomalies_notice": "È ma ɖó azǎn ɖé ǎ, è ma ɖó akwɛ ɖé ǎ, è ma ka ɖó nùɖé ɖ'é mɛ ǎ; è nɔ kpɔ́n kúnnuɖenú lɛ́ɛ ǎ; è nɔ byɔ akwɛ́ mɛ dó gbɔjɛtɛn ɔ́ mɛ kpowun; è nɔ lɛ́ byɔ ɖɔ è ní lɛ́ vɔ́ nǔ lɛ́ɛ wá nú mɛ ɔ́ ǎ; è nɔ lɛ́ ɖó xógbe ɖé ǎ, bo nɔ kpɔ́n wemaxwe ɔ́, cóbó ná lɛ́ tɛ́nkpɔ́n.",
       "finance_ops.provider": "Mɛɖesunɔ tɔn: {id}",
-      "revenue.definition": "Ðàññìîòðåíèÿ èíòåðåñîâàíèÿ, èçäàííûå â Áåëàðóñè/Lagos.",
       "revenue.pro_required": "Nǔ e è nɔ mɔ ɖò akwɛzinzan mɛ lɛ é nɔ byɔ ɖɔ è ni sú akwɛ, bo lɛ́ bló akwɛzinzan PRO tɔn dìn.",
       "revenue.from": "Nǔ e è nɔ wa",
       "revenue.to": "Hwenɛ́nu (lǐn)",
       "revenue.gross": "Akpɛn e è ɖe xlɛ́ lɛ́ɛ",
-      "revenue.refunds": "Ðûíîê èíòåðåñîâ",
       "revenue.commission": "Kpoxomɛ netɔ (3 %)",
       "revenue.net": "Níntínwá ɔ́ sín akwɛ́ ɖò hwe ɔ́ nu",
       "revenue.paid_period": "Kúnmɛ e è bló ɖò hwe ɔ mɛ é",
@@ -3425,7 +3475,6 @@
       "vault.erase": "Zɛ́n nùjlɛ́n tò tɔn lɛ",
       "vault.erase_warning": "Nǔwiwa élɔ́ nɔ́ ɖe nǔɖogbɛ lɛ́ɛ, nùxwlí lɛ́ɛ kpo nǔwiwa lɛ́ɛ kpo sín nùɖogbɛ ɔ́ mɛ, cóbó nɔ́ byɔ́ ɖɔ è kún ɖò wuntun ɖé ɖ'é mɛ ó. Kpɔ́n nǔ dó nǔwiwa lɛ́ɛ jí ɖò Internet jí jɛ nukɔn.",
       "vault.legacy": "{n} xóxó lɛ́ɛ kpo ɖo xwetɔ́n wɛ. Hwetɔ́n ɔ́, è nɔ gblé hɔn nú mɛ lɛ́ɛ bɔ yě nɔ yí gbè nú mɛ lɛ́ɛ ǎ. Mɛ lɛ́ɛ e ma ɖó xwetɔ́n ǎ lɛ́ɛ nɔ ɖò zɔ nú mɛ lɛ́ɛ ǎ, è nɔ sɛ́ dó yě ǎ.",
-      "vault.erase_unowned": "Ðàñêðûòü èíòåðåñíûå èíòåðåñû",
       "vault.erase_unowned_warning": "È ka sixu sɔ́ xóxó enɛ lɛ dó kɔntu ɖé mɛ ǎ; è ka na sɔ́ sɛ́ dó yě gbeɖé ǎ; è nǎ hɔn nú yě sɔyi; kpɔ́n nǔ e wà wɛ è ɖe lɛ é jɛ nukɔn.",
       "vault.snapshot_title": "Xwexwexámɛ e è bló ɖ'ayǐ é",
       "vault.snapshot_scope": "Xota 20 DMP, xota 10 bo ma ɖó QR ǎ, xota xɔnxomɛ tɔn ɖé ǎ. É ɖò mɔ̌ có, è kún sixu ɖó akpáxwé ɖé lɛ dó wema ɔ mɛ ó, è kún sixu ɖó akpáxwé ɖé lɛ ó, è kún sixu ɖó akpáxwé ɖé lɛ ó, è kún sixu ɖó akpáxwé ɖé lɛ ó, è kún sixu ɖó akpáxwé ɖé lɛ ó. È sixu xà nǔ ɖò wema ɔ jí kpowun nú ganxixo 24 lɛ́ɛ jɛ nukɔn.",
@@ -3436,7 +3485,6 @@
       "vault.fresh": "Kúnnuɖetɔ́ e è ɖè ɖò tò ɔ mɛ é, è ɖó ná kpɔ́n ɖò Internet jí",
       "vault.no_snapshot": "Nǔ e è nɔ xa dó nǔ enɛ wu ɔ́, è kún nɔ xa nǔ dó wuntun ɖé wu ó.",
       "vault.failed": "{n} nǔwiwa (s) e ɖó ná wuntun",
-      "vault.resume": "Ðåçóëüòàòû è ðåçóëüòàòû ðåçóëüòàòîâ",
       "vault.online_ticket": "Nǔ e è tɛ́n kpɔ́n ɖò Internet jí ɔ́, nǔ e è ka ná mɔ é",
       "vault.pending": "É ɖò te kpɔ́n ɖɔ è na lɛ́ wá gbɔ",
       "vault.review": "È byɔ ɖɔ è nǐ bló nùɖíɖó alɔdo tɔn",
@@ -3449,7 +3497,6 @@
       "vault.network_only": "Video kpɔ́n, súkpɔn, nǔkpinkpan lɛ, DMP ɖesunɔ tɔn lɛ, SOS lɛ́ɛ byɔ ɖɔ è ní ɖó wuntun ɖé.",
       "vault.open_snapshot": "Un nɔ hun nǔ e un ɖo xwihun wɛ lɛ é ɖò wemaxɔmɛ ɔ mɛ",
       "offline.banner": "Xòxónu  nǔwiwa e è bló ɖ'ayǐ ɖò xɛ́n ɖé mɛ lɛ́ɛ jɛ́n jɛ nukɔn.",
-      "offline.sos_active": "SOS xósúsúsúsúsúsúsúsúsúsúsúsúsúsúsúsúsúsúsúsúsúsúsúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúúú",
       "labkyc.title": "Nǔɖeji nú azɔ azɔxɔxámɛ ɔ",
       "labkyc.required": "È byɔ ɖɔ è ní bló tuto dó azɔ̌ tɔn lɛ wu",
       "labkyc.blocked": "Sɛ́nkpinkpan lɛ kpo nùjlɛ́nkpinkpan lɛ kpo sixu wà ɖò laboratory ɔ mɛ, bɔ è sixu mɔ nǔ jɛ mɛ lɛ jí, ɖó nùjlɛ́nkpinkpan ɖé ɖò alɔ jí.",
@@ -3459,8 +3506,6 @@
       "labkyc.address": "Adɛ̌ e è nɔ ylɔ́ ɔ́",
       "labkyc.phone": "Xwé mɛ e è nɔ ylɔ́ ɖɔ mɛɖaxó lɛ́ɛ (+229, mɛ̌kpokpo 10)",
       "labkyc.licenseNumber": "Numɛro gbè e è na mɛ é tɔn",
-      "labkyc.save": "Ðàññìàòðèâàíèå èíñòðóêöèè",
-      "labkyc.documents": "Ðåçóëüòàòû: èíñòèòóò ðóêîâîäèòåëÿ è îòìå÷åíèå èñïîëüçîâàíèÿ ñòðóêòóðû.",
       "posology.meal.DURING": "ɖo nùɖù ɔ́ hwenu",
       "legal.cgu": "Nǔ e è nɔ zán lɛ́ɛ",
       "legal.privacy": "Mɛkpikpa tɔn lɛ",
@@ -3471,7 +3516,6 @@
       "legal.accept_label": "Un yí gbè nú xógbe e è zán lɛ é kpo xóxóɖiɖɔ tɔn kpo, bɔ é byɔ́ ɖɔ un na zán azɔ̌ e è byɔ mì lɛ é dó gbɔ azɔn nú mì.",
       "legal.accept_required": "Kún nǔ dó xógbe e è nɔ zán lɛ é jí nú a na bló nùɖíɖó towe.",
       "legal.gate_title": "Nǔ e è zán lɛ é sín akpáxwé lɛ́ɛ",
-      "legal.gate_desc": "Ðåçóëüòàòíî ñêà÷àòü ñëó÷àè èñïîëüçîâàíèÿ è ðåçóëüòàò ïðîáëåìû è ïðè ýòîì ñîãëàñíî èì.",
       "legal.gate_accept": "Un yí gbe, bo lɛ́ kɔ yi",
       "privacy.title": "Nǔ e un ɖɔ dó hwiɖée wú lɛ́ɛ",
       "privacy.delete_request": "Zɛ́ ɖɔ è nǎ sú kúnkan ce",
@@ -3481,7 +3525,6 @@
       "deletions.title": "Nǔ byɔ́ wɛ è ɖe",
       "deletions.subtitle": "Sɛ́n è nǎ xo (Sɛ́n 2017-20)",
       "deletions.empty": "Nǔ byɔ́ wɛ à?",
-      "deletions.execute": "Ðàñïðîñòðàíåíèå ôóíêöèé",
       "deletions.execute_confirm": "Nǔwiwa e ma sixu lɛ́ kɔ́n ǎ é: nùɖíɖó mɛ e è nɔ ylɔ́ ɖɔ mɛ ǎ é, wemaxwexweví ɖɔxámɛ tɔn lɛ kpo wemaxweví lɛ kpo e è gblé lɛ é, nùkpinkpan e è sè lɛ é.",
       "deletions.reject": "É gbɛ́",
       "deletions.reason": "Nǔ e zɔ́n bɔ è gbɛ́ nǔ é ( ɖó)",
@@ -3503,16 +3546,12 @@
       "subscriptions.pay": "È nɔ sú axɔ́ sun ɖokpo PRO",
       "subscriptions.renew": "Mi vɔ́ sun PRO ɖokpo blóɖó .",
       "subscriptions.resume": "È lɛ́ yí akwɛ́ ɔ sín axɔ́",
-      "subscriptions.pending": "Ðàñ÷åò ðàçäåëåíèÿ: èíòåðåñû áóäóò ðàçäåëåíû â ñëó÷àå îòíîøåíèÿ.",
-      "subscriptions.confirmed": "Ðàñ÷åò èíòåðåñîâàí.",
       "subscriptions.error": "Sɛ́nkpinkpan ɖé ɖò alɔwliwliwli mɛ ǎ, alǒ è kún sɔ́ akwɛ́ dó alɔwliwli mɛ ó, bo kpɔ́n tɛn tɔn lɛ́ɛ kpɔ́n cóbɔ a lɛ́ vɔ́ kpɔ́n ǎ.",
       "subscriptions.until": "Droit PRO káká jɛ {date} (Bénin hwenu).",
       "subscriptions.cancel": "Hwenɛ́nu ɔ́, è nǎ yí gbè nú FREE",
-      "subscriptions.cancel_pending": "Ðàñêðûòü èíòåðåñíûé ôîðóì",
       "subscriptions.cancelled": "Sɛ́n e è byɔ́ ɖɔ è ní ɖó dó hwenu e è sú axɔ́ é wu é jí.",
       "subscriptions.cancel_confirm": "È nɔ hɛn hwɛjijɔ lɛ sín axɔ́ káká jɛ hwenu e è zán é, bɔ è nɔ lɛ́ kɔ yì FREE.",
       "subscriptions.cancel_pending_confirm": "Bo jó nǔ e è xa ɔ dó nú mɛ e ma ɖó acɛ PRO ǎ é dó. Nú è wá wa azɔ̌ tɔn ɖo FedaPay ɔ, bo byɔ akwɛ́ɖokpo: è nɔ lɛ́ sú akwɛ́ dó mɛ ǎ.",
-      "subscriptions.confirm": "Ðàññìàòðèâàòü {amount} FCFA nú sun ɖokpo PRO? Ðàññìàòðèâàíèÿ íà÷èíàþò ñ îñíîâíîé îñíîâîé, à ïîòîìó ÷òî ðàññìàòðèâàþò ðàññìàòðèâàííûé ïåðèîä.",
       "subscriptions.confirm_cancel": "Ðɛɖɔɖ'ayǐ",
       "subscriptions.status_active": "Nǔɖokponɔ",
       "subscriptions.status_expired": "Xwe e è sú dó é wá yì fó · azɔ̌ KPA",
@@ -3525,7 +3564,6 @@
       "dmpdoc.empty": "È ma ɖó akpáxwé ɖé ɖ'é mɛ ó",
       "dmpdoc.add": "Hwé nùɖókpɔ́ ɖé",
       "dmpdoc.hint": "Foto alǒ PDF, 5 MB mɔ́ hú mɔ̌. Fajlú ɔ ɖò nùxójlawě mǐtɔn lɛ jí.",
-      "dmpdoc.delete": "Ðáñåëèòü",
       "dmpdoc.delete_title": "Na ɖe xɔ ɔ́ sín así towe?",
       "dmpdoc.delete_desc": "È ka sɔ́ ná mɔ fíli ɔ́ ǎ, hwi kpo mɛ e a sɛ́n dó lɛ é kpo sɔ́ ná mɔ fíli ɔ́ ǎ.",
       "dmpdoc.bad_format": "È kún yí gbè nú wemaxɔmɛ ɔ ó (JPG/PNG/WEBP alǒ PDF).",
@@ -3549,8 +3587,6 @@
       "referrals.to": "Xota ɖé",
       "referrals.accept": "Mɛ e yí gbè é",
       "referrals.complete": "Xwexónu",
-      "referrals.cancel": "ÐáñÜãïíôáò",
-      "referrals.cancel_title": "Ðåøàþùèé ðåøåíèå?",
       "referrals.cancel_desc": "Mɛ e sɛ́n wěma ɔ́ dó mi ɔ́, è nǎ ɖɔ xó dó nǔ énɛ́ lɛ́ɛ wú ɖo wema tɔn mɛ. Nǔ énɛ́ lɛ́ɛ wɛ nyí azɔ̌ tɛgbɛ.",
       "referrals.status.PENDING": "Mɛ ɖò te",
       "referrals.status.ACCEPTED": "È yí gbè",
@@ -3562,7 +3598,6 @@
       "proprofile.fee": "Akɔ́nkpinkpan sín akwɛ́ (FCFA)",
       "proprofile.slot": "Akɔ̀n nú nùɖíɖó ɖé (min)",
       "proprofile.bio": "Nǔɖexlɛ́mɛ",
-      "proprofile.save": "Ðàññìàòðèâàíèå",
       "proprofile.saved": "Xwé e è wlǎn ɔ́ ✓",
       "triage.set": "Nǔ nukɔntɔn e è nǎ wa lɛ́ɛ",
       "triage.error": "Nǔ e jɛ nukɔn nú nǔ lɛ é jɛ nukɔn ǎ",
@@ -4740,6 +4775,13 @@
     },
     "fon": {
       "missing": [
+        "revenue.definition",
+        "revenue.refunds",
+        "vault.erase_unowned",
+        "vault.resume",
+        "offline.sos_active",
+        "labkyc.save",
+        "labkyc.documents",
         "nav.main",
         "lang.audio_available",
         "dmp.print",
@@ -4751,10 +4793,19 @@
         "dmp.print_back",
         "dmp.print_author",
         "dmp.print_disclaimer",
+        "legal.gate_desc",
+        "deletions.execute",
         "insurance.status.DECLARED",
         "subscriptions.method_mtn_momo",
         "subscriptions.method_moov_money",
         "subscriptions.method_orange_money",
+        "subscriptions.pending",
+        "subscriptions.confirmed",
+        "subscriptions.cancel_pending",
+        "subscriptions.confirm",
+        "dmpdoc.delete",
+        "referrals.cancel",
+        "referrals.cancel_title",
         "admin.user_status.ACTIVE",
         "admin.user_status.SUSPENDED",
         "admin.user_status.PENDING_KYC",
@@ -4771,10 +4822,37 @@
         "auth.err_locked",
         "auth.err_too_many_codes",
         "role.ADMIN",
+        "proprofile.save",
         "pro.lab_order_title",
         "pro.lab_order_test",
         "pro.lab_order_submit",
-        "pro.lab_order_sent"
+        "pro.lab_order_sent",
+        "notfound.title",
+        "notfound.desc",
+        "profile.logout_pending_warning",
+        "admin.add_admin_confirm",
+        "edu.publish_confirm",
+        "integrations.disable_confirm",
+        "campaigns.delete_confirm",
+        "auth.err_consult_fee",
+        "triage.answer_all",
+        "vitals.bp_incomplete",
+        "appt.pay_cancel_no_refund",
+        "results.interpretation",
+        "dmp.requires_new_share",
+        "doctors.more",
+        "teleconsult.audio_mode",
+        "prescribe.incomplete_line",
+        "pharmacie.location_title",
+        "pharmacie.location_hint",
+        "pharmacie.location_use",
+        "pharmacie.location_missing",
+        "pharmacie.location_set",
+        "pharmacie.location_saved",
+        "pharmacie.location_unavailable",
+        "pharmacie.location_confirm_title",
+        "pharmacie.location_confirm",
+        "pharmacie.location_save"
       ],
       "invalid": [],
       "unknown": []
@@ -4815,7 +4893,33 @@
         "pro.lab_order_title",
         "pro.lab_order_test",
         "pro.lab_order_submit",
-        "pro.lab_order_sent"
+        "pro.lab_order_sent",
+        "notfound.title",
+        "notfound.desc",
+        "profile.logout_pending_warning",
+        "admin.add_admin_confirm",
+        "edu.publish_confirm",
+        "integrations.disable_confirm",
+        "campaigns.delete_confirm",
+        "auth.err_consult_fee",
+        "triage.answer_all",
+        "vitals.bp_incomplete",
+        "appt.pay_cancel_no_refund",
+        "results.interpretation",
+        "dmp.requires_new_share",
+        "doctors.more",
+        "teleconsult.audio_mode",
+        "prescribe.incomplete_line",
+        "pharmacie.location_title",
+        "pharmacie.location_hint",
+        "pharmacie.location_use",
+        "pharmacie.location_missing",
+        "pharmacie.location_set",
+        "pharmacie.location_saved",
+        "pharmacie.location_unavailable",
+        "pharmacie.location_confirm_title",
+        "pharmacie.location_confirm",
+        "pharmacie.location_save"
       ],
       "invalid": [],
       "unknown": []
@@ -4902,7 +5006,8 @@
     "sos.false_alarm",
     "sos.history",
     "sos.status.RESOLVED",
-    "sos.status.FALSE_ALARM"
+    "sos.status.FALSE_ALARM",
+    "appt.pay_cancel_no_refund"
   ],
   "clinicalTexts": [
     {
@@ -5809,6 +5914,21 @@
       "key": "edureview.reject",
       "fr": "Renvoyer en brouillon",
       "en": "Send back to draft"
+    },
+    {
+      "key": "triage.answer_all",
+      "fr": "Répondez à toutes les questions pour voir le conseil.",
+      "en": "Answer every question to see the advice."
+    },
+    {
+      "key": "vitals.bp_incomplete",
+      "fr": "Saisissez les deux chiffres de la tension (systolique et diastolique), ou aucun.",
+      "en": "Enter both blood pressure numbers (systolic and diastolic), or neither."
+    },
+    {
+      "key": "prescribe.incomplete_line",
+      "fr": "Complétez chaque ligne : médicament, posologie, fréquence et durée.",
+      "en": "Complete every line: medication, dosage, frequency and duration."
     }
   ],
   "triage": [
