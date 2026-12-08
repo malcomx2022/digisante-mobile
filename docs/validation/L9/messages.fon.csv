@@ -1195,3 +1195,5 @@
 "pharmacie.location_confirm_title","","Enregistrer cette position ?","Save this location?","",""
 "pharmacie.location_confirm","","Elle sera utilisée pour indiquer aux patients la distance jusqu’à votre officine. Confirmez seulement si vous êtes sur place.","It will be used to show patients the distance to your pharmacy. Confirm only if you are on site.","",""
 "pharmacie.location_save","","Enregistrer","Save","",""
+"appt.pay_abandon","CRITIQUE","Abandonner ce paiement en attente","Abandon this pending payment","",""
+"appt.pay_abandon_confirm","CRITIQUE","Abandonnez ce paiement seulement si vous ne l’avez pas réglé. Le rendez-vous redeviendra payable. Si vous l’avez déjà réglé, ne payez pas une seconde fois : contactez le support.","Abandon this payment only if you have not paid it. The appointment will become payable again. If you have already paid, do not pay a second time: contact support.","",""

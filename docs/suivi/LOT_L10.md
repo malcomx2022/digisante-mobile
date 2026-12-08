@@ -550,5 +550,5 @@ ni de workflow ne change : instantané L10 `fa6875c4…` inchangé.
     revue du 29/11), donc 0 est le résultat attendu. Nouvelle fixture créée pour I6.
 
 - **08/12/2026 — candidate périmée** : la revue des écrans (`docs/REVUE_Ecrans_2026-12-08.md`, PR #279, non fusionnée)
-  modifie le web et l'API (un endpoint ajouté, aucune migration) et ouvre la campagne `L9-2026-12-08`. Après fusion :
+  modifie le web et l'API (un endpoint ajouté, aucune migration) et ouvre la campagne `L9-2026-12-08`, remplacée le jour même par `L9-2026-12-08B` (abandon d'un paiement en attente, §5 autorisé, second endpoint ajouté). Après fusion :
   nouvelle candidate à déclarer et à redéployer ; les preuves relevées sur `e00f734` ne valent pas pour elle.

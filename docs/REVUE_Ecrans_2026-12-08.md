@@ -170,7 +170,7 @@ Le constat « `sw.js` : version jamais incrémentée » était infondé : rien �
 
 | Point | Raison |
 |---|---|
-| Paiement `PENDING` abandonné qui bloque le RDV jusqu'à la réconciliation | logique de paiement gelée (§5) : revue explicite et re-tests des webhooks requis |
+| Paiement `PENDING` abandonné qui bloque le RDV jusqu'à la réconciliation | **corrigé ensuite, §7** (autorisation §5 du porteur) |
 | Opérations financières : saisie de l'identifiant interne du médecin | exige une évolution de l'API admin ou finance |
 | Notifications sans lien vers l'écran concerné | choix produit, modèle de données à étendre |
 | Aucun écran pour modifier le corps d'un article ; assureurs seulement dans le seed | fonctions à spécifier |
@@ -198,3 +198,37 @@ Le constat « `sw.js` : version jamais incrémentée » était infondé : rien �
 
 Limites inchangées : aucun écran ouvert dans un navigateur ni sur appareil, e2e non lancés (le scénario
 `dmp-share-navigation` a été modifié sans être exécuté), CI de la PR bloquée par la facturation du compte GitHub.
+
+## 7. Paiement en attente abandonné (§5, autorisé par le porteur le 8 décembre 2026)
+
+**Constat** : un patient qui fermait la page FedaPay sans payer laissait un paiement `PENDING`. Le RDV restait
+impayable tant que FedaPay ne clôturait pas la transaction, ce qui peut ne jamais arriver.
+
+**Correction** : `POST /payments/:id/abandon`, et un bouton « Abandonner ce paiement en attente » sous confirmation sur
+`/patient/appointments`.
+
+| Règle | Détail |
+|---|---|
+| Qui | le payeur seul (404 pour tout autre compte, administrateur compris) |
+| Quoi | un paiement de consultation rattaché à un RDV, en `PENDING` ou `PROCESSING` ; recharge : 400 ; paiement déjà réglé : 409 |
+| Contrôle fournisseur | FedaPay est interrogé avant toute écriture ; un paiement approuvé est confirmé, jamais abandonné ; un refus amont est appliqué ; état illisible : 502, rien ne change |
+| Écriture | transition conditionnelle vers `CANCELLED` et audit `PAYMENT_ABANDONED` dans une même transaction |
+| Suite | le RDV redevient payable par le détachement existant ; une approbation ultérieure est signalée aux anomalies finance (D-10), sans effet automatique |
+
+**Inchangé** : vérification HMAC, idempotence du webhook, crédit du portefeuille, capture, remboursement, réconciliation.
+
+**Preuves** : 6 tests ajoutés (`payments.appointment-review.test.ts`), dont abandons simultanés (une seule transition)
+et abandon concurrent d'une approbation (une seule issue). Re-tests des webhooks : suite API complète, 851 tests
+réussis, 103 fichiers. FedaPay est simulé dans ces tests.
+
+**Limites** :
+
+- non rejoué en bac à sable FedaPay réel : à ajouter à la recette L10 (abandon, puis nouveau paiement ; abandon d'un
+  paiement réglé entre-temps) ;
+- si le patient règle l'ancienne page après l'abandon puis paie de nouveau, il est débité deux fois : le premier
+  paiement est signalé aux anomalies et le remboursement reste manuel. L'écran en avertit avant l'abandon ;
+- l'abandon ne couvre ni les recharges ni les abonnements (une recharge en attente ne bloque rien).
+
+**Campagne L9** : les deux textes ajoutés (`appt.pay_abandon`, `appt.pay_abandon_confirm`) sont des clés critiques ;
+`L9-2026-12-08` est archivée et `L9-2026-12-08B` lui succède (`docs/suivi/CAMPAGNE_L9_2026-12-08.md`). Compteurs :
+196 endpoints, 960 tests déclarés.

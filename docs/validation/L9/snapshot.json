@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "sourceSnapshotSha256": "52e9bafad69b18ec42d963a2112626c1fb600693789c0364168706029aaf6c77",
+  "sourceSnapshotSha256": "8f162397be0dd3b8cfcdff7b272d61c9d4ca1e1474ebef6e02f4b12477fc47b6",
   "sources": [
     {
       "path": "apps/web/src/i18n/messages.ts",
-      "sha256": "b017d3466df5aaab8c42703bfa74cb27ffb6df85e7b5f6b76168868948e4b5a8"
+      "sha256": "246bfe4e5b83e80bf42845082b4adcc4dcf362674c12695f116598fd8f857434"
     },
     {
       "path": "packages/shared/src/triage.ts",
@@ -1309,7 +1309,9 @@
       "pharmacie.location_unavailable": "Position indisponible. Autorisez la localisation dans votre navigateur, puis réessayez.",
       "pharmacie.location_confirm_title": "Enregistrer cette position ?",
       "pharmacie.location_confirm": "Elle sera utilisée pour indiquer aux patients la distance jusqu’à votre officine. Confirmez seulement si vous êtes sur place.",
-      "pharmacie.location_save": "Enregistrer"
+      "pharmacie.location_save": "Enregistrer",
+      "appt.pay_abandon": "Abandonner ce paiement en attente",
+      "appt.pay_abandon_confirm": "Abandonnez ce paiement seulement si vous ne l’avez pas réglé. Le rendez-vous redeviendra payable. Si vous l’avez déjà réglé, ne payez pas une seconde fois : contactez le support."
     },
     "en": {
       "finance_ops.anomalies": "Anomalies awaiting reconciliation",
@@ -2507,7 +2509,9 @@
       "pharmacie.location_unavailable": "Location unavailable. Allow location access in your browser, then try again.",
       "pharmacie.location_confirm_title": "Save this location?",
       "pharmacie.location_confirm": "It will be used to show patients the distance to your pharmacy. Confirm only if you are on site.",
-      "pharmacie.location_save": "Save"
+      "pharmacie.location_save": "Save",
+      "appt.pay_abandon": "Abandon this pending payment",
+      "appt.pay_abandon_confirm": "Abandon this payment only if you have not paid it. The appointment will become payable again. If you have already paid, do not pay a second time: contact support."
     },
     "fon": {
       "common.greeting": "Kú dó gbɛ̀",
@@ -4852,7 +4856,9 @@
         "pharmacie.location_unavailable",
         "pharmacie.location_confirm_title",
         "pharmacie.location_confirm",
-        "pharmacie.location_save"
+        "pharmacie.location_save",
+        "appt.pay_abandon",
+        "appt.pay_abandon_confirm"
       ],
       "invalid": [],
       "unknown": []
@@ -4919,7 +4925,9 @@
         "pharmacie.location_unavailable",
         "pharmacie.location_confirm_title",
         "pharmacie.location_confirm",
-        "pharmacie.location_save"
+        "pharmacie.location_save",
+        "appt.pay_abandon",
+        "appt.pay_abandon_confirm"
       ],
       "invalid": [],
       "unknown": []
@@ -5007,7 +5015,9 @@
     "sos.history",
     "sos.status.RESOLVED",
     "sos.status.FALSE_ALARM",
-    "appt.pay_cancel_no_refund"
+    "appt.pay_cancel_no_refund",
+    "appt.pay_abandon",
+    "appt.pay_abandon_confirm"
   ],
   "clinicalTexts": [
     {
