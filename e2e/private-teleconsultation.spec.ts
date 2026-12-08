@@ -33,7 +33,7 @@ test('médecin ouvre, patient rejoint puis passe AUDIO → CHAT, médecin clôtu
     await patientPage.getByRole('button', { name: /passer en audio/i }).click();
     await expect.poll(async () => (await prisma.consultation.findUniqueOrThrow({ where: { id: consult.id } })).mode).toBe('AUDIO');
     await patientPage.reload();
-    await expect(patientPage.getByText(/\(AUDIO\)/)).toBeVisible();
+    await expect(patientPage.getByText(/mode audio/i)).toBeVisible();
     await patientPage.getByRole('button', { name: /passer en audio/i }).click();
     await patientPage.waitForURL(/\/patient\/chat/);
     await expect.poll(async () => (await prisma.consultation.findUniqueOrThrow({ where: { id: consult.id } })).mode).toBe('CHAT');
