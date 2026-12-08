@@ -227,10 +227,11 @@ export function ConsultationRoom({
         )}
 
 
-        {(!online || mode !== 'VIDEO') && (
+        {(!online || mode === 'AUDIO') && (
           <div role="status" className="absolute top-3 left-3 right-3 bg-ocre-400 text-stone-900 text-[0.75rem] font-display font-bold card-pagne px-3 py-1 text-center">
-            {/* Trois états distincts : messagerie seule, audio seul, vidéo sur réseau coupé. */}
-            {t(mode === 'CHAT' ? 'teleconsult.chat_mode' : mode === 'AUDIO' ? 'teleconsult.audio_mode' : 'teleconsult.low_network')}
+            {/* Audio seul, ou réseau coupé. En mode messagerie, la carte centrale le dit déjà :
+                le répéter ici affichait deux fois le même texte. */}
+            {t(online && mode === 'AUDIO' ? 'teleconsult.audio_mode' : 'teleconsult.low_network')}
           </div>
         )}
       </div>
