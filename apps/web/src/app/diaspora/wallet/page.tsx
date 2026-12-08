@@ -98,9 +98,10 @@ export default function WalletPage() {
               id="topup"
               ref={amountRef}
               value={eur}
-              onChange={(e) => setEur(e.target.value.replace(/[^\d.]/g, ''))}
+              // Virgule décimale convertie AVANT le filtrage (« 10,50 » devenait 1050).
+              onChange={(e) => setEur(e.target.value.replace(/,/g, '.').replace(/[^\d.]/g, ''))}
               inputMode="decimal"
-              className="w-24 bg-white/15 border border-white/20 card-pagne px-3 py-2 text-white text-[0.9375rem] focus:outline-none"
+              className="w-24 bg-white/15 border border-white/20 card-pagne pagne-focus px-3 py-2 text-white text-[0.9375rem] focus:outline-none"
               placeholder={t('wallet.topup_eur')}
               aria-label={t('wallet.topup_eur')}
             />
@@ -114,7 +115,9 @@ export default function WalletPage() {
 
         <h2 className="font-display font-extrabold text-[0.875rem] text-stone-700">{t('wallet.history')}</h2>
         <CardPagne className="p-4">
-          {error ? (
+          {loading && !data ? (
+            <Skeleton className="h-16 w-full" />
+          ) : error ? (
             <ErrorState label={t('common.load_error')} />
           ) : (data?.transactions ?? []).length === 0 ? (
             <p className="text-[0.8125rem] text-stone-400">{t('common.empty')}</p>

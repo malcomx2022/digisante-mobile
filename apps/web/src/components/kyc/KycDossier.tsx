@@ -49,9 +49,12 @@ const THEME = {
 export function KycDossier({
   accent = 'indigo',
   docTypes = KYC_DOCUMENT_TYPES,
+  requiredTypes,
 }: {
   accent?: keyof typeof THEME;
   docTypes?: readonly string[];
+  /** Pièces sans lesquelles le dossier ne peut pas être soumis (facultatif). */
+  requiredTypes?: string[];
 }) {
   const theme = THEME[accent];
   const { t } = useLocale();
@@ -76,6 +79,7 @@ export function KycDossier({
 
   // Le dossier n'est éditable qu'avant soumission (aligné sur le serveur).
   const editable = data ? ['NOT_SUBMITTED', 'NEEDS_REVISION'].includes(data.status) : false;
+  const missingRequired = (requiredTypes ?? []).some((ty) => !data?.documents.some((d) => d.type === ty));
 
   async function upload(file: File) {
     if (busy) return;
@@ -93,8 +97,8 @@ export function KycDossier({
       const dataBase64 = await fileToBase64(file);
       await post('/kyc/documents', { type: docType, mimeType: file.type, fileName: file.name, dataBase64 });
       setTick((x) => x + 1);
-    } catch {
-      setUploadError(t('auth.error'));
+    } catch (e) {
+      setUploadError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -231,7 +235,7 @@ export function KycDossier({
               {uploadError && <p className="text-[0.75rem] text-sos-600 font-bold">{uploadError}</p>}
             </CardPagne>
 
-            <Button variant={theme.button} full onClick={submit} disabled={busy || data.documents.length === 0 || !editable}>
+            <Button variant={theme.button} full onClick={submit} disabled={busy || data.documents.length === 0 || !editable || missingRequired}>
               {t('pro.kyc_submit')}
             </Button>
           </>

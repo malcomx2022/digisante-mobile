@@ -23,7 +23,7 @@ interface Appointment {
 // D-14 — Dashboard médecin (file du jour + stats).
 export default function ProDashboard() {
   const { t } = useLocale();
-  const { data, loading, error } = useApi<Appointment[]>(() => get('/appointments?pageSize=30'), []);
+  const { data, loading, error } = useApi<Appointment[]>(() => get('/appointments?pageSize=100'), []);
   // File de relecture médicale : modèle « pool », rien n'est assigné — la tuile
   // est le seul signal que du travail attend (cf. lot 9 / écart D3).
   // Un médecin NON vérifié reçoit 403 : on masque alors la tuile au lieu
@@ -37,7 +37,12 @@ export default function ProDashboard() {
 
   const [confirmError, setConfirmError] = useState(false);
 
-  const list = data ?? [];
+  // File = demandes et RDV confirmés à venir, les plus proches d'abord (le serveur
+  // renvoie du plus lointain au plus proche, tous statuts confondus).
+  const now = Date.now();
+  const list = (data ?? [])
+    .filter((a) => (a.status === 'PENDING' || a.status === 'CONFIRMED') && new Date(a.scheduledAt).getTime() >= now)
+    .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
   const stats = {
     total: list.length,
     pending: list.filter((a) => a.status === 'PENDING').length,
@@ -80,26 +85,26 @@ export default function ProDashboard() {
         <div className="grid grid-cols-2 gap-3">
           <Link
             href="/pro/notifications"
-            className="flex items-center gap-2 bg-white card-pagne border border-stone-200 px-4 py-3 font-display font-bold text-[0.8125rem] text-indigo-700"
+            className="flex items-center gap-2 bg-white card-pagne pagne-focus border border-stone-200 px-4 py-3 font-display font-bold text-[0.8125rem] text-indigo-700"
           >
             <span aria-hidden>🔔</span> {t('notifications.title')}
             {unread > 0 && <Badge variant="priorite">{unread}</Badge>}
           </Link>
           <Link
             href="/pro/referrals"
-            className="flex items-center gap-2 bg-white card-pagne border border-stone-200 px-4 py-3 font-display font-bold text-[0.8125rem] text-indigo-700"
+            className="flex items-center gap-2 bg-white card-pagne pagne-focus border border-stone-200 px-4 py-3 font-display font-bold text-[0.8125rem] text-indigo-700"
           >
             <span aria-hidden>↗</span> {t('referrals.title')}
           </Link>
           <Link
             href="/pro/messages"
-            className="flex items-center gap-2 bg-white card-pagne border border-stone-200 px-4 py-3 font-display font-bold text-[0.8125rem] text-indigo-700"
+            className="flex items-center gap-2 bg-white card-pagne pagne-focus border border-stone-200 px-4 py-3 font-display font-bold text-[0.8125rem] text-indigo-700"
           >
             <span aria-hidden>💬</span> {t('chat.title')}
           </Link>
           <Link
             href="/pro/results"
-            className="flex items-center gap-2 bg-white card-pagne border border-stone-200 px-4 py-3 font-display font-bold text-[0.8125rem] text-indigo-700"
+            className="flex items-center gap-2 bg-white card-pagne pagne-focus border border-stone-200 px-4 py-3 font-display font-bold text-[0.8125rem] text-indigo-700"
           >
             <span aria-hidden>🧪</span> {t('proresults.title')}
           </Link>
@@ -107,14 +112,14 @@ export default function ProDashboard() {
               liée que depuis l'agenda, et seulement pour un médecin SANS droits PRO. */}
           <Link
             href="/pro/stats"
-            className="flex items-center gap-2 bg-white card-pagne border border-stone-200 px-4 py-3 font-display font-bold text-[0.8125rem] text-indigo-700"
+            className="flex items-center gap-2 bg-white card-pagne pagne-focus border border-stone-200 px-4 py-3 font-display font-bold text-[0.8125rem] text-indigo-700"
           >
             <span aria-hidden>📊</span> {t('pro.stats')}
           </Link>
           {review.data && (
             <Link
               href="/pro/education"
-              className="flex items-center gap-2 bg-white card-pagne border border-stone-200 px-4 py-3 font-display font-bold text-[0.8125rem] text-indigo-700"
+              className="flex items-center gap-2 bg-white card-pagne pagne-focus border border-stone-200 px-4 py-3 font-display font-bold text-[0.8125rem] text-indigo-700"
             >
               <span aria-hidden>📖</span> {t('edureview.title')}
               {review.data.total > 0 && <Badge variant="priorite">{review.data.total}</Badge>}

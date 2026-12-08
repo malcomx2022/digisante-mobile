@@ -8,6 +8,7 @@ import { Badge, Button, CardPagne, ConfirmDialog, Nkyinkyim } from '@/components
 import { Empty, ErrorState, SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { formatDate } from '@/i18n/format';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { professionalsApi, type DoctorListItem } from '@/lib/api/professionals';
 import { referralsApi, type Referral, type ReferralAction } from '@/lib/api/referrals';
 import { useApi } from '@/lib/api/useApi';
@@ -38,7 +39,9 @@ function ReferralsInner({ patientId }: { patientId: string | null }) {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<DoctorListItem | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [formError, setFormError] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  // Échec d'une réponse (accepter/terminer/annuler) : affiché près de la liste.
+  const [listError, setListError] = useState<string | null>(null);
   const [toCancel, setToCancel] = useState<Referral | null>(null);
 
   const { data, loading, error } = useApi<Referral[]>(() => referralsApi.list(), [tick]);
@@ -56,15 +59,15 @@ function ReferralsInner({ patientId }: { patientId: string | null }) {
   async function create() {
     if (!patientId || !picked || reason.trim().length < 3) return;
     setBusy('create');
-    setFormError(false);
+    setFormError(null);
     try {
       await referralsApi.create({ toDoctorId: picked.id, patientId, reason: reason.trim() });
       setReason('');
       setPicked(null);
       setQuery('');
       setTick((n) => n + 1);
-    } catch {
-      setFormError(true);
+    } catch (e) {
+      setFormError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(null);
     }
@@ -72,11 +75,12 @@ function ReferralsInner({ patientId }: { patientId: string | null }) {
 
   async function respond(id: string, action: ReferralAction) {
     setBusy(id);
+    setListError(null);
     try {
       await referralsApi.respond(id, action);
       setTick((n) => n + 1);
-    } catch {
-      setFormError(true);
+    } catch (e) {
+      setListError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(null);
       setToCancel(null);
@@ -182,6 +186,7 @@ function ReferralsInner({ patientId }: { patientId: string | null }) {
               onChange={(e) => setReason(e.target.value)}
               placeholder={t('referrals.reason_placeholder')}
               rows={3}
+              maxLength={1000}
               className="mt-1 w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-indigo-600"
             />
 
@@ -194,7 +199,7 @@ function ReferralsInner({ patientId }: { patientId: string | null }) {
             >
               {t('referrals.send')}
             </Button>
-            {formError && <p className="text-sos-600 font-bold text-[0.75rem] mt-2">{t('auth.error')}</p>}
+            {formError && <p className="text-sos-600 font-bold text-[0.75rem] mt-2" role="alert">{formError}</p>}
           </CardPagne>
         ) : (
           <CardPagne className="p-4">
@@ -205,6 +210,7 @@ function ReferralsInner({ patientId }: { patientId: string | null }) {
 
         {loading && <SkeletonCards label={t('common.loading')} />}
         {error && <ErrorState label={t('auth.error')} />}
+        {listError && <p className="text-sos-600 font-bold text-[0.75rem]" role="alert">{listError}</p>}
 
         {!loading && !error && (
           <>

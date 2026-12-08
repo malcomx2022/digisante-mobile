@@ -22,7 +22,7 @@ export function LaboratoryGate({ children }: { children: ReactNode }) {
         <CardPagne className="p-4 space-y-3" stitch="terre">
           <p className="font-display font-extrabold">{t('labkyc.required')}</p>
           <p className="text-sm text-stone-600">{t('labkyc.blocked')}</p>
-          <Link href="/labo/kyc" className="block text-center bg-ocre-400 card-pagne py-3 font-display font-extrabold">{t('labkyc.title')}</Link>
+          <Link href="/labo/kyc" className="block text-center bg-ocre-400 card-pagne pagne-focus py-3 font-display font-extrabold">{t('labkyc.title')}</Link>
         </CardPagne>}
     </main>
   </>;

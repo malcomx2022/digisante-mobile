@@ -114,8 +114,19 @@ export function QrScanner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Fermeture par Échap (dialogue modal) ; `onClose` change d'identité à chaque rendu de l'appelant.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-nuit/70 px-4 py-6" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-nuit/70 px-4 py-6" role="dialog" aria-modal="true" aria-label={title ?? t('scan.title')}>
       <CardPagne stitch className="w-full max-w-md p-5">
         <div className="flex items-start justify-between gap-3">
           <p className="font-display font-extrabold text-[0.9375rem] text-stone-800">{title ?? t('scan.title')}</p>

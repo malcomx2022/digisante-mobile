@@ -9,6 +9,8 @@ import { Badge, Button, CardPagne, Nkyinkyim } from '@/components/ui';
 import { SpaceHeader } from '@/components/ui/SpaceHeader';
 import { Empty, ErrorState, SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
+import { OfflineError } from '@/lib/api/client';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { labApi, type AvailableOrder, type IncomingOrder } from '@/lib/api/laboratory';
 import { useApi } from '@/lib/api/useApi';
 import { formatDate } from '@/i18n/format';
@@ -42,7 +44,7 @@ function LabOrdersContent() {
       setTick((n) => n + 1);
     } catch (e) {
       // Échec courant : commande déjà prise par un autre labo (403), réseau, hors-ligne.
-      setActionError(e instanceof Error ? e.message : t('auth.error'));
+      setActionError(e instanceof OfflineError ? t('offline.needs_network') : apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(null);
     }
@@ -55,7 +57,7 @@ function LabOrdersContent() {
       await labApi.advance(id);
       setTick((n) => n + 1);
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : t('auth.error'));
+      setActionError(e instanceof OfflineError ? t('offline.needs_network') : apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(null);
     }

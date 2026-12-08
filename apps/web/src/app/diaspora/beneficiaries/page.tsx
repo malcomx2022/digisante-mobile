@@ -1,7 +1,7 @@
 'use client';
 
 import { LANGUAGE_LIST } from '@digisante/shared';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button, CardPagne, ConfirmDialog, Nkyinkyim } from '@/components/ui';
 import { SpaceHeader } from '@/components/ui/SpaceHeader';
@@ -9,6 +9,7 @@ import { Empty, ErrorState, SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { ApiRequestError } from '@/lib/api/client';
 import { beneficiariesApi, type Beneficiary } from '@/lib/api/beneficiaries';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
 import { formatNumber } from '@/i18n/format';
@@ -35,6 +36,15 @@ export default function BeneficiariesPage() {
   // Clé d'idempotence de l'envoi en cours (proche + montant), conservée entre deux essais.
   const sendAttempt = useRef<{ key: string; requestId: string } | null>(null);
   const [sentMsg, setSentMsg] = useState<string | null>(null);
+  // Montant tronqué UNE fois : la confirmation, l'envoi et le message de succès affichent la même valeur.
+  const sendValue = Math.trunc(Number(sendAmount)) || 0;
+  // « Modifier » ouvre le formulaire en haut de page : l'amener à l'écran et y placer le focus.
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!editing) return;
+    nameRef.current?.scrollIntoView({ block: 'center' });
+    nameRef.current?.focus();
+  }, [editing]);
 
   const { data, loading, error } = useApi<Beneficiary[]>(() => beneficiariesApi.list(), [tick]);
 
@@ -66,8 +76,8 @@ export default function BeneficiariesPage() {
       else if (editing) await beneficiariesApi.update(editing, payload);
       setEditing(null);
       setTick((n) => n + 1);
-    } catch {
-      setActionError(t('auth.error'));
+    } catch (e) {
+      setActionError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(false);
     }
@@ -76,7 +86,7 @@ export default function BeneficiariesPage() {
   // Suppression d'un proche → confirmation explicite via dialogue stylé.
   async function confirmSend() {
     const target = pendingSend;
-    const amount = Number(sendAmount);
+    const amount = sendValue;
     if (!target || !Number.isFinite(amount) || amount <= 0) return;
     setSending(true);
     setActionError(null);
@@ -96,7 +106,7 @@ export default function BeneficiariesPage() {
       // Solde insuffisant / proche sans compte : le serveur explique, on relaie.
       // Refus définitif (4xx) : l'envoi n'a pas eu lieu, un nouvel essai est un nouvel envoi.
       if (e instanceof ApiRequestError && e.status >= 400 && e.status < 500) sendAttempt.current = null;
-      setActionError(e instanceof ApiRequestError && e.status === 400 ? e.error.message : t('auth.error'));
+      setActionError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setSending(false);
       setPendingSend(null);
@@ -116,8 +126,8 @@ export default function BeneficiariesPage() {
       await beneficiariesApi.remove(pendingRemove);
       setPendingRemove(null);
       setTick((n) => n + 1);
-    } catch {
-      setActionError(t('auth.error'));
+    } catch (e) {
+      setActionError(apiErrorMessage(e, t('auth.error')));
       setPendingRemove(null);
     } finally {
       setRemoving(false);
@@ -136,7 +146,7 @@ export default function BeneficiariesPage() {
               {editing === 'new' ? t('beneficiaries.add') : t('beneficiaries.edit')}
             </p>
             <Nkyinkyim className="my-2" />
-            <input className={inputCls} placeholder={t('beneficiaries.name')} aria-label={t('beneficiaries.name')} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+            <input ref={nameRef} className={inputCls} placeholder={t('beneficiaries.name')} aria-label={t('beneficiaries.name')} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
             <input className={inputCls} placeholder={t('beneficiaries.relationship')} aria-label={t('beneficiaries.relationship')} value={form.relationship} onChange={(e) => setForm((f) => ({ ...f, relationship: e.target.value }))} />
             <input className={inputCls} placeholder={t('beneficiaries.phone')} aria-label={t('beneficiaries.phone')} value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
             <div>
@@ -147,7 +157,8 @@ export default function BeneficiariesPage() {
                     key={l.code}
                     type="button"
                     onClick={() => toggleLang(l.code)}
-                    className={cn('card-pagne px-2.5 py-1 text-[0.6875rem] font-display font-bold border', form.languagesSpoken.includes(l.code) ? 'bg-ocre-400 text-stone-900 border-stone-900' : 'bg-white text-stone-500 border-stone-300')}
+                    aria-pressed={form.languagesSpoken.includes(l.code)}
+                    className={cn('card-pagne pagne-focus px-2.5 py-1 text-[0.6875rem] font-display font-bold border', form.languagesSpoken.includes(l.code) ? 'bg-ocre-400 text-stone-900 border-stone-900' : 'bg-white text-stone-500 border-stone-300')}
                   >
                     {l.label}
                   </button>
@@ -199,7 +210,7 @@ export default function BeneficiariesPage() {
                       value={sendAmount}
                       onChange={(e) => setSendAmount(e.target.value)}
                     />
-                    <Button variant="ocre" onClick={() => setPendingSend(b)} disabled={sending || !(Number(sendAmount) > 0)}>
+                    <Button variant="ocre" onClick={() => setPendingSend(b)} disabled={sending || sendValue <= 0}>
                       {t('beneficiaries.send_money')}
                     </Button>
                   </div>
@@ -226,7 +237,7 @@ export default function BeneficiariesPage() {
         open={!!pendingSend}
         busy={sending}
         title={t('beneficiaries.send_money')}
-        message={pendingSend ? t('beneficiaries.send_confirm', { name: pendingSend.name, amount: formatNumber(Number(sendAmount) || 0) }) : ''}
+        message={pendingSend ? t('beneficiaries.send_confirm', { name: pendingSend.name, amount: formatNumber(sendValue) }) : ''}
         confirmLabel={t('beneficiaries.send_money')}
         onConfirm={confirmSend}
         onCancel={() => setPendingSend(null)}

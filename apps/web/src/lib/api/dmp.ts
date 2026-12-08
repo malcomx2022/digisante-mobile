@@ -75,6 +75,10 @@ export const dmpApi = {
       headers: { 'x-share-token': shareToken },
     }),
 
+  /** Détail d'une entrée partagée (pièces jointes comprises), lu par un soignant consenti. */
+  recordForPatient: (recordId: string, shareToken: string) =>
+    get<DmpRecordDetail>(`/dmp/records/${encodeURIComponent(recordId)}`, { headers: { 'x-share-token': shareToken } }),
+
   /**
    * Entrée rédigée par un MÉDECIN consenti pour un patient (compte rendu,
    * diagnostic…). Le serveur impose auteur, consentement actif et chiffrement ;
@@ -115,5 +119,6 @@ export const dmpApi = {
    * Télécharge une pièce. Passe par un blob authentifié : le fichier n'est
    * JAMAIS servi par une URL publique (§4), l'endpoint exige le jeton d'accès.
    */
-  documentBlob: (documentId: string) => getBlob(`/dmp/documents/${documentId}/file`),
+  documentBlob: (documentId: string, shareToken?: string) =>
+    getBlob(`/dmp/documents/${documentId}/file`, shareToken ? { headers: { 'x-share-token': shareToken } } : undefined),
 };

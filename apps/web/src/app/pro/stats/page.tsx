@@ -62,7 +62,7 @@ export default function ProStatsPage() {
   return <>
     <ProHeader title={t('pro.stats')} />
     <main className="px-6 -mt-10 relative z-20 space-y-4 pb-6 lg:max-w-2xl lg:mx-auto">
-      <RevenuePanel enabled={Boolean(sub?.rights.revenueStats) && !error && !loading} tick={tick} />
+      <RevenuePanel enabled={Boolean(sub?.rights.revenueStats) && !error && !(loading && !data)} tick={tick} />
       {loading && !data && <SkeletonCards count={2} />}
       {error && <ErrorState label={t('subscriptions.error')} />}
       {data && sub && <CardPagne className="p-4 space-y-3">
@@ -87,7 +87,7 @@ export default function ProStatsPage() {
       {data && data.history.length > 0 && <CardPagne className="p-4 space-y-3">
         <h2 className="font-display font-extrabold">{t('subscriptions.history')}</h2>
         {data.history.slice(0, 10).map((order) => <div key={order.id} className="border-b border-dashed border-stone-200 pb-3 text-[0.875rem] break-words">
-          <p>{formatNumber(order.amount)} FCFA · {t(`subscriptions.payment_${order.payment.status.toLowerCase()}`)}</p>
+          <p>{formatNumber(order.amount)} {t('common.fcfa')} · {t(`subscriptions.payment_${order.payment.status.toLowerCase()}`)}</p>
           {order.endsAt && <p>{t('subscriptions.until', { date: formatDateTime(order.endsAt, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' }) })}</p>}
           <p>{t('subscriptions.reference', { id: order.payment.id })}</p>
           {['COMPLETED', 'REFUNDED'].includes(order.payment.status) && <PaymentReceipt paymentId={order.payment.id} />}

@@ -16,6 +16,7 @@ import { formatDate, formatTime } from '@/i18n/format';
 
 interface AgendaItem {
   id: string;
+  patientId: string;
   type: string;
   status: string;
   scheduledAt: string;
@@ -43,7 +44,7 @@ export default function AgendaPage() {
   const router = useRouter();
   const [startingId, setStartingId] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
-  const { data: subscription } = useApi<DoctorSubscription>(() => get('/subscriptions/me'));
+  const { data: subscription, loading: subLoading, error: subError } = useApi<DoctorSubscription>(() => get('/subscriptions/me'));
   // Tri appliqué localement après un POST réussi : évite de recharger tout
   // l'agenda pour une pastille (réseaux lents).
   const [triaged, setTriaged] = useState<Record<string, TriageLevel>>({});
@@ -58,6 +59,9 @@ export default function AgendaPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [cancelled, setCancelled] = useState<Record<string, true>>({});
+  // Confirmation d'une demande PENDING (même route que le tableau de bord).
+  const [confirmed, setConfirmed] = useState<Record<string, true>>({});
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   // Fenêtre 7 jours calculée à chaque montage (et non figée au chargement du
   // bundle) — sinon en PWA persistante l'agenda resterait bloqué sur le jour
   // d'ouverture de l'app.
@@ -86,8 +90,8 @@ export default function AgendaPage() {
         return;
       }
       router.push(`/pro/teleconsult?id=${res.consultation.id}`);
-    } catch {
-      setStartError(t('teleconsult.start_error'));
+    } catch (e) {
+      setStartError(apiErrorMessage(e, t('teleconsult.start_error')));
     } finally {
       setStartingId(null);
     }
@@ -102,10 +106,24 @@ export default function AgendaPage() {
       // sans retour serait trompeur.
       await postNow(`/appointments/${appointmentId}/${outcome === 'COMPLETED' ? 'complete' : 'no-show'}`);
       setClosed((s) => ({ ...s, [appointmentId]: outcome }));
-    } catch {
-      setStartError(t('auth.error'));
+    } catch (e) {
+      setStartError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setClosingId(null);
+    }
+  }
+
+  async function confirmAppointment(appointmentId: string) {
+    if (confirmingId) return;
+    setConfirmingId(appointmentId);
+    setStartError(null);
+    try {
+      await postNow(`/appointments/${appointmentId}/confirm`);
+      setConfirmed((s) => ({ ...s, [appointmentId]: true }));
+    } catch (e) {
+      setStartError(apiErrorMessage(e, t('auth.error')));
+    } finally {
+      setConfirmingId(null);
     }
   }
 
@@ -150,19 +168,20 @@ export default function AgendaPage() {
     <>
       <ProHeader title={t('pro.agenda')} wide />
       <main className="px-6 -mt-10 relative z-20 space-y-3 pb-6 lg:max-w-5xl lg:mx-auto lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
-        {!subscription?.rights.startTeleconsultation && <CardPagne className="p-4 lg:col-span-2"><Link href="/pro/stats" className="text-indigo-700 underline decoration-dotted">{t('subscriptions.required')}</Link></CardPagne>}
+        {!subLoading && !subError && subscription && !subscription.rights.startTeleconsultation && <CardPagne className="p-4 lg:col-span-2"><Link href="/pro/stats" className="text-indigo-700 underline decoration-dotted">{t('subscriptions.required')}</Link></CardPagne>}
         {loading && <SkeletonCards columns={false} label={t('common.loading')} />}
         {error && <ErrorState label={t('auth.error')} />}
         {!loading && !error && (data?.length ?? 0) === 0 && <Empty label={t('common.empty')} />}
 
         {(data ?? []).map((a) => {
           const p = a.patient?.user?.profile;
+          // Statut calculé : les actions locales (annulation, clôture, confirmation) priment.
+          const status = cancelled[a.id] ? 'CANCELLED' : closed[a.id] ?? (confirmed[a.id] && a.status === 'PENDING' ? 'CONFIRMED' : a.status);
           // Salle ouvrable : téléconsultation confirmée, pas encore de consultation.
-          const canStart = a.type === 'TELECONSULTATION' && (closed[a.id] ?? a.status) === 'CONFIRMED' && !a.consultation;
+          const canStart = a.type === 'TELECONSULTATION' && status === 'CONFIRMED' && !a.consultation;
           // Salle déjà ouverte et toujours active → le médecin la rejoint.
           const canRejoin = a.consultation?.status === 'ACTIVE';
           const level = triaged[a.id] ?? a.triage?.level ?? null;
-          const status = cancelled[a.id] ? 'CANCELLED' : closed[a.id] ?? a.status;
           // Annulable tant qu'il n'est ni clos ni en téléconsultation active.
           const canCancel = (status === 'PENDING' || status === 'CONFIRMED') && a.consultation?.status !== 'ACTIVE';
           // Clôture possible après l'heure prévue, hors téléconsultation en cours.
@@ -174,7 +193,7 @@ export default function AgendaPage() {
                 <p className="font-display font-extrabold text-indigo-700 text-[0.9375rem]">{formatTime(a.scheduledAt, { hour: '2-digit', minute: '2-digit' })}</p>
                 <p className="text-[0.625rem] text-stone-400">{formatDate(a.scheduledAt, { day: '2-digit', month: '2-digit' })}</p>
               </div>
-              <span className={`w-1 self-stretch rounded-full ${a.status === 'CONFIRMED' ? 'bg-indigo-500' : 'bg-ocre-400'}`} />
+              <span className={`w-1 self-stretch rounded-full ${status === 'CONFIRMED' ? 'bg-indigo-500' : 'bg-ocre-400'}`} />
               <div className="flex-1 min-w-0">
                 <p className="font-display font-bold text-[0.875rem] truncate">{p ? `${p.firstName} ${p.lastName}` : t('role.PATIENT')}</p>
                 <p className="text-[0.75rem] text-stone-400">{t(`appt.type.${a.type}`)} · {t(`appt.status.${status}`)}</p>
@@ -205,6 +224,12 @@ export default function AgendaPage() {
                 </div>
               )}
 
+              {status === 'PENDING' && (
+                <Button variant="indigo" className="text-[0.6875rem] px-2.5 py-1.5 shrink-0" disabled={confirmingId === a.id} onClick={() => void confirmAppointment(a.id)}>
+                  {t('pro.confirm')}
+                </Button>
+              )}
+
               {canCancel && (
                 <Button variant="outline" className="text-[0.6875rem] px-2.5 py-1.5 shrink-0" onClick={() => setCancelId(a.id)}>
                   {t('appt.cancel')}
@@ -212,25 +237,31 @@ export default function AgendaPage() {
               )}
 
               {/* Priorisation (écart D5) : le niveau courant sert de bouton. */}
-              <div className="w-full">
+              <div className="w-full flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <button
                   type="button"
                   onClick={() => setTriageOpen((id) => (id === a.id ? null : a.id))}
                   aria-expanded={triageOpen === a.id}
-                  className={`card-pagne px-2 py-0.5 font-display font-extrabold text-[0.59375rem] focus-visible:ring-inset ${
+                  className={`card-pagne px-2 py-0.5 font-display font-extrabold text-[0.59375rem] pagne-focus ${
                     level ? TRIAGE_CLS[level] : 'bg-white border border-dashed border-stone-300 text-stone-500'
                   }`}
                 >
                   {level ? t(`triage.level.${level}`) : t('triage.set')}
                 </button>
+                <Link
+                  href={`/pro/patient?patientId=${encodeURIComponent(a.patientId)}`}
+                  className="text-indigo-700 underline decoration-dotted underline-offset-4 text-[0.6875rem] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                >
+                  {t('pro.patient360')}
+                </Link>
                 {triageOpen === a.id && (
-                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  <div className="flex flex-wrap gap-1.5 w-full">
                     {TRIAGE_LEVELS.map((l) => (
                       <button
                         key={l}
                         type="button"
                         onClick={() => void setTriage(a.id, l)}
-                        className={`card-pagne px-2 py-0.5 font-display font-extrabold text-[0.59375rem] focus-visible:ring-inset ${TRIAGE_CLS[l]}`}
+                        className={`card-pagne px-2 py-0.5 font-display font-extrabold text-[0.59375rem] pagne-focus ${TRIAGE_CLS[l]}`}
                       >
                         {t(`triage.level.${l}`)}
                       </button>

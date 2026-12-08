@@ -7,6 +7,7 @@ import { SpaceHeader } from '@/components/ui/SpaceHeader';
 import { ErrorState, Loading } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { getBlob, postNow } from '@/lib/api/client';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { laboratoryKycApi, type LabIdentity } from '@/lib/api/laboratoryKyc';
 import { useApi } from '@/lib/api/useApi';
 import { fileToBase64 } from '@/lib/file';
@@ -36,7 +37,7 @@ export default function LaboratoryKycPage() {
     setBusy(true);
     setActionError(null);
     try { await fn(); setTick((n) => n + 1); }
-    catch { setActionError(t('auth.error')); }
+    catch (e) { setActionError(apiErrorMessage(e, t('auth.error'))); }
     finally { setBusy(false); }
   }
   async function upload(file: File) {
@@ -81,7 +82,7 @@ export default function LaboratoryKycPage() {
             <span className="text-sm">{doc.verified ? t('kyc.doc_verified') : t('kyc.doc_pending')}</span>
           </div>)}
           {editable && <>
-            <select value={docType} onChange={(e) => setDocType(e.target.value)} aria-label={t('kyc.doc_type')} className="w-full card-pagne border border-stone-300 bg-white px-3 py-3 text-base">
+            <select value={docType} onChange={(e) => setDocType(e.target.value)} aria-label={t('kyc.doc_type')} className="w-full card-pagne pagne-focus border border-stone-300 bg-white px-3 py-3 text-base">
               {TYPES.map((type) => <option key={type} value={type}>{t(`kyc.doc.${type}`)}</option>)}
             </select>
             <input ref={fileRef} type="file" accept={MIMES.join(',')} aria-label={t('pro.kyc_add_doc')} className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(file); }} />

@@ -7,7 +7,9 @@ export type LineStatus = 'DISPENSED' | 'PARTIALLY_DISPENSED' | 'UNAVAILABLE';
 export interface ScanItem {
   id: string;
   medicationName: string;
-  dosage?: string;
+  dosage: string;
+  frequency: string;
+  duration: string;
   status: string;
   genericSuggestion: string | null;
 }
@@ -15,7 +17,10 @@ export interface ScanItem {
 export interface ScanResult {
   authentic: boolean;
   id: string;
+  status: string;
+  validUntil: string;
   expired: boolean;
+  doctor: { firstName: string; lastName: string } | null;
   patient: { firstName: string; lastName: string } | null;
   items: ScanItem[];
 }

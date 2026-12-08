@@ -40,7 +40,7 @@ export default function DiasporaDashboard() {
               {formatNumber(data?.balance ?? 0)} <span className="text-base">{data?.currency ?? 'XOF'}</span>
             </p>
           )}
-          <Link href="/diaspora/wallet" className="inline-block mt-3 bg-ocre-400 text-stone-900 font-display font-bold card-pagne px-4 py-2 text-[0.8125rem]">
+          <Link href="/diaspora/wallet" className="inline-block mt-3 bg-ocre-400 text-stone-900 font-display font-bold card-pagne pagne-focus px-4 py-2 text-[0.8125rem]">
             {t('wallet.topup')}
           </Link>
         </CardPagne>
@@ -62,9 +62,12 @@ export default function DiasporaDashboard() {
                   {f.relationship ?? ''}{f.languagesSpoken.length > 0 ? ` · 🗣 ${f.languagesSpoken.join(' · ')}` : ''}
                 </p>
               </div>
-              <Link href="/diaspora/wallet" className="bg-ocre-400 text-stone-900 font-display font-bold card-pagne px-3 py-1.5 text-[0.75rem]">
-                {t('beneficiaries.send_money')}
-              </Link>
+              {/* L'envoi se fait depuis le carnet ; proposé seulement si le proche peut recevoir. */}
+              {f.canReceive && (
+                <Link href="/diaspora/beneficiaries" className="bg-ocre-400 text-stone-900 font-display font-bold card-pagne pagne-focus px-3 py-1.5 text-[0.75rem]">
+                  {t('beneficiaries.send_money')}
+                </Link>
+              )}
             </CardPagne>
           ))}
           {!familyState.loading && !familyState.error && (family?.length ?? 0) === 0 && (

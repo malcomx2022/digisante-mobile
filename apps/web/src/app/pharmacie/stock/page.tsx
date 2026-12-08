@@ -5,8 +5,10 @@ import { useState } from 'react';
 
 import { HeaderLogout } from '@/components/auth/HeaderLogout';
 import { Button, LangSwitcher, StatusBar } from '@/components/ui';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Empty, ErrorState, SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { pharmacyApi, type StockItem, type StockStatus } from '@/lib/api/pharmacy';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
@@ -25,18 +27,45 @@ export default function PharmacieStockPage() {
   const [status, setStatus] = useState<StockStatus>('IN_STOCK');
   const [price, setPrice] = useState('');
   const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingRemove, setPendingRemove] = useState<StockItem | null>(null);
+  const [removing, setRemoving] = useState(false);
 
   async function save() {
-    if (!name.trim()) return;
+    if (!name.trim() || saving) return;
+    setActionError(null);
+    // Prix : entier ≥ 0 ou vide. Une saisie illisible partait comme « pas de prix » et effaçait le prix existant.
+    const rawPrice = price.trim();
+    if (rawPrice && !/^\d+$/.test(rawPrice)) {
+      setActionError(t('auth.error'));
+      return;
+    }
     setSaving(true);
     try {
-      await pharmacyApi.saveStock({ displayName: name.trim(), status, price: price.trim() ? Number(price) : null });
+      await pharmacyApi.saveStock({ displayName: name.trim(), status, price: rawPrice ? Number(rawPrice) : null });
       setName('');
       setPrice('');
       setStatus('IN_STOCK');
       refresh();
+    } catch (e) {
+      setActionError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function confirmRemove() {
+    if (!pendingRemove || removing) return;
+    setRemoving(true);
+    setActionError(null);
+    try {
+      await pharmacyApi.removeStock(pendingRemove.id);
+      refresh();
+    } catch (e) {
+      setActionError(apiErrorMessage(e, t('auth.error')));
+    } finally {
+      setRemoving(false);
+      setPendingRemove(null);
     }
   }
 
@@ -50,7 +79,7 @@ export default function PharmacieStockPage() {
           <h1 className="font-display font-extrabold text-2xl">{t('stock.title')}</h1>
           <p className="text-[0.75rem] text-white/80">{t('stock.subtitle')}</p>
         </div>
-        <Link href="/pharmacie" className="card-pagne bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold">
+        <Link href="/pharmacie" className="card-pagne pagne-focus bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold">
           {t('common.back')}
         </Link>
       </div>
@@ -62,13 +91,14 @@ export default function PharmacieStockPage() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t('stock.name_ph')}
+            aria-label={t('stock.name_ph')}
             className="w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-ocre-500"
           />
           <div className="flex items-center gap-2">
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as StockStatus)}
-              className="flex-1 bg-white card-pagne border border-stone-300 px-2 py-2 text-base focus:outline-none focus:border-ocre-500"
+              className="flex-1 bg-white card-pagne pagne-focus border border-stone-300 px-2 py-2 text-base focus:outline-none focus:border-ocre-500"
             >
               {STATUSES.map((s) => (
                 <option key={s} value={s}>{t(`stock.status.${s}`)}</option>
@@ -79,9 +109,11 @@ export default function PharmacieStockPage() {
               onChange={(e) => setPrice(e.target.value)}
               inputMode="numeric"
               placeholder={t('stock.price_ph')}
+              aria-label={t('stock.price_ph')}
               className="w-28 bg-white card-pagne border border-stone-300 px-3 py-2 text-base focus:outline-none focus:border-ocre-500"
             />
           </div>
+          {actionError && <p role="alert" className="text-[0.75rem] text-sos-600 font-bold">{actionError}</p>}
           <Button variant="ocre" full disabled={saving || !name.trim()} onClick={save}>
             {saving ? t('common.loading') : t('stock.save')}
           </Button>
@@ -104,7 +136,7 @@ export default function PharmacieStockPage() {
             </div>
             <button
               type="button"
-              onClick={async () => { await pharmacyApi.removeStock(s.id); refresh(); }}
+              onClick={() => { setActionError(null); setPendingRemove(s); }}
               aria-label={t('common.delete')}
               className="shrink-0 text-stone-400 hover:text-sos-600 card-pagne px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ocre-500"
             >
@@ -113,6 +145,17 @@ export default function PharmacieStockPage() {
           </div>
         ))}
       </div>
+
+      <ConfirmDialog
+        open={!!pendingRemove}
+        danger
+        busy={removing}
+        title={t('common.delete_confirm')}
+        message={pendingRemove?.displayName}
+        confirmLabel={t('common.delete')}
+        onConfirm={confirmRemove}
+        onCancel={() => setPendingRemove(null)}
+      />
     </div>
   );
 }
