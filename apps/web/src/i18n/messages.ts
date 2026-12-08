@@ -1202,6 +1202,14 @@ const fr: Messages = {
   'scan.unsupported': 'Scan non supporté sur ce navigateur — saisissez le code manuellement.',
   'scan.denied': 'Accès caméra refusé.',
   'scan.fallback': 'Fermez et saisissez le code manuellement.',
+  'notfound.title': "Page introuvable",
+  'notfound.desc': "Cette page n’existe pas ou n’est plus disponible.",
+  'profile.logout_pending_warning': "Des actions hors ligne ne sont pas encore synchronisées. Si vous vous déconnectez, elles seront effacées de cet appareil et ne seront pas envoyées.",
+  'admin.add_admin_confirm': "Ce compte recevra les droits d’administration du profil type choisi.",
+  'edu.publish_confirm': "Ce contenu sera visible par les utilisateurs dès la publication.",
+  'integrations.disable_confirm': "Les fonctions qui dépendent de ce service ne fonctionneront plus tant qu’il reste désactivé. Les clés enregistrées sont conservées.",
+  'campaigns.delete_confirm': "Ce brouillon de campagne sera supprimé définitivement.",
+  'auth.err_consult_fee': "Le tarif doit être compris entre 1 et 1 000 000 FCFA. Corrigez-le ou laissez le champ vide.",
 };
 
 const en: Messages = {
@@ -2390,6 +2398,14 @@ const en: Messages = {
   'edu.published': 'Published',
   'edu.tr_source': 'Source (FR)',
   'edu.save_tr': 'Save',
+  'notfound.title': "Page not found",
+  'notfound.desc': "This page does not exist or is no longer available.",
+  'profile.logout_pending_warning': "Some offline actions have not been synced yet. If you log out, they will be erased from this device and will not be sent.",
+  'admin.add_admin_confirm': "This account will receive the administration rights of the selected preset.",
+  'edu.publish_confirm': "This content will be visible to users as soon as it is published.",
+  'integrations.disable_confirm': "Features that depend on this service will stop working while it is disabled. Saved keys are kept.",
+  'campaigns.delete_confirm': "This campaign draft will be permanently deleted.",
+  'auth.err_consult_fee': "The fee must be between 1 and 1,000,000 FCFA. Correct it or leave the field empty.",
 };
 
 // Fɔ̀ngbè — couverture PARTIELLE (mesure à jour : pnpm i18n:check). Les textes

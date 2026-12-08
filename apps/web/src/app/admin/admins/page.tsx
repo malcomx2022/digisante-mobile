@@ -249,6 +249,7 @@ export default function AdminAdmins() {
         open={confirmAdd}
         busy={busy}
         title={t('admin.add_admin')}
+        message={t('admin.add_admin_confirm')}
         confirmLabel={t('admin.add')}
         onConfirm={() => void addAdmin()}
         onCancel={() => { setConfirmAdd(false); setError(null); }}

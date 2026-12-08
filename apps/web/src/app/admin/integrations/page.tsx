@@ -295,6 +295,7 @@ function ProviderCard({ view, onChanged }: { view: IntegrationView; onChanged: (
         danger
         busy={busy}
         title={`${t('integrations.disable')} ${view.provider}`}
+        message={t('integrations.disable_confirm')}
         confirmLabel={t('integrations.disable')}
         onConfirm={() => void toggle()}
         onCancel={() => { setConfirmDisable(false); setErr(null); }}

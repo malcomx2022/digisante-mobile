@@ -50,6 +50,8 @@ export default function LoginPage() {
   const isDoctor = role === 'MEDECIN';
   const isEstablishment = role === 'PHARMACIE' || role === 'LABORATOIRE';
   const isAsc = role === 'ASC';
+  // Tarif facultatif, mais une valeur hors borne (même règle que le serveur) bloque l'envoi.
+  const feeInvalid = isDoctor && consultFee.trim() !== '' && !(Number(consultFee) > 0 && Number(consultFee) <= 1_000_000);
 
   /** Construit le corps d'inscription selon le rôle sélectionné. */
   function buildBody(): RegisterBody {
@@ -58,9 +60,8 @@ export default function LoginPage() {
     if (isDoctor) {
       body.speciality = speciality.trim();
       body.licenseNumber = licenseNumber.trim();
-      const fee = Number(consultFee);
-      // Même borne que le serveur : entier > 0 et ≤ 1 000 000 XOF.
-      if (consultFee.trim() && Number.isInteger(fee) && fee > 0 && fee <= 1_000_000) body.consultFee = fee;
+      // Même borne que le serveur : entier > 0 et ≤ 1 000 000 XOF (contrôlée par feeInvalid).
+      if (consultFee.trim() && !feeInvalid) body.consultFee = Number(consultFee);
     }
     if (isEstablishment) {
       body.establishmentName = establishmentName.trim();
@@ -75,6 +76,7 @@ export default function LoginPage() {
     if (mode !== 'register') return null;
     if (!firstName.trim() || !lastName.trim()) return t('auth.err_name_required');
     if (isDoctor && (!speciality.trim() || !licenseNumber.trim())) return t('auth.err_doctor_required');
+    if (feeInvalid) return t('auth.err_consult_fee');
     if (isEstablishment && !establishmentName.trim()) return t('auth.err_establishment_required');
     if (isAsc && !zone.trim()) return t('auth.err_zone_required');
     if (!acceptTerms) return t('legal.accept_required');
@@ -180,7 +182,8 @@ export default function LoginPage() {
                       <>
                         <input className={inputCls} placeholder={t('auth.speciality')} aria-label={t('auth.speciality')} value={speciality} onChange={(e) => setSpeciality(e.target.value)} />
                         <input className={inputCls} placeholder={t('auth.license_number')} aria-label={t('auth.license_number')} value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} />
-                        <input className={inputCls} inputMode="numeric" placeholder={t('auth.consult_fee')} aria-label={t('auth.consult_fee')} value={consultFee} onChange={(e) => setConsultFee(e.target.value.replace(/\D/g, ''))} />
+                        <input className={inputCls} inputMode="numeric" placeholder={t('auth.consult_fee')} aria-label={t('auth.consult_fee')} aria-invalid={feeInvalid} value={consultFee} onChange={(e) => setConsultFee(e.target.value.replace(/\D/g, ''))} />
+                        {feeInvalid && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{t('auth.err_consult_fee')}</p>}
                       </>
                     )}
 

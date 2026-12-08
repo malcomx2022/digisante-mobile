@@ -62,7 +62,7 @@ export function LogoutButton({
         danger
         busy={busy}
         title={t('profile.logout')}
-        message={t('vault.erase_warning')}
+        message={t('profile.logout_pending_warning')}
         confirmLabel={t('profile.logout')}
         onConfirm={() => void handle(true)}
         onCancel={() => setConfirm(false)}

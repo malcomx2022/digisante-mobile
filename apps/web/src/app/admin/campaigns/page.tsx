@@ -156,7 +156,7 @@ function CampaignCard({ campaign, onChanged }: { campaign: Campaign; onChanged: 
         danger
         busy={busy}
         title={t('common.delete')}
-        message={t('common.delete_confirm')}
+        message={t('campaigns.delete_confirm')}
         confirmLabel={t('common.delete')}
         onConfirm={() => void remove()}
         onCancel={() => { setConfirmRemove(false); setErr(null); }}

@@ -169,6 +169,7 @@ export default function AdminEducation() {
         open={publishing !== null}
         busy={busyId !== null}
         title={t('edu.publish')}
+        message={t('edu.publish_confirm')}
         confirmLabel={t('edu.publish')}
         onConfirm={() => publishing && void act(publishing.id, () => educationApi.publish(publishing.id))}
         onCancel={() => { setPublishing(null); setErr(null); }}

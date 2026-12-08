@@ -158,19 +158,19 @@ export default function AscBeneficiaryPage() {
 
             {/* Signalement à un médecin */}
             <section>
-              <h2 className="font-display font-extrabold text-[0.875rem] text-indigo-700 mb-2">{t('asc.relay')}</h2>
-              <CardPagne stitch="indigo" className="p-4 space-y-2">
+              <h2 className="font-display font-extrabold text-[0.875rem] text-sante-800 mb-2">{t('asc.relay')}</h2>
+              <CardPagne className="p-4 space-y-2">
                 {doctors.error && <ErrorState label={t('common.load_error')} />}
-                <select value={doctorId} onChange={(e) => { setDoctorId(e.target.value); setRelayed(false); }} aria-label={t('asc.pick_doctor')} className="w-full bg-white card-pagne pagne-focus border border-stone-300 px-2 py-2 text-base focus:outline-none focus:border-indigo-600">
+                <select value={doctorId} onChange={(e) => { setDoctorId(e.target.value); setRelayed(false); }} aria-label={t('asc.pick_doctor')} className="w-full bg-white card-pagne pagne-focus border border-stone-300 px-2 py-2 text-base focus:outline-none focus:border-sante-600">
                   <option value="">{t('asc.pick_doctor')}</option>
                   {(doctors.data?.data ?? []).filter((d) => d.isVerified).map((d) => (
                     <option key={d.id} value={d.id}>{d.profile ? `Dr ${d.profile.firstName} ${d.profile.lastName}` : d.id} — {d.speciality}</option>
                   ))}
                 </select>
-                <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t('asc.relay_ph')} aria-label={t('asc.relay_ph')} rows={3} className="w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base focus:outline-none focus:border-indigo-600" />
+                <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t('asc.relay_ph')} aria-label={t('asc.relay_ph')} rows={3} className="w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base focus:outline-none focus:border-sante-600" />
                 {relayed && <p className="text-[0.75rem] text-sante-700 font-bold">✓ {t('asc.relayed')}</p>}
                 {relayError && <p role="alert" className="text-[0.75rem] text-sos-600 font-bold">{relayError}</p>}
-                <Button variant="indigo" full disabled={relaying || !doctorId || !message.trim()} onClick={relay}>
+                <Button variant="sante" full disabled={relaying || !doctorId || !message.trim()} onClick={relay}>
                   {relaying ? t('common.loading') : t('asc.relay_btn')}
                 </Button>
               </CardPagne>
