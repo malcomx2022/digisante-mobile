@@ -8,6 +8,7 @@ import { Empty, ErrorState, Loading } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { cn } from '@/lib/cn';
 import { chatApi, type ChatMessage, type ChatThread } from '@/lib/api/chat';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { PendingReviewError } from '@/lib/api/client';
 import { openChatSocket } from '@/lib/realtime/chatSocket';
 
@@ -165,7 +166,7 @@ function ChatRoomInner({ theme, counterpartParam }: ChatRoomProps) {
       if (selectedIdRef.current !== threadId || conversationEpoch.current !== epoch) return;
       // Échec d'envoi : on marque le message optimiste comme ÉCHOUÉ (renvoi possible).
       setMessages((m) => m.map((msg) => (msg.id === optimisticId ? { ...msg, pending: false, failed: true } : msg)));
-      setError(e instanceof PendingReviewError ? t('vault.review_notice') : e instanceof Error ? e.message : t('auth.error'));
+      setError(e instanceof PendingReviewError ? t('vault.review_notice') : apiErrorMessage(e, t('auth.error')));
     }
   }
 
@@ -173,6 +174,7 @@ function ChatRoomInner({ theme, counterpartParam }: ChatRoomProps) {
     const value = text.trim();
     if (!value || !selectedId || selectedIdRef.current !== selectedId) return;
     setText('');
+    setError(null);
     const optimisticId = crypto.randomUUID();
     const optimistic: LocalMessage = {
       id: optimisticId,
@@ -189,6 +191,7 @@ function ChatRoomInner({ theme, counterpartParam }: ChatRoomProps) {
   // Renvoi d'un message en échec : on le repasse « en attente » puis on retente.
   async function resend(m: LocalMessage) {
     if (!selectedId) return;
+    setError(null);
     setMessages((cur) => cur.map((msg) => (msg.id === m.id ? { ...msg, failed: false, pending: true } : msg)));
     await deliver(selectedId, m.body, m.id);
   }
@@ -206,7 +209,7 @@ function ChatRoomInner({ theme, counterpartParam }: ChatRoomProps) {
             key={th.id}
             type="button"
             onClick={() => selectThread(th.id)}
-            className="w-full text-left bg-white card-pagne border border-stone-200 px-4 py-3 flex items-center gap-3"
+            className="w-full text-left bg-white card-pagne pagne-focus border border-stone-200 px-4 py-3 flex items-center gap-3"
           >
             <div className="flex-1 min-w-0">
               <p className="font-display font-bold text-[0.875rem] text-stone-800 truncate">{th.counterpart.name}</p>
@@ -232,10 +235,10 @@ function ChatRoomInner({ theme, counterpartParam }: ChatRoomProps) {
       <button
         type="button"
         onClick={() => selectThread(null)}
-        aria-label={t('common.back')}
-        className="self-start text-[0.8125rem] text-stone-500 mb-2"
+        aria-label={`${t('common.back')} : ${current?.counterpart.name ?? t('chat.title')}`}
+        className="self-start text-[0.8125rem] text-stone-500 mb-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
       >
-        ← {current?.counterpart.name ?? t('chat.title')}
+        <span aria-hidden="true">←</span> {current?.counterpart.name ?? t('chat.title')}
       </button>
 
       <div className="flex-1 space-y-2 py-2 overflow-y-auto">
@@ -256,7 +259,7 @@ function ChatRoomInner({ theme, counterpartParam }: ChatRoomProps) {
             {m.failed && (
               <p className="text-[0.6875rem] mt-0.5 text-right">
                 <span className="text-sos-600">⚠ {t('chat.failed')}</span>{' '}
-                <button type="button" onClick={() => void resend(m)} className="text-sos-700 underline font-bold">
+                <button type="button" onClick={() => void resend(m)} className="text-sos-700 underline font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current">
                   {t('common.retry')}
                 </button>
               </p>
@@ -265,6 +268,9 @@ function ChatRoomInner({ theme, counterpartParam }: ChatRoomProps) {
         ))}
         <div ref={endRef} />
       </div>
+
+      {/* Le message en échec reste dans le fil (renvoi possible) : rien n'est perdu. */}
+      {error && <p className="text-[0.75rem] text-sos-600 font-bold py-1" role="alert">{error}</p>}
 
       {showPhrasebook && (
         <PhrasebookPanel
@@ -282,11 +288,11 @@ function ChatRoomInner({ theme, counterpartParam }: ChatRoomProps) {
           aria-label={t('phrasebook.title')}
           aria-pressed={showPhrasebook}
           className={cn(
-            'card-pagne border px-3 font-display font-bold text-[0.8125rem]',
+            'card-pagne pagne-focus border px-3 font-display font-bold text-[0.8125rem]',
             showPhrasebook ? `${ui.send} text-white border-transparent` : 'bg-white text-stone-600 border-stone-300',
           )}
         >
-          🗣
+          <span aria-hidden="true">🗣</span>
         </button>
         <input
           value={text}
@@ -296,7 +302,8 @@ function ChatRoomInner({ theme, counterpartParam }: ChatRoomProps) {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing) void send();
           }}
           placeholder={t('chat.placeholder')}
-          className={cn('flex-1 bg-white card-pagne border border-stone-300 px-3 py-2 text-[0.875rem] focus:outline-none', ui.focus)}
+          aria-label={t('chat.placeholder')}
+          className={cn('flex-1 bg-white card-pagne pagne-focus border border-stone-300 px-3 py-2 text-[0.875rem] focus:outline-none', ui.focus)}
         />
         <button type="button" onClick={send} className={cn('text-white font-display font-bold card-pagne px-4 pagne-focus', ui.send)}>
           {t('chat.send')}

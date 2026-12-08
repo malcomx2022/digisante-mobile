@@ -10,6 +10,7 @@ import { ErrorState, SkeletonCards } from '@/components/ui/States';
 import { formatDateTime } from '@/i18n/format';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { type AscBeneficiaryDetail, type AscObservation, ascApi } from '@/lib/api/asc';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { type DoctorListItem, professionalsApi } from '@/lib/api/professionals';
 import { useApi } from '@/lib/api/useApi';
 
@@ -17,7 +18,8 @@ const TRIAGE = ['', 'EMERGENCY', 'CONSULT', 'HOME'] as const;
 
 function obsSummary(o: AscObservation, t: (k: string) => string): string {
   const p: string[] = [];
-  if (o.systolic != null && o.diastolic != null) p.push(`${o.systolic}/${o.diastolic} mmHg`);
+  // Une tension saisie à moitié reste affichée (sinon la mesure disparaît de l'historique).
+  if (o.systolic != null || o.diastolic != null) p.push(`${o.systolic ?? '—'}/${o.diastolic ?? '—'} mmHg`);
   if (o.pulse != null) p.push(`${o.pulse} bpm`);
   if (o.temperature != null) p.push(`${o.temperature}°C`);
   if (o.weight != null) p.push(`${o.weight} kg`);
@@ -38,19 +40,31 @@ export default function AscBeneficiaryPage() {
   const [triage, setTriage] = useState('');
   const [note, setNote] = useState('');
   const [savingObs, setSavingObs] = useState(false);
-  const n = (k: string) => (num[k]?.trim() ? Number(num[k]) : undefined);
+  const [obsError, setObsError] = useState<string | null>(null);
+  // Virgule décimale acceptée (« 37,5 ») ; NaN si la saisie n'est pas un nombre.
+  const n = (k: string) => (num[k]?.trim() ? Number(num[k].trim().replace(',', '.')) : undefined);
+  const obsEmpty = !Object.values(num).some((v) => v.trim()) && !triage && !note.trim();
 
   // Signalement
   const [doctorId, setDoctorId] = useState('');
   const [message, setMessage] = useState('');
   const [relaying, setRelaying] = useState(false);
   const [relayed, setRelayed] = useState(false);
+  const [relayError, setRelayError] = useState<string | null>(null);
 
   async function addObs() {
+    if (obsEmpty || savingObs) return;
+    const m = { systolic: n('systolic'), diastolic: n('diastolic'), pulse: n('pulse'), temperature: n('temperature'), weight: n('weight') };
+    // Une valeur illisible n'est jamais envoyée (elle partirait vide et la mesure serait perdue).
+    if (Object.values(m).some((v) => v !== undefined && !Number.isFinite(v))) {
+      setObsError(t('auth.error'));
+      return;
+    }
     setSavingObs(true);
+    setObsError(null);
     try {
       await ascApi.addObservation(id, {
-        systolic: n('systolic'), diastolic: n('diastolic'), pulse: n('pulse'), temperature: n('temperature'), weight: n('weight'),
+        ...m,
         triageOutcome: (triage || undefined) as AscObservation['triageOutcome'],
         note: note.trim() || undefined,
       });
@@ -58,6 +72,8 @@ export default function AscBeneficiaryPage() {
       setTriage('');
       setNote('');
       setTick((x) => x + 1);
+    } catch (e) {
+      setObsError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setSavingObs(false);
     }
@@ -66,11 +82,14 @@ export default function AscBeneficiaryPage() {
   async function relay() {
     if (!doctorId || !message.trim()) return;
     setRelaying(true);
+    setRelayError(null);
     try {
       await ascApi.relay(id, doctorId, message.trim());
       setMessage('');
       setDoctorId('');
       setRelayed(true);
+    } catch (e) {
+      setRelayError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setRelaying(false);
     }
@@ -105,13 +124,14 @@ export default function AscBeneficiaryPage() {
                 {field('weight', t('asc.weight'))}
                 <label className="block">
                   <span className="text-[0.625rem] text-stone-500">{t('asc.triage')}</span>
-                  <select value={triage} onChange={(e) => setTriage(e.target.value)} className="mt-0.5 w-full bg-white card-pagne border border-stone-300 px-2 py-1.5 text-base focus:outline-none focus:border-sante-600">
+                  <select value={triage} onChange={(e) => setTriage(e.target.value)} className="mt-0.5 w-full bg-white card-pagne pagne-focus border border-stone-300 px-2 py-1.5 text-base focus:outline-none focus:border-sante-600">
                     {TRIAGE.map((x) => <option key={x} value={x}>{x ? t(`triage.outcome.${x}.title`) : '—'}</option>)}
                   </select>
                 </label>
               </div>
-              <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('asc.note_ph')} rows={2} className="mt-2 w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base focus:outline-none focus:border-sante-600" />
-              <Button variant="sante" full className="mt-2" disabled={savingObs} onClick={addObs}>
+              <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('asc.note_ph')} aria-label={t('asc.note_ph')} rows={2} className="mt-2 w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base focus:outline-none focus:border-sante-600" />
+              {obsError && <p role="alert" className="mt-2 text-[0.75rem] text-sos-600 font-bold">{obsError}</p>}
+              <Button variant="sante" full className="mt-2" disabled={savingObs || obsEmpty} onClick={addObs}>
                 {savingObs ? t('common.loading') : t('asc.save_obs')}
               </Button>
             </CardPagne>
@@ -138,17 +158,19 @@ export default function AscBeneficiaryPage() {
 
             {/* Signalement à un médecin */}
             <section>
-              <h2 className="font-display font-extrabold text-[0.875rem] text-indigo-700 mb-2">{t('asc.relay')}</h2>
-              <CardPagne stitch="indigo" className="p-4 space-y-2">
-                <select value={doctorId} onChange={(e) => { setDoctorId(e.target.value); setRelayed(false); }} className="w-full bg-white card-pagne border border-stone-300 px-2 py-2 text-base focus:outline-none focus:border-indigo-600">
+              <h2 className="font-display font-extrabold text-[0.875rem] text-sante-800 mb-2">{t('asc.relay')}</h2>
+              <CardPagne className="p-4 space-y-2">
+                {doctors.error && <ErrorState label={t('common.load_error')} />}
+                <select value={doctorId} onChange={(e) => { setDoctorId(e.target.value); setRelayed(false); }} aria-label={t('asc.pick_doctor')} className="w-full bg-white card-pagne pagne-focus border border-stone-300 px-2 py-2 text-base focus:outline-none focus:border-sante-600">
                   <option value="">{t('asc.pick_doctor')}</option>
                   {(doctors.data?.data ?? []).filter((d) => d.isVerified).map((d) => (
                     <option key={d.id} value={d.id}>{d.profile ? `Dr ${d.profile.firstName} ${d.profile.lastName}` : d.id} — {d.speciality}</option>
                   ))}
                 </select>
-                <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t('asc.relay_ph')} rows={3} className="w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base focus:outline-none focus:border-indigo-600" />
+                <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t('asc.relay_ph')} aria-label={t('asc.relay_ph')} rows={3} className="w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base focus:outline-none focus:border-sante-600" />
                 {relayed && <p className="text-[0.75rem] text-sante-700 font-bold">✓ {t('asc.relayed')}</p>}
-                <Button variant="indigo" full disabled={relaying || !doctorId || !message.trim()} onClick={relay}>
+                {relayError && <p role="alert" className="text-[0.75rem] text-sos-600 font-bold">{relayError}</p>}
+                <Button variant="sante" full disabled={relaying || !doctorId || !message.trim()} onClick={relay}>
                   {relaying ? t('common.loading') : t('asc.relay_btn')}
                 </Button>
               </CardPagne>

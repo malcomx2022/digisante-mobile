@@ -47,7 +47,7 @@ export function SpaceError({
           </Button>
           <Link
             href={homeHref}
-            className="card-pagne px-4 py-2 text-[0.875rem] font-display font-bold bg-creme-deep text-stone-700"
+            className="card-pagne pagne-focus px-4 py-2 text-[0.875rem] font-display font-bold bg-creme-deep text-stone-700"
           >
             {t(homeLabelKey)}
           </Link>

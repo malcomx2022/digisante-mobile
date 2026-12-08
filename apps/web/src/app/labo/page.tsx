@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { NotificationsLink } from '@/components/notifications/SpaceNotifications';
 import { SpaceHeader } from '@/components/ui/SpaceHeader';
 import { useLocale } from '@/i18n/LocaleProvider';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { labApi, type SubmitResult } from '@/lib/api/laboratory';
 
 interface ValueRow {
@@ -78,6 +79,9 @@ function LaboResult() {
   const [error, setError] = useState<string | null>(null);
   const [published, setPublished] = useState(false);
   const [confirm, setConfirm] = useState<string[] | null>(null); // valeurs suspectes en attente de confirmation
+  const [busy, setBusy] = useState(false);
+  // Une publication est irréversible : il faut au moins une analyse nommée ET renseignée.
+  const filled = rows.filter((r) => r.key.trim() && r.value.trim() !== '');
 
   function setRow(i: number, key: keyof ValueRow, val: string) {
     setRows((rs) => rs.map((r, idx) => (idx === i ? { ...r, [key]: val } : r)));
@@ -86,8 +90,8 @@ function LaboResult() {
   // Interception : si une valeur dépasse les bornes physiologiques plausibles,
   // demander confirmation avant de publier (l'alerte critique est irréversible).
   function requestPublish() {
-    if (published) return;
-    const suspicious = findImplausible(rows);
+    if (published || busy || filled.length === 0) return;
+    const suspicious = findImplausible(filled);
     if (suspicious.length > 0) {
       setConfirm(suspicious);
       return;
@@ -96,23 +100,26 @@ function LaboResult() {
   }
 
   async function publish() {
-    if (published) return; // anti double-publication (évite une double notification patient)
+    if (published || busy || filled.length === 0) return; // anti double-publication (évite une double notification patient)
+    setBusy(true);
     setConfirm(null);
     setError(null);
     setResult(null);
     const values: Record<string, number | string> = {};
-    for (const r of rows) {
-      if (!r.key) continue;
+    for (const r of filled) {
       // Préserver la valeur « 0 » (falsy) : ne basculer sur la chaîne brute que si non numérique.
-      const num = Number(r.value);
-      values[r.key] = r.value !== '' && !Number.isNaN(num) ? num : r.value;
+      const raw = r.value.trim();
+      const num = Number(raw);
+      values[r.key.trim()] = !Number.isNaN(num) ? num : raw;
     }
     try {
       const res = await labApi.submitResult(orderId, values);
       setResult(res);
       setPublished(true);
-    } catch {
-      setError(t('auth.error'));
+    } catch (e) {
+      setError(apiErrorMessage(e, t('auth.error')));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -123,10 +130,10 @@ function LaboResult() {
       <SpaceHeader title={t('labo.title')} subtitle={t('labo.result')} headerClass="bg-ocre-900" profileHref="/labo/profile" />
       <main className="px-6 -mt-10 relative z-20 space-y-4 pb-6 lg:max-w-2xl lg:mx-auto">
         <NotificationsLink href="/labo/notifications" />
-        <Link href="/labo/orders" className="block w-full text-center bg-ocre-400 text-stone-900 font-display font-extrabold card-pagne py-3">
+        <Link href="/labo/orders" className="block w-full text-center bg-ocre-400 text-stone-900 font-display font-extrabold card-pagne pagne-focus py-3">
           <span aria-hidden="true">📥</span> {t('labo.orders_title')}
         </Link>
-        <input className={`${inputCls} w-full`} placeholder={t('labo.order')} aria-label={t('labo.order')} value={orderId} onChange={(e) => setOrderId(e.target.value)} />
+        <input className={`${inputCls} w-full`} placeholder={t('labo.order')} aria-label={t('labo.order')} value={orderId} onChange={(e) => { setOrderId(e.target.value); setPublished(false); setResult(null); setError(null); }} />
 
         <CardPagne className="p-4 space-y-2">
           {rows.map((r, i) => (
@@ -143,13 +150,13 @@ function LaboResult() {
         {result && (result.critical?.length ?? 0) > 0 && (
           <div className="bg-sos-500 text-white card-pagne px-4 py-3 font-display font-extrabold text-[0.8125rem] text-center">
             <span aria-hidden="true">⚠</span> {t('labo.critical')}
-            <p className="font-body font-normal text-[0.75rem] mt-1">{result.critical.map((c) => `${c.key} ${c.reason}`).join(' · ')}</p>
+            <p className="font-body font-normal text-[0.75rem] mt-1">{result.critical.map((c) => `${c.key} ${t(`labo.reason.${c.reason}`)}`).join(' · ')}</p>
           </div>
         )}
         {result && (result.critical?.length ?? 0) === 0 && <p className="text-center text-sante-700 font-bold"><span aria-hidden="true">✓</span> {t('labo.published')}</p>}
         {error && <p className="text-center text-sos-600 font-bold text-[0.8125rem]">{error}</p>}
 
-        <Button variant="sos" full onClick={requestPublish} disabled={!orderId || published}>
+        <Button variant="sos" full onClick={requestPublish} disabled={!orderId || published || busy || filled.length === 0}>
           {t('labo.publish')}
         </Button>
       </main>
@@ -161,6 +168,7 @@ function LaboResult() {
         message={t('labo.check_msg')}
         confirmLabel={t('labo.check_confirm')}
         cancelLabel={t('labo.check_recheck')}
+        busy={busy}
         onConfirm={() => void publish()}
         onCancel={() => setConfirm(null)}
       >

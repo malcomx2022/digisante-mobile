@@ -24,6 +24,10 @@ const availabilityQuery = z.object({
   lat: z.coerce.number().min(-90).max(90).optional(),
   lng: z.coerce.number().min(-180).max(180).optional(),
 });
+const locationSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+}).strict();
 const dispenseSchema = z.object({
   qrCode: z.string().min(16).max(128),
   items: z
@@ -42,6 +46,12 @@ export default async function pharmacyRoutes(app: FastifyInstance) {
 
   // Habilitation de l'officine courante (bannière KYC côté web).
   app.get('/me', pharmacist, async (request) => pharmacy.myPharmacy(app, request.user.sub));
+
+  // Position de l'officine (pharmacie propriétaire seulement).
+  app.put('/location', pharmacist, async (request) => {
+    const pos = zParse(locationSchema, request.body);
+    return pharmacy.setLocation(app, request.user.sub, pos);
+  });
 
   app.post('/scan', pharmacist, async (request) => {
     const { qrCode } = zParse(scanSchema, request.body);

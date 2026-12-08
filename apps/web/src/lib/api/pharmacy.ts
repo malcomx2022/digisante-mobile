@@ -1,13 +1,15 @@
 // Pharmacie : scan d'ordonnance, délivrance granulaire, journal de dispensation,
 // stock & disponibilité (« médicament près de moi »).
-import { get, delNow, postNow } from './client';
+import { get, delNow, postNow, putNow } from './client';
 
 export type LineStatus = 'DISPENSED' | 'PARTIALLY_DISPENSED' | 'UNAVAILABLE';
 
 export interface ScanItem {
   id: string;
   medicationName: string;
-  dosage?: string;
+  dosage: string;
+  frequency: string;
+  duration: string;
   status: string;
   genericSuggestion: string | null;
 }
@@ -15,7 +17,10 @@ export interface ScanItem {
 export interface ScanResult {
   authentic: boolean;
   id: string;
+  status: string;
+  validUntil: string;
   expired: boolean;
+  doctor: { firstName: string; lastName: string } | null;
   patient: { firstName: string; lastName: string } | null;
   items: ScanItem[];
 }
@@ -58,11 +63,15 @@ export interface PharmacyStatus {
   name: string;
   verified: boolean;
   verifiedAt: string | null;
+  /** Une position est enregistrée (tri « près de moi » côté patient). */
+  hasLocation: boolean;
 }
 
 export const pharmacyApi = {
   // Habilitation de l'officine courante (scan/délivrance fermés tant que non vérifiée).
   me: () => get<PharmacyStatus>('/pharmacy/me'),
+  // Position de l'officine : effet immédiat, jamais mis en file.
+  setLocation: (pos: { lat: number; lng: number }) => putNow<{ hasLocation: boolean }>('/pharmacy/location', pos).then(online),
   scan: (qrCode: string) => postNow<ScanResult>('/pharmacy/scan', { qrCode }).then(online),
   dispense: (prescriptionId: string, items: { itemId: string; status: LineStatus }[], qrCode: string) =>
     postNow<{ prescriptionId: string; status: string }>(`/pharmacy/prescriptions/${prescriptionId}/dispense`, { items, qrCode }).then(online),

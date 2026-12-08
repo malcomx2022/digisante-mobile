@@ -26,6 +26,7 @@ export function ConfirmDialog({
   cancelLabel,
   danger = false,
   busy = false,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
   children,
@@ -39,6 +40,8 @@ export function ConfirmDialog({
   danger?: boolean;
   /** Désactive les boutons pendant la requête. */
   busy?: boolean;
+  /** Désactive la SEULE confirmation (saisie incomplète) : Annuler, Échap et le fond restent actifs. */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   /** Contenu optionnel (ex. champ de saisie) inséré sous le message. */
@@ -50,15 +53,25 @@ export function ConfirmDialog({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
+  // Focus initial UNE fois à l'ouverture. Les appelants passent `onCancel` en fonction
+  // fléchée (nouvelle identité à chaque rendu) : s'il figurait dans les dépendances,
+  // chaque frappe dans un champ enfant (compte rendu, motif, référence de preuve)
+  // renvoyait le focus sur le bouton de confirmation — la suite de la saisie était
+  // perdue et un espace validait l'action. Ne pas refusionner ces deux effets.
+  useEffect(() => {
+    if (open && mounted) confirmRef.current?.focus();
+  }, [open, mounted]);
+
+  const latest = useRef({ busy, onCancel });
+  latest.current = { busy, onCancel };
   useEffect(() => {
     if (!open) return;
-    confirmRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onCancel();
+      if (e.key === 'Escape' && !latest.current.busy) latest.current.onCancel();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [open, busy, onCancel, mounted]);
+  }, [open]);
 
   if (!open || !mounted) return null;
 
@@ -82,7 +95,7 @@ export function ConfirmDialog({
             ref={confirmRef}
             type="button"
             onClick={onConfirm}
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             className={[
               'flex-1 font-display font-extrabold text-[0.9375rem] card-pagne px-5 py-3 text-white transition active:translate-y-px disabled:opacity-50',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-offset-0',

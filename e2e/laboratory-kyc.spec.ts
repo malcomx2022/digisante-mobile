@@ -58,6 +58,8 @@ test('un laboratoire prépare son dossier et accède aux demandes après revue a
       await expect(adminPage.getByRole('button', { name: /à vérifier/i })).toHaveCount(1 - i);
     }
     await expect(approve).toBeEnabled(); await approve.click();
+    // Revue des écrans du 08/12/2026 : l'approbation passe par une confirmation.
+    await adminPage.getByRole('dialog').getByRole('button', { name: /^approuver$/i }).click();
     await expect.poll(async () => (await prisma.lab.findUniqueOrThrow({ where: { userId: labUserId } })).verifiedAt).not.toBeNull();
     await page.goto('/labo/orders');
     await expect(page.getByRole('heading', { name: /demandes disponibles/i })).toBeVisible();

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "campaignId": "L9-2026-12-08",
+  "artifacts": {
+    "campaign.json": "9358a97c4a38b7a6b5443a1447f993e3930c1fbc33d666961e19a01715c48240",
+    "README.md": "0272f5a70f27739e4014463c746b5b7bcd83f97951fa5e6af651738333ab9cb8",
+    "clinical-cases.csv": "0ecce510b27d32b17b21fe6a459988483becfa169ded05e5e758332cec8052d7",
+    "clinical-scopes.csv": "76f3da6918e23dfe1ce1b2ca12e83e0899e0d6a44d28a65dbae655cb80b275c1",
+    "source-questions.csv": "884434449978d13459ba7f7c7dbd6a8f195978aefec82e05de1c41f5ec991531",
+    "references.csv": "5c083235f3f2df6478f4488a7d6e1c903ecb1509bdbd52f07684e47e1d68dd1a",
+    "usability-sessions.csv": "2fad468edc0b02d21be54674f8cbc8ce37f43016c732c2d7e9918500c4f16309",
+    "ui.fon.review.csv": "98d177bda428c0449cd74ec0c0948bae12cbb7198347c4202adb2ff57c6022f3",
+    "critical.fon.review.csv": "aff2fafd184c29434179e03809d3bdaea841dfc1f403463c07e2a9597f59c819",
+    "phrasebook.fon.review.csv": "0d9542108aee52e64a10f9208f39e3245c5974f2afbf8590bc64ddc3d764497c",
+    "glossary.fon.csv": "7fe64dc9259081dc10a28e33ef0a8e09d629eb34944e08e5475fdede4880e593",
+    "ui.yor.review.csv": "1913b3841679140bc0e435afea12e9cd4dcf4af5a06a9ca41c8851ba11874bbe",
+    "critical.yor.review.csv": "154c1129c1d6b27ac560d42028d516883f27ef1ae6e997c577d99020ea710fb9",
+    "phrasebook.yor.review.csv": "ac2acd127a08db171aa06d240fd6abf3f0b2875d21a1a3e73b20d9d795262fae",
+    "glossary.yor.csv": "2f600c8cf6f3271888495f5a3b9e11ac830ec5b7cd04ecacd033e39e1e4494df",
+    "source-snapshot.json": "b6b0a9246429fc63f5ae7063a59bd50806a1dc9ce2f9f4d2410b82d7624d0a25",
+    "source-messages.fon.csv": "363abf94baafbc305760e45f0ea1ba80cf34d6910634a3acf3bcea0ecdcf4ef1",
+    "source-phrasebook.fon.csv": "a1e9aa7758154193a268c65ca3139e8c8d5daaeb4ab8fff393082048ecb0bcc7",
+    "source-messages.yor.csv": "9c358f515790f78eb36d107e112ee316c4f1bdff1fa1b027de82e44ac9e4d978",
+    "source-phrasebook.yor.csv": "666ba54f274b0d930634cf901874c359a2b9e2c31cdbc4052cb6055bee7571de",
+    "source-manifest.json": "7b0fac2826331f3f9c5f81ec65f7fc616f626d67b51d3eace1083714f0188d0f",
+    "Guide_Relecteurs_L9.docx": "1184291e17ef93f4fc8ff0665b4515dfa2fc2cd46f2a96350273533730652db0",
+    "Avis_Clinique_L9.docx": "e9a8215e2a290dbd1ef5dce91c8a667605b29d228090cf71c127bce9bf47a292",
+    "Avis_Linguistique_FON_L9.docx": "0322e54e0ec3991bfa71bd58f2a72ecbc2891af30d32b8803ac5108d7e48d28a",
+    "Avis_Linguistique_YOR_L9.docx": "1799718ec888580c2d2cf78cb23939a49d81b2d8486f0adc05eefb0c70b51328",
+    "Dossier_Clinique_L9.docx": "4c5f42d69f46e139d2f395764d2fd64dea7f6bbddc929d567b12318f808ad1bf"
+  }
+}

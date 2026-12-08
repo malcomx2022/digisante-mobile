@@ -7,6 +7,8 @@ import { Badge, KenteBar, LangSwitcher, StatusBar } from '@/components/ui';
 import { QrScanner } from '@/components/ui/QrScanner';
 import { HeaderLogout } from '@/components/auth/HeaderLogout';
 import { useLocale } from '@/i18n/LocaleProvider';
+import { OfflineError } from '@/lib/api/client';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { pharmacyApi, type LineStatus, type PharmacyStatus, type ScanResult } from '@/lib/api/pharmacy';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
@@ -32,9 +34,10 @@ export default function PharmaciePage() {
   const status = useApi<PharmacyStatus>(() => pharmacyApi.me(), []);
   const notVerified = status.data?.verified === false;
 
-  // Erreur réseau / 403 (profil absent) / hors-ligne → message réel ; sinon QR non reconnu.
+  // Refus métier (403 profil absent, 404 QR inconnu) → message de l'API ; hors-ligne annoncé ; sinon QR non reconnu.
   function errorMessage(e: unknown): string {
-    return e instanceof Error && e.message ? e.message : t('pharmacie.invalid');
+    if (e instanceof OfflineError) return t('offline.needs_network');
+    return apiErrorMessage(e, t('pharmacie.invalid'));
   }
 
   async function scan(code: string = qr) {
@@ -60,6 +63,7 @@ export default function PharmaciePage() {
     const items = result.items.filter((item) => item.status !== 'DISPENSED');
     if (!items.length) return;
     setBusy(true);
+    setError(null);
     try {
       await pharmacyApi.dispense(
         result.id,
@@ -96,13 +100,13 @@ export default function PharmaciePage() {
           <p className="text-[0.75rem] text-white/80">{t('pharmacie.scan')}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/pharmacie/notifications" aria-label={t('notifications.title')} className="card-pagne bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold">
+          <Link href="/pharmacie/notifications" aria-label={t('notifications.title')} className="card-pagne pagne-focus bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold">
             <span aria-hidden>🔔</span>
           </Link>
-          <Link href="/pharmacie/history" className="card-pagne bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold">
+          <Link href="/pharmacie/history" className="card-pagne pagne-focus bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold">
             {t('pharmacie.history')}
           </Link>
-          <Link href="/pharmacie/profile" className="card-pagne bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold">
+          <Link href="/pharmacie/profile" className="card-pagne pagne-focus bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold">
             {t('profile.title')}
           </Link>
         </div>
@@ -114,7 +118,7 @@ export default function PharmaciePage() {
           type="button"
           onClick={() => setScanning(true)}
           aria-label={t('scan.title')}
-          className="relative w-full wax-dark card-pagne stitch-light border-2 border-ocre-400 h-44 grid place-items-center overflow-hidden"
+          className="relative w-full wax-dark card-pagne pagne-focus stitch-light border-2 border-ocre-400 h-44 grid place-items-center overflow-hidden"
         >
           <div className="absolute left-0 right-0 h-0.5 bg-ocre-400 scan-line" />
           <span className="text-white/80 text-[0.8125rem] font-display font-bold"><span aria-hidden="true">📷</span> {t('scan.tap')}</span>
@@ -138,12 +142,16 @@ export default function PharmaciePage() {
             <div className="bg-sante-900 bogolan-dark text-white p-3 relative">
               <p className="font-display font-extrabold">{result.authentic ? t('pharmacie.authentic') : t('pharmacie.suspicious')}</p>
               {result.patient && <p className="text-[0.75rem] text-white/80">{result.patient.firstName} {result.patient.lastName}</p>}
+              {result.doctor && <p className="text-[0.75rem] text-white/80"><span aria-hidden="true">🩺</span> Dr {result.doctor.firstName} {result.doctor.lastName}</p>}
+              <p className="text-[0.75rem] text-white/80">{t(`prescription.status.${result.status}`)}</p>
               <KenteBar className="absolute bottom-0 left-0 right-0" />
             </div>
             <div className="p-4 space-y-3">
               {result.items.map((it) => (
                 <div key={it.id} className="border-b border-dashed border-stone-200 pb-2.5">
                   <span className="font-display font-bold text-[0.875rem]">{it.medicationName}</span>
+                  {/* Posologie prescrite : sans elle, le pharmacien ne peut pas la rappeler au patient. */}
+                  <p className="text-[0.75rem] text-stone-600">{[it.dosage, it.frequency, it.duration].filter(Boolean).join(' · ')}</p>
                   {it.genericSuggestion && <p className="text-[0.75rem] text-ocre-600"><span aria-hidden="true">↳</span> {t('pharmacie.generic')} : {it.genericSuggestion}</p>}
                   {/* Choix du statut de délivrance par ligne (rupture de stock, partiel…) */}
                   {!dispensed && (
@@ -156,7 +164,7 @@ export default function PharmaciePage() {
                           aria-pressed={(lineStatus[it.id] ?? 'DISPENSED') === s}
                           onClick={() => setLineStatus((m) => ({ ...m, [it.id]: s }))}
                           className={cn(
-                            'card-pagne px-2 py-1 text-[0.6875rem] font-display font-bold border',
+                            'card-pagne pagne-focus px-2 py-1 text-[0.6875rem] font-display font-bold border',
                             (lineStatus[it.id] ?? 'DISPENSED') === s ? 'bg-sante-600 text-white border-stone-900' : 'bg-white text-stone-500 border-stone-200',
                           )}
                         >

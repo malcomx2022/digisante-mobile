@@ -71,15 +71,18 @@ export function BottomNav({
 }) {
   const { t } = useLocale();
   const pathname = usePathname();
-  const left = items.slice(0, 2);
-  const right = items.slice(2);
+  // 2 ou 3 entrées (ASC, laboratoire) : moitié à gauche, reste à droite ; un côté à une
+  // seule entrée occupe ses deux colonnes pour que le bouton central reste au milieu.
+  const half = Math.ceil(items.length / 2);
+  const left = items.slice(0, half);
+  const right = items.slice(half);
 
   return (
     <nav className="relative bg-white border-t border-stone-200">
       <Nkyinkyim className="absolute -top-3 left-0 right-0" />
       <div className="grid grid-cols-5 items-end pt-2 pb-safe">
         {left.map((it) => (
-          <NavLink key={it.href} item={it} label={t(it.labelKey)} active={pathname === it.href} accent={accent} />
+          <NavLink key={it.href} item={it} label={t(it.labelKey)} active={pathname === it.href} accent={accent} wide={left.length === 1} />
         ))}
         <div className="flex justify-center">
           <Link
@@ -99,20 +102,21 @@ export function BottomNav({
           </Link>
         </div>
         {right.map((it) => (
-          <NavLink key={it.href} item={it} label={t(it.labelKey)} active={pathname === it.href} accent={accent} />
+          <NavLink key={it.href} item={it} label={t(it.labelKey)} active={pathname === it.href} accent={accent} wide={right.length === 1} />
         ))}
       </div>
     </nav>
   );
 }
 
-function NavLink({ item, label, active, accent }: { item: NavItem; label: string; active: boolean; accent: Accent }) {
+function NavLink({ item, label, active, accent, wide = false }: { item: NavItem; label: string; active: boolean; accent: Accent; wide?: boolean }) {
   return (
     <Link
       href={item.href}
       aria-current={active ? 'page' : undefined}
       className={cn(
         'flex flex-col items-center gap-1 text-[0.625rem] font-display',
+        wide && 'col-span-2',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
         RING_CLASS[accent],
         active ? `${ACTIVE_CLASS[accent]} font-extrabold` : 'text-stone-400 font-bold',

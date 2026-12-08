@@ -8,6 +8,7 @@ import { Empty } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { type AvailabilityItem, pharmacyApi, type StockStatus } from '@/lib/api/pharmacy';
 import { cn } from '@/lib/cn';
+import { formatNumber } from '@/i18n/format';
 
 // D-24 — « Médicament près de moi » : le patient cherche un médicament et voit
 // les pharmacies qui l'ont en stock, triées par distance (si géolocalisé). Évite
@@ -42,14 +43,18 @@ export default function FindMedicationPage() {
   }
 
   async function search() {
-    if (q.trim().length < 2) return;
+    if (loading || q.trim().length < 2) return;
     setLoading(true);
     setErr(null);
+    // Les résultats de la recherche précédente ne doivent pas rester sous la nouvelle.
+    setItems([]);
+    setSearched(false);
     try {
       const res = await pharmacyApi.availability(q.trim(), pos ?? undefined);
       setItems(res.items);
       setSearched(true);
     } catch {
+      setItems([]);
       setErr(t('auth.error'));
     } finally {
       setLoading(false);
@@ -108,7 +113,7 @@ export default function FindMedicationPage() {
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
                 {it.price != null ? (
-                  <span className="text-[0.8125rem] font-display font-extrabold text-terre-600">{it.price} XOF</span>
+                  <span className="text-[0.8125rem] font-display font-extrabold text-terre-600">{formatNumber(it.price)} {t('common.fcfa')}</span>
                 ) : (
                   <span />
                 )}

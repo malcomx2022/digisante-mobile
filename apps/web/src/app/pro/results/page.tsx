@@ -6,6 +6,7 @@ import { ProHeader } from '@/components/pro/ProHeader';
 import { Badge, Button, CardPagne, Nkyinkyim } from '@/components/ui';
 import { Empty, ErrorState , SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { labResultsApi, type DoctorLabResult } from '@/lib/api/labResults';
 import { useApi } from '@/lib/api/useApi';
 
@@ -15,20 +16,21 @@ export default function ProResultsPage() {
   const [tick, setTick] = useState(0);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const [signError, setSignError] = useState<Record<string, boolean>>({});
+  const [signError, setSignError] = useState<Record<string, string | null>>({});
   const { data, loading, error } = useApi<DoctorLabResult[]>(() => labResultsApi.list(), [tick]);
 
   async function sign(id: string) {
     const text = (drafts[id] ?? '').trim();
     if (!text) return;
     setBusy(id);
-    setSignError((e) => ({ ...e, [id]: false }));
+    setSignError((e) => ({ ...e, [id]: null }));
     try {
       await labResultsApi.interpret(id, text);
       setTick((n) => n + 1);
-    } catch {
+    } catch (err) {
       // Échec d'interprétation (ex. 403 non-prescripteur §4) → feedback par ligne.
-      setSignError((e) => ({ ...e, [id]: true }));
+      const message = apiErrorMessage(err, t('auth.error'));
+      setSignError((e) => ({ ...e, [id]: message }));
     } finally {
       setBusy(null);
     }
@@ -49,10 +51,10 @@ export default function ProResultsPage() {
                 <p className="font-display font-extrabold text-[0.875rem] text-stone-800 truncate">{r.testType}</p>
                 <p className="text-[0.8125rem] text-stone-500 truncate">{r.patient ? `${r.patient.firstName} ${r.patient.lastName}` : '—'}</p>
               </div>
-              {r.critical.length > 0 ? (
+              {/* Pas de mention « normal » : seules quelques analyses sont surveillées,
+                  l'absence d'alerte ne dit rien d'un résultat non reconnu. */}
+              {r.critical.length > 0 && (
                 <Badge className="bg-sos-500 text-white"><span aria-hidden="true">⚠</span> {t('labo.critical_short')}</Badge>
-              ) : (
-                <Badge variant="indigo">{t('proresults.normal')}</Badge>
               )}
             </div>
 
@@ -86,12 +88,13 @@ export default function ProResultsPage() {
                   placeholder={t('proresults.placeholder')}
                   aria-label={t('proresults.placeholder')}
                   rows={2}
+                  maxLength={2000}
                   className="w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-indigo-600"
                 />
                 <Button variant="indigo" full className="mt-2" onClick={() => sign(r.id)} disabled={busy === r.id || !(drafts[r.id] ?? '').trim()}>
                   {t('proresults.sign')}
                 </Button>
-                {signError[r.id] && <p className="text-sos-600 font-bold text-[0.75rem] mt-2">{t('auth.error')}</p>}
+                {signError[r.id] && <p className="text-sos-600 font-bold text-[0.75rem] mt-2" role="alert">{signError[r.id]}</p>}
               </>
             )}
           </CardPagne>

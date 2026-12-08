@@ -112,7 +112,7 @@ export default function DoctorDetailPage() {
               <Link href={`/patient/chat?doctor=${data.id}`} className="flex-1 text-center border border-sante-600 text-sante-700 card-pagne font-display font-bold py-3">
                 {t('chat.message')}
               </Link>
-              <Button variant="sante" className="flex-1 py-3" onClick={() => setBooking({ id: data.id, speciality: data.speciality, consultFee: data.consultFee, profile: data.profile })}>
+              <Button variant="sante" className="flex-1 py-3" onClick={() => setBooking({ id: data.id, speciality: data.speciality, consultFee: data.consultFee, profile: data.profile, teleconsultation: data.teleconsultation })}>
                 {t('doctors.book')}
               </Button>
             </div>

@@ -44,6 +44,7 @@ export function ProfileSettings({
   const [lastName, setLastName] = useState('');
   const [spoken, setSpoken] = useState<Lang[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +60,8 @@ export function ProfileSettings({
         setLastName(data.profile?.lastName ?? '');
         setSpoken(data.profile?.spokenLangs ?? []);
       } catch {
-        /* repli sur l'utilisateur de session si /users/me échoue */
+        // Repli sur l'utilisateur de session ; les langues parlées restent inconnues.
+        if (active) setLoadFailed(true);
       } finally {
         if (active) setLoading(false);
       }
@@ -88,7 +90,8 @@ export function ProfileSettings({
       const updated = await usersApi.update({
         firstName: firstName.trim() || undefined,
         lastName: lastName.trim() || undefined,
-        spokenLangs: spoken,
+        // Chargement échoué : la liste locale est vide, l'envoyer effacerait les langues parlées.
+        ...(loadFailed ? {} : { spokenLangs: spoken }),
         lang,
       });
       setMe(updated);
@@ -130,7 +133,8 @@ export function ProfileSettings({
               key={l.code}
               type="button"
               onClick={() => toggleSpoken(l.code as Lang)}
-              className={cn('card-pagne px-3 py-1.5 text-[0.8125rem] font-display font-bold', spoken.includes(l.code as Lang) ? activePill : 'bg-creme-deep text-stone-600')}
+              aria-pressed={spoken.includes(l.code as Lang)}
+              className={cn('card-pagne pagne-focus px-3 py-1.5 text-[0.8125rem] font-display font-bold', spoken.includes(l.code as Lang) ? activePill : 'bg-creme-deep text-stone-600')}
             >
               {l.code} {l.hasAudio ? '🔊' : ''}
             </button>
@@ -147,7 +151,8 @@ export function ProfileSettings({
               key={l.code}
               type="button"
               onClick={() => setLang(l.code as Lang)}
-              className={cn('card-pagne px-3 py-1.5 text-[0.8125rem] font-display font-bold', l.code === lang ? activePill : 'bg-creme-deep text-stone-600')}
+              aria-pressed={l.code === lang}
+              className={cn('card-pagne pagne-focus px-3 py-1.5 text-[0.8125rem] font-display font-bold', l.code === lang ? activePill : 'bg-creme-deep text-stone-600')}
             >
               {l.code} {l.hasAudio ? '🔊' : ''}
             </button>
@@ -157,7 +162,8 @@ export function ProfileSettings({
       </div>
 
       {saved && <p className={cn('text-[0.8125rem] font-bold', linkColor)}>✓ {t('profile.saved')}</p>}
-      {error && <p className="text-[0.8125rem] text-sos-600 font-bold">{error}</p>}
+      {loadFailed && <p className="text-[0.8125rem] text-sos-600 font-bold" role="alert">{t('auth.error')}</p>}
+      {error && <p className="text-[0.8125rem] text-sos-600 font-bold" role="alert">{error}</p>}
 
       <Button variant={accent === 'ocre' ? 'ocre' : accent === 'indigo' ? 'indigo' : 'sante'} full onClick={save} disabled={saving || loading}>
         {t('profile.save')}

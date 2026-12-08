@@ -8,6 +8,7 @@ import { Empty, ErrorState, SkeletonCards } from '@/components/ui/States';
 import { formatDateTime } from '@/i18n/format';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { get, postNow } from '@/lib/api/client';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/useApi';
 
 interface DeletionRow {
@@ -30,20 +31,20 @@ export default function AdminDeletions() {
   const [target, setTarget] = useState<{ id: string; action: 'execute' | 'reject' } | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const list = useApi<DeletionRow[]>(() => get<DeletionRow[]>('/admin/deletion-requests'), [tick]);
 
   async function run() {
     if (!target || busy) return;
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
       await postNow(`/admin/deletion-requests/${target.id}/${target.action}`, target.action === 'reject' ? { reason: reason.trim() } : undefined);
       setTarget(null);
       setReason('');
       setTick((n) => n + 1);
-    } catch {
-      setError(true);
+    } catch (e) {
+      setError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(false);
     }
@@ -78,14 +79,16 @@ export default function AdminDeletions() {
           title={target?.action === 'execute' ? t('deletions.execute') : t('deletions.reject')}
           message={target?.action === 'execute' ? t('deletions.execute_confirm') : undefined}
           confirmLabel={target?.action === 'execute' ? t('deletions.execute') : t('deletions.reject')}
-          busy={busy || (target?.action === 'reject' && reason.trim().length < 3)}
+          danger={target?.action === 'execute'}
+          busy={busy}
+          confirmDisabled={target?.action === 'reject' && reason.trim().length < 3}
           onConfirm={() => void run()}
-          onCancel={() => { setTarget(null); setError(false); }}
+          onCancel={() => { setTarget(null); setReason(''); setError(null); }}
         >
           {target?.action === 'reject' && (
             <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder={t('deletions.reason')} aria-label={t('deletions.reason')} className={inputClass} />
           )}
-          {error && <p className="mt-2 text-[0.75rem] text-sos-600 font-bold" role="alert">{t('auth.error')}</p>}
+          {error && <p className="mt-2 text-[0.75rem] text-sos-600 font-bold" role="alert">{error}</p>}
         </ConfirmDialog>
       </main>
     </>

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { useAuth } from '@/auth/AuthProvider';
@@ -10,6 +11,7 @@ import { CardPagne, Nkyinkyim } from '@/components/ui';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { LANGUAGE_LIST, type Lang } from '@digisante/shared';
 import { get } from '@/lib/api/client';
+import { usersApi } from '@/lib/api/users';
 import { cn } from '@/lib/cn';
 
 // D-12 — Profil & paramètres (langue, export FHIR, déconnexion).
@@ -18,6 +20,13 @@ export default function ProfilePage() {
   const { user } = useAuth();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  function changeLang(code: Lang) {
+    setLang(code);
+    // La langue du compte pilote SMS et notifications (§4) : la répercuter côté serveur,
+    // sans bloquer l'interface ; un échec (hors ligne) laisse le choix local intact.
+    void usersApi.update({ lang: code }).catch(() => undefined);
+  }
 
   async function exportFhir() {
     // Export DMP = événement DATA_EXPORT : feedback explicite (chargement + erreur).
@@ -50,8 +59,9 @@ export default function ProfilePage() {
               <button
                 key={l.code}
                 type="button"
-                onClick={() => setLang(l.code as Lang)}
-                className={cn('card-pagne px-3 py-1.5 text-[0.8125rem] font-display font-bold', l.code === lang ? 'bg-sante-600 text-white' : 'bg-creme-deep text-stone-600')}
+                onClick={() => changeLang(l.code as Lang)}
+                aria-pressed={l.code === lang}
+                className={cn('card-pagne pagne-focus px-3 py-1.5 text-[0.8125rem] font-display font-bold', l.code === lang ? 'bg-sante-600 text-white' : 'bg-creme-deep text-stone-600')}
               >
                 {l.code} {l.hasAudio ? <span aria-hidden="true">🔊</span> : ''}
               </button>
@@ -71,6 +81,12 @@ export default function ProfilePage() {
           </button>
           {exportError && <p className="text-terre-600 font-bold text-[0.75rem] mt-1">{t('profile.export_error')}</p>}
           <p className="text-[0.6875rem] text-stone-400 mt-1">{t('profile.portability_notice')}</p>
+        </CardPagne>
+
+        <CardPagne className="p-4">
+          <Link href="/patient/offline" className="block w-full text-left text-[0.875rem] font-display font-bold text-sante-700">
+            {t('offline.title')}
+          </Link>
         </CardPagne>
 
         <PrivacySection />

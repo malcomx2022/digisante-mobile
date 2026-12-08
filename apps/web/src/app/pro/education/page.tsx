@@ -7,6 +7,7 @@ import { Badge, Button, CardPagne } from '@/components/ui';
 import { Empty, ErrorState, SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { formatDateTime } from '@/i18n/format';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { educationApi, type AdminContent, type ManageList } from '@/lib/api/education';
 import { useApi } from '@/lib/api/useApi';
 
@@ -26,7 +27,7 @@ export default function ProEducationPage() {
   const { t } = useLocale();
   const [tick, setTick] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   // Un contenu ne se relit pas sur son titre : le corps est déplié à la demande
   // (réseaux 2G — on ne charge pas 20 articles ouverts d'un coup).
   const [openId, setOpenId] = useState<string | null>(null);
@@ -37,12 +38,12 @@ export default function ProEducationPage() {
   async function review(id: string, approve: boolean) {
     if (busyId) return;
     setBusyId(id);
-    setActionError(false);
+    setActionError(null);
     try {
       await educationApi.medicalReview(id, approve);
       setTick((n) => n + 1);
-    } catch {
-      setActionError(true);
+    } catch (e) {
+      setActionError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusyId(null);
     }
@@ -52,7 +53,7 @@ export default function ProEducationPage() {
     <>
       <ProHeader title={t('edureview.title')} subtitle={t('edureview.subtitle')} wide />
       <main className="px-6 -mt-10 relative z-20 space-y-3 pb-6 lg:max-w-5xl lg:mx-auto">
-        {actionError && <p className="text-sos-600 font-bold text-[0.75rem]" role="alert">{t('auth.error')}</p>}
+        {actionError && <p className="text-sos-600 font-bold text-[0.75rem]" role="alert">{actionError}</p>}
         {loading && <SkeletonCards label={t('common.loading')} />}
         {error && <ErrorState label={t('edureview.error')} />}
         {!loading && !error && items.length === 0 && <Empty label={t('edureview.empty')} />}
@@ -63,7 +64,7 @@ export default function ProEducationPage() {
               <div className="min-w-0">
                 <p className="font-display font-bold text-[0.875rem]">{c.title}</p>
                 <p className="text-[0.6875rem] text-stone-400">
-                  {c.category} · {formatDateTime(c.updatedAt, { dateStyle: 'short', timeStyle: 'short' })}
+                  {t(`edu.cat.${c.category}`)} · {formatDateTime(c.updatedAt, { dateStyle: 'short', timeStyle: 'short' })}
                 </p>
               </div>
               <Badge variant="priorite">{t('edu.status_MEDICAL_REVIEW')}</Badge>

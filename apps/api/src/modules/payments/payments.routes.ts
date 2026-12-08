@@ -57,6 +57,12 @@ export default async function paymentsRoutes(app: FastifyInstance) {
     return reply.code(201).send(result);
   });
 
+  // Abandon par le payeur d'un paiement de consultation en attente (§5, 08/12/2026).
+  app.post('/:id/abandon', { preHandler: [app.authenticate] }, async (request) => {
+    const { id } = zParse(z.object({ id: z.string().cuid() }), request.params);
+    return payments.abandon(app, request.user.sub, id, request.ip);
+  });
+
   // Webhook FedaPay (PUBLIC — sécurisé par HMAC, pas de JWT).
   // §5/Lot E : le secret webhook est RÉSOLU (base chiffrée → `.env`) via le resolver
   // d'intégrations. Logique HMAC/idempotence de `handleWebhook` STRICTEMENT inchangée.

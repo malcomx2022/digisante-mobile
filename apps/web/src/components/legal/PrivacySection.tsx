@@ -12,6 +12,7 @@ interface DeletionRequest {
   id?: string;
   status: 'PENDING' | 'COMPLETED' | 'REJECTED' | null;
   requestedAt?: string;
+  rejectReason?: string | null;
 }
 
 /**
@@ -37,6 +38,8 @@ export function PrivacySection() {
       setConfirm(false);
       setTick((n) => n + 1);
     } catch {
+      // Dialogue fermé : sinon il masque le message d'erreur affiché dans la carte.
+      setConfirm(false);
       setError(true);
     } finally {
       setBusy(false);
@@ -49,6 +52,9 @@ export function PrivacySection() {
       <LegalLinks className="text-[0.75rem] text-stone-600" />
       {status === 'PENDING' && <p className="text-[0.75rem] font-bold text-ocre-600" role="status">{t('privacy.delete_pending')}</p>}
       {status === 'REJECTED' && <p className="text-[0.75rem] font-bold text-sos-600">{t('privacy.delete_rejected')}</p>}
+      {status === 'REJECTED' && current.data?.rejectReason && (
+        <p className="text-[0.75rem] text-stone-600 whitespace-pre-wrap">{current.data.rejectReason}</p>
+      )}
       {status !== 'PENDING' && (
         <button
           type="button"

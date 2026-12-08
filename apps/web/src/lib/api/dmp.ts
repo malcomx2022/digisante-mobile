@@ -62,6 +62,19 @@ function online<T>(result: T | { queued: true }): T {
   return result as T;
 }
 
+// Jetons de partage présentés par ce médecin depuis le chargement de la page :
+// mémoire du module seulement (§4), jamais l'URL, le DOM ni un stockage. Un
+// rechargement les perd (nouveau scan). Rangés par compte : un autre médecin
+// sur le même onglet n'en hérite pas.
+const shareTokens = new Map<string, string>();
+const shareKey = (ownerId: string, patientId: string) => `${ownerId}\n${patientId}`;
+export const shareTokenMemory = {
+  remember: (ownerId: string, patientId: string, token: string) => {
+    if (ownerId && patientId && token) shareTokens.set(shareKey(ownerId, patientId), token);
+  },
+  recall: (ownerId: string, patientId: string) => shareTokens.get(shareKey(ownerId, patientId)) ?? '',
+};
+
 export const dmpApi = {
   /** Dossier de l'utilisateur courant (patient propriétaire). */
   myRecords: () => get<DmpRecord[]>('/dmp/records'),
@@ -74,6 +87,10 @@ export const dmpApi = {
     get<DmpRecord[]>(`/dmp/records?patientId=${encodeURIComponent(patientId)}`, {
       headers: { 'x-share-token': shareToken },
     }),
+
+  /** Détail d'une entrée partagée (pièces jointes comprises), lu par un soignant consenti. */
+  recordForPatient: (recordId: string, shareToken: string) =>
+    get<DmpRecordDetail>(`/dmp/records/${encodeURIComponent(recordId)}`, { headers: { 'x-share-token': shareToken } }),
 
   /**
    * Entrée rédigée par un MÉDECIN consenti pour un patient (compte rendu,
@@ -115,5 +132,6 @@ export const dmpApi = {
    * Télécharge une pièce. Passe par un blob authentifié : le fichier n'est
    * JAMAIS servi par une URL publique (§4), l'endpoint exige le jeton d'accès.
    */
-  documentBlob: (documentId: string) => getBlob(`/dmp/documents/${documentId}/file`),
+  documentBlob: (documentId: string, shareToken?: string) =>
+    getBlob(`/dmp/documents/${documentId}/file`, shareToken ? { headers: { 'x-share-token': shareToken } } : undefined),
 };

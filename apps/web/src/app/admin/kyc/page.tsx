@@ -2,13 +2,17 @@
 
 import { useState } from 'react';
 
-import { Badge, Button, CardPagne, Nkyinkyim } from '@/components/ui';
+import { Badge, Button, CardPagne, ConfirmDialog, Nkyinkyim } from '@/components/ui';
 import { SpaceHeader } from '@/components/ui/SpaceHeader';
 import { Empty, ErrorState, Loading , SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { adminKycApi, type KycDetail, type KycQueueItem } from '@/lib/api/adminKyc';
 import { getBlob } from '@/lib/api/client';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/useApi';
+
+// Extension d'après le type servi : le nom d'origine n'est pas toujours connu.
+const EXT: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 // D-25b — Admin : file KYC enrichie (pièces justificatives + checklist + décision).
 export default function AdminKycPage() {
@@ -36,7 +40,7 @@ export default function AdminKycPage() {
           <>
             {queue.loading && <SkeletonCards label={t('common.loading')} />}
             {queue.error && <ErrorState label={t('auth.error')} />}
-            {!queue.loading && items.length === 0 && <Empty label={t('adminkyc.empty')} />}
+            {!queue.loading && !queue.error && items.length === 0 && <Empty label={t('adminkyc.empty')} />}
             {/* Mobile : cartes */}
             <div className="lg:hidden grid gap-4 grid-cols-1 sm:grid-cols-2">
               {items.map((k) => (
@@ -45,7 +49,7 @@ export default function AdminKycPage() {
                     <p className="font-display font-bold text-[0.875rem] truncate">
                       {k.user.lab?.name ?? (k.user.profile ? `${k.user.profile.firstName} ${k.user.profile.lastName}` : k.user.phone)}
                     </p>
-                    <p className="text-[0.75rem] text-stone-400">{k.user.role}</p>
+                    <p className="text-[0.75rem] text-stone-400">{t(`role.${k.user.role}`)}</p>
                   </div>
                   <Button variant="indigo" className="text-[0.75rem] px-3 py-1.5 shrink-0" onClick={() => setSelected(k.id)}>
                     {t('adminkyc.review')}
@@ -72,7 +76,7 @@ export default function AdminKycPage() {
                         <td className="px-5 py-2.5 font-bold text-[0.8125rem] text-stone-900">
                           {k.user.lab?.name ?? (k.user.profile ? `${k.user.profile.firstName} ${k.user.profile.lastName}` : k.user.phone)}
                         </td>
-                        <td className="px-3 py-2.5"><span className="px-2 py-0.5 card-pagne bg-indigo-50 text-indigo-600 text-[0.59375rem] font-extrabold">{k.user.role}</span></td>
+                        <td className="px-3 py-2.5"><span className="px-2 py-0.5 card-pagne bg-indigo-50 text-indigo-600 text-[0.59375rem] font-extrabold">{t(`role.${k.user.role}`)}</span></td>
                         <td className="px-3 py-2.5"><Badge variant="eleve">{t(`kyc.status.${k.status}`)}</Badge></td>
                         <td className="px-5 py-2.5 text-right">
                           <Button variant="indigo" className="text-[0.6875rem] px-2.5 py-1" onClick={() => setSelected(k.id)}>{t('adminkyc.review')}</Button>
@@ -96,6 +100,7 @@ function KycDetailPanel({ id, onBack, onDone }: { id: string; onBack: () => void
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<'APPROVED' | 'REJECTED' | null>(null);
   const { data, loading, error } = useApi<KycDetail>(() => adminKycApi.detail(id), [id, tick]);
 
   async function toggleDoc(docId: string, verified: boolean) {
@@ -103,21 +108,34 @@ function KycDetailPanel({ id, onBack, onDone }: { id: string; onBack: () => void
     try {
       await adminKycApi.verifyDocument(docId, verified);
       setTick((n) => n + 1);
-    } catch {
-      setActionError(t('auth.error'));
+    } catch (e) {
+      setActionError(apiErrorMessage(e, t('auth.error')));
     }
   }
 
   // Aperçu de la pièce (déchiffrée côté serveur, blob authentifié — §4).
   async function viewDoc(docId: string) {
     setActionError(null);
+    // Onglet ouvert AVANT l'attente : après un `await`, Safari iOS bloque `window.open` sans erreur.
+    // Aperçu plutôt que téléchargement : une pièce d'identité ne doit pas rester dans les téléchargements du poste.
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
     try {
       const blob = await getBlob(`/kyc/documents/${docId}/file`);
       const url = URL.createObjectURL(blob);
-      window.open(url, '_blank', 'noopener');
+      if (tab) tab.location.href = url;
+      else {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `piece-${docId}.${EXT[blob.type] ?? 'bin'}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch {
-      setActionError(t('auth.error'));
+    } catch (e) {
+      tab?.close();
+      setActionError(apiErrorMessage(e, t('auth.error')));
     }
   }
 
@@ -126,15 +144,22 @@ function KycDetailPanel({ id, onBack, onDone }: { id: string; onBack: () => void
     setActionError(null);
     try {
       await adminKycApi.review(id, { decision, notes: notes.trim() || undefined });
+      setConfirm(null);
       onDone();
-    } catch {
-      setActionError(t('auth.error'));
+    } catch (e) {
+      setActionError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(false);
     }
   }
 
   const allVerified = (data?.documents.length ?? 0) > 0 && (data?.documents ?? []).every((d) => d.verified);
+  // Même règle que le serveur pour laboratoire ET pharmacie : les deux pièces, toutes cochées.
+  const role = data?.user.role;
+  const piecesMissing =
+    (role === 'LABORATOIRE' || role === 'PHARMACIE') &&
+    (!allVerified || !['NATIONAL_ID', 'PRACTICE_LICENSE'].every((type) => (data?.documents ?? []).some((d) => d.type === type)));
+  const approveBlocked = piecesMissing || (role === 'LABORATOIRE' && !data?.labIdentity);
 
   return (
     <div className="space-y-4 lg:max-w-2xl lg:mx-auto">
@@ -151,7 +176,7 @@ function KycDetailPanel({ id, onBack, onDone }: { id: string; onBack: () => void
             <p className="font-display font-extrabold text-[0.9375rem] text-stone-800">
               {data.user.profile ? `${data.user.profile.firstName} ${data.user.profile.lastName}` : data.user.phone}
             </p>
-            <p className="text-[0.75rem] text-stone-400">{data.user.role} · {data.user.phone}</p>
+            <p className="text-[0.75rem] text-stone-400">{t(`role.${data.user.role}`)} · {data.user.phone}</p>
             {data.labIdentity && <dl className="mt-3 space-y-1 text-sm">
               {(['name', 'address', 'phone', 'licenseNumber'] as const).map((key) => <div key={key}><dt className="font-bold">{t(`labkyc.${key}`)}</dt><dd>{data.labIdentity![key]}</dd></div>)}
             </dl>}
@@ -183,7 +208,8 @@ function KycDetailPanel({ id, onBack, onDone }: { id: string; onBack: () => void
                   <button
                     type="button"
                     onClick={() => toggleDoc(d.id, !d.verified)}
-                    className={`shrink-0 card-pagne px-2.5 py-1 text-[0.6875rem] font-display font-bold border ${d.verified ? 'bg-terre-500 text-white border-stone-900' : 'bg-white text-stone-500 border-stone-300'}`}
+                    aria-pressed={d.verified}
+                    className={`shrink-0 card-pagne pagne-focus px-2.5 py-1 text-[0.6875rem] font-display font-bold border ${d.verified ? 'bg-terre-500 text-white border-stone-900' : 'bg-white text-stone-500 border-stone-300'}`}
                   >
                     {d.verified ? `✓ ${t('adminkyc.verified')}` : t('adminkyc.to_verify')}
                   </button>
@@ -204,21 +230,33 @@ function KycDetailPanel({ id, onBack, onDone }: { id: string; onBack: () => void
               className="w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-indigo-600"
             />
             {!allVerified && <p className="text-[0.75rem] text-ocre-600 mt-1"><span aria-hidden="true">⚠ </span>{t('adminkyc.warn_unverified')}</p>}
-            {actionError && <p className="text-[0.75rem] text-sos-600 font-bold mt-1">{actionError}</p>}
+            {actionError && !confirm && <p className="text-[0.75rem] text-sos-600 font-bold mt-1" role="alert">{actionError}</p>}
             <div className="grid grid-cols-3 gap-2 mt-3">
-              <Button variant="terre" className="text-[0.75rem] px-2 py-2" onClick={() => decide('APPROVED')} disabled={busy || (data.user.role === 'LABORATOIRE' && (!allVerified || !data.labIdentity || !['NATIONAL_ID', 'PRACTICE_LICENSE'].every((type) => data.documents.some((d) => d.type === type))))}>
+              <Button variant="terre" className="text-[0.75rem] px-2 py-2" onClick={() => { setActionError(null); setConfirm('APPROVED'); }} disabled={busy || approveBlocked}>
                 {t('admin.approve')}
               </Button>
               <Button variant="ocre" className="text-[0.75rem] px-2 py-2" onClick={() => decide('NEEDS_REVISION')} disabled={busy}>
                 {t('adminkyc.revision')}
               </Button>
-              <Button variant="sos" className="text-[0.75rem] px-2 py-2" onClick={() => decide('REJECTED')} disabled={busy}>
+              <Button variant="sos" className="text-[0.75rem] px-2 py-2" onClick={() => { setActionError(null); setConfirm('REJECTED'); }} disabled={busy}>
                 {t('admin.reject')}
               </Button>
             </div>
           </CardPagne>
         </>
       )}
+
+      <ConfirmDialog
+        open={confirm !== null}
+        title={confirm === 'REJECTED' ? t('admin.reject') : t('admin.approve')}
+        confirmLabel={confirm === 'REJECTED' ? t('admin.reject') : t('admin.approve')}
+        danger={confirm === 'REJECTED'}
+        busy={busy}
+        onConfirm={() => confirm && void decide(confirm)}
+        onCancel={() => { setConfirm(null); setActionError(null); }}
+      >
+        {actionError && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{actionError}</p>}
+      </ConfirmDialog>
     </div>
   );
 }

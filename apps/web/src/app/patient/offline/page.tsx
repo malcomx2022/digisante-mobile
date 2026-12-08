@@ -82,7 +82,7 @@ export default function OfflinePage() {
         <a href="/patient/triage" className="block underline decoration-dotted">{t('vault.triage')}</a>
         <p className="text-[0.8125rem]">{t('vault.network_only')}</p>
         <p className="text-[0.8125rem] font-bold text-sos-700">{t('offline.sos_active')}</p>
-        <a href="tel:112" className="block min-h-11 underline decoration-dotted">{t('sos.samu')} · 112</a>
+        <a href="tel:112" className="block min-h-11 underline decoration-dotted">{t('sos.samu')}</a>
       </CardPagne>
     </main>
 

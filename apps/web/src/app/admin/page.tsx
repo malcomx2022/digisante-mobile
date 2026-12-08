@@ -60,18 +60,18 @@ export default function AdminMetrics() {
         {m.loading && <Loading label={t('common.loading')} />}
         {m.error && <ErrorState label={t('auth.error')} />}
 
-        {/* KPI */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        {/* KPI — seulement une fois chargés : un échec n'affiche pas des zéros. */}
+        {m.data && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
           {kpis.map(([val, label, accent], i) => (
             <CardPagne key={i} stitch={i === 0 ? 'indigo' : false} className={cn('p-4', i % 2 ? 'lg:rotate-0 -rotate-1' : 'lg:rotate-0 rotate-1')}>
               <p className="text-[0.625rem] text-stone-400 font-extrabold uppercase tracking-wide mb-1">{label}</p>
               <p className={cn('font-display font-extrabold text-2xl lg:text-[1.625rem] leading-none', accent)}>{val}</p>
             </CardPagne>
           ))}
-        </div>
+        </div>}
 
-        {/* File KYC */}
-        <div>
+        {/* File KYC — masquée sans le scope kyc:review (la file répond 403). */}
+        {queue.errorStatus !== 403 && <div>
           <div className="flex items-center justify-between mb-2">
             <h2 className="font-display font-extrabold text-[0.875rem] text-stone-700">
               {t('admin.kyc_queue')} {m.data?.kyc?.pendingReview ? `(${m.data.kyc.pendingReview})` : ''}
@@ -81,7 +81,6 @@ export default function AdminMetrics() {
             </Link>
           </div>
           {queue.loading && <SkeletonCards label={t('common.loading')} />}
-          {/* Sans le scope kyc:review, la file répond 403 : ne pas l'afficher comme « vide ». */}
           {queue.error && <ErrorState label={t('auth.error')} />}
           {!queue.loading && !queue.error && items.length === 0 && <p className="text-[0.8125rem] text-stone-400">{t('common.empty')}</p>}
 
@@ -134,7 +133,7 @@ export default function AdminMetrics() {
               </table>
             </div>
           )}
-        </div>
+        </div>}
       </main>
     </>
   );

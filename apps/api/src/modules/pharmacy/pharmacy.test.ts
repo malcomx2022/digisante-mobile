@@ -106,6 +106,7 @@ describe.skipIf(!HAS_INFRA)('Pharmacie & Laboratoire (intégration)', () => {
     });
     const prescId = presc.json().id as string;
     const [a, b] = presc.json().items as { id: string }[];
+    await app.prisma.user.update({ where: { phone: PHONES[0]! }, data: { lang: 'EN' } }); // patient anglophone
 
     const dispense = await app.inject({
       method: 'POST',
@@ -115,6 +116,17 @@ describe.skipIf(!HAS_INFRA)('Pharmacie & Laboratoire (intégration)', () => {
     });
     expect(dispense.statusCode).toBe(200);
     expect(dispense.json().status).toBe('PARTIALLY_DISPENSED');
+
+    // §4 : notification stockée dans la langue de chaque destinataire, statut lisible.
+    const notes = await app.prisma.notification.findMany({
+      where: { type: 'PRESCRIPTION_READY', recipient: { phone: { in: [PHONES[0]!, PHONES[1]!] } } },
+      orderBy: { createdAt: 'desc' }, take: 2, select: { title: true, body: true, recipient: { select: { phone: true } } },
+    });
+    const noteOf = (phone: string) => notes.find((n) => n.recipient.phone === phone);
+    expect(noteOf(PHONES[0]!)?.body).toBe('The prescription has been partly dispensed.');
+    expect(noteOf(PHONES[1]!)?.body).toBe('L’ordonnance a été délivrée en partie.');
+    expect(notes.some((n) => /DISPENSED/.test(`${n.title} ${n.body}`))).toBe(false);
+    await app.prisma.user.update({ where: { phone: PHONES[0]! }, data: { lang: 'FR' } });
 
     const journal = await app.inject({ method: 'GET', url: '/api/v1/pharmacy/dispensations', headers: auth(pharmacistToken) });
     const latest = journal.json()[0];

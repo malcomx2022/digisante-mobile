@@ -44,8 +44,9 @@ export function PhrasebookPanel({
             key={l}
             type="button"
             onClick={() => setTarget(l)}
+            aria-pressed={target === l}
             className={cn(
-              'text-[0.625rem] font-bold px-2 py-0.5 card-pagne border',
+              'text-[0.625rem] font-bold px-2 py-0.5 card-pagne pagne-focus border',
               target === l ? `${accent} text-white border-transparent` : 'bg-white text-stone-600 border-stone-300',
             )}
           >
@@ -61,8 +62,9 @@ export function PhrasebookPanel({
             key={c}
             type="button"
             onClick={() => setCategory(c)}
+            aria-pressed={category === c}
             className={cn(
-              'text-[0.625rem] px-2 py-0.5 card-pagne',
+              'text-[0.625rem] px-2 py-0.5 card-pagne pagne-focus',
               category === c ? 'bg-stone-800 text-white' : 'bg-stone-100 text-stone-600',
             )}
           >
@@ -78,7 +80,7 @@ export function PhrasebookPanel({
             key={p.key}
             type="button"
             onClick={() => onPick(phraseText(p, target))}
-            className="w-full text-left bg-stone-50 hover:bg-stone-100 card-pagne px-2 py-1.5 border border-stone-200"
+            className="w-full text-left bg-stone-50 hover:bg-stone-100 card-pagne pagne-focus px-2 py-1.5 border border-stone-200"
           >
             <span className="block text-[0.8125rem] text-stone-800">{phraseText(p, ownLang)}</span>
             {target !== ownLang && <span className="block text-[0.6875rem] text-stone-500 mt-0.5">→ {phraseText(p, target)}</span>}

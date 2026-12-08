@@ -31,15 +31,17 @@ test('coller un partage ouvre son dossier sans ressaisir le jeton, y compris apr
   const requests = await installShareFixture(page);
   await page.goto('/pro/patient');
   const paste = page.getByRole('textbox', { name: 'Coller le lien de partage du patient' });
-  await paste.fill('http://127.0.0.1:3000/pro/patient?patientId=patient-a&token=share-patient-a');
+  await paste.fill('http://127.0.0.1:3000/pro/patient?patientId=patient-a#token=share-patient-a');
   await page.getByRole('button', { name: 'Ouvrir le dossier partagé' }).click();
   await expect(page.getByText('Dossier synthétique patient-a share-patient-a', { exact: true })).toBeVisible();
   expect(requests).toEqual([{ patientId: 'patient-a', token: 'share-patient-a' }]);
+  // §4 : le jeton ne reste jamais dans l'adresse de la page.
+  expect(page.url()).not.toContain('share-patient-a');
   await expect(page.getByRole('textbox', { name: 'Jeton de partage', exact: true })).toHaveCount(0);
 
   await page.goBack();
   await expect(paste).toHaveValue('');
-  await paste.fill('http://127.0.0.1:3000/pro/patient?patientId=patient-b&token=share-patient-b');
+  await paste.fill('http://127.0.0.1:3000/pro/patient?patientId=patient-b#token=share-patient-b');
   await page.getByRole('button', { name: 'Ouvrir le dossier partagé' }).click();
   await expect(page.getByText('Dossier synthétique patient-b share-patient-b', { exact: true })).toBeVisible();
   await expect(page.getByText('Dossier synthétique patient-a share-patient-a', { exact: true })).toHaveCount(0);

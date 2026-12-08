@@ -26,7 +26,7 @@ export default function PharmacieHistoryPage() {
           <h1 className="font-display font-extrabold text-2xl">{t('pharmacie.history')}</h1>
           <p className="text-[0.75rem] text-white/80">{t('pharmacie.history_sub')}</p>
         </div>
-        <Link href="/pharmacie" className="card-pagne bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold">
+        <Link href="/pharmacie" className="card-pagne pagne-focus bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold">
           {t('common.back')}
         </Link>
       </div>

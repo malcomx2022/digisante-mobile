@@ -12,7 +12,7 @@ import { useOnline } from '@/lib/offline/online';
 import { useVault } from '@/lib/offline/useVault';
 
 const category = (m: QueuedMutation) => m.onlineOnly ? 'vault.online_ticket' : m.path.startsWith('/chat/') ? 'chat.title' : m.path.startsWith('/vaccinations') ? 'vaccinations.title' : m.path.startsWith('/maternity') ? 'maternity.title' : m.path.startsWith('/notifications') ? 'notifications.title' : 'vault.legacy_action';
-const reviewPath = (m: QueuedMutation, space: string) => m.onlineOnly ? space : m.path.startsWith('/chat/') ? `${space}/chat` : m.path.startsWith('/vaccinations') ? '/patient/vaccinations' : m.path.startsWith('/maternity') ? '/patient/maternity' : m.path.startsWith('/notifications') ? `${space}/notifications` : space;
+const reviewPath = (m: QueuedMutation, space: string) => m.onlineOnly ? space : m.path.startsWith('/chat/') ? (space === '/pro' ? '/pro/messages' : `${space}/chat`) : m.path.startsWith('/vaccinations') ? '/patient/vaccinations' : m.path.startsWith('/maternity') ? '/patient/maternity' : m.path.startsWith('/notifications') ? `${space}/notifications` : space;
 export function SyncActions() {
   const { user } = useAuth(); const { t } = useLocale(); const online = useOnline(); const { open, tick } = useVault();
   const [queue, setQueue] = useState<QueuedMutation[]>([]); const [failed, setFailed] = useState<FailedMutation[]>([]);

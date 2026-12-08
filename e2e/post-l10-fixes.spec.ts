@@ -82,7 +82,7 @@ test('C1 — paiement Portefeuille confirmé : « Paiement confirmé », avant e
     await prisma.appointment.create({ data: { patientId: patient.patient!.id, doctorId: doctor.doctor!.id, type: 'PHYSICAL', status: 'CONFIRMED', scheduledAt: new Date(Date.now() + 2 * 86_400_000) } });
 
     await page.goto('/patient/appointments');
-    await page.getByRole('button', { name: /^Payer · 3\s*000 XOF$/ }).click();
+    await page.getByRole('button', { name: /^Payer · 3\s*000 FCFA$/ }).click();
     await page.getByRole('button', { name: 'Wallet 🇫🇷' }).click();
     await expect(page.locator('[data-payment-status]')).toHaveText(/Paiement confirmé/);
     await expect(page.getByText('Paiement initié')).toHaveCount(0);

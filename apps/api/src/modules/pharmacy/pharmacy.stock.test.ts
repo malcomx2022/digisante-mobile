@@ -67,6 +67,24 @@ describe.skipIf(!HAS_INFRA)('Pharmacie — stock & disponibilité (intégration)
     expect(amox.json().items.length).toBe(0);
   });
 
+  it('position de l’officine : écrite par la pharmacie propriétaire, validée, puis utilisée par le tri', async () => {
+    const before = await app.inject({ method: 'GET', url: '/api/v1/pharmacy/me', headers: auth(pharma2) });
+    expect(before.json().hasLocation).toBe(true);
+    // Rôle et bornes.
+    expect((await app.inject({ method: 'PUT', url: '/api/v1/pharmacy/location', headers: auth(patient), payload: { lat: 6.37, lng: 2.39 } })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'PUT', url: '/api/v1/pharmacy/location', headers: auth(pharma2), payload: { lat: 91, lng: 2.39 } })).statusCode).toBe(422);
+    expect((await app.inject({ method: 'PUT', url: '/api/v1/pharmacy/location', headers: auth(pharma2), payload: { lat: 6.37 } })).statusCode).toBe(422);
+    // pharma2 se déclare à Cotonou, à côté du patient : seule SA ligne change.
+    const put = await app.inject({ method: 'PUT', url: '/api/v1/pharmacy/location', headers: auth(pharma2), payload: { lat: 6.3701, lng: 2.3901 } });
+    expect(put.statusCode).toBe(200);
+    expect(put.json()).toEqual({ hasLocation: true });
+    const rows = await app.prisma.pharmacy.findMany({ where: { user: { phone: { in: [PHONES[0]!, PHONES[1]!] } } }, select: { name: true, geolat: true, geolong: true } });
+    expect(rows.find((r) => r.name === 'Pharmacie Bohicon')).toMatchObject({ geolat: 6.3701, geolong: 2.3901 });
+    expect(rows.find((r) => r.name === 'Pharmacie Cotonou')).toMatchObject({ geolat: 6.3703, geolong: 2.3912 });
+    const res = await app.inject({ method: 'GET', url: '/api/v1/pharmacy/availability?q=parac&lat=6.37&lng=2.39', headers: auth(patient) });
+    expect(res.json().items[0].pharmacy.name).toBe('Pharmacie Bohicon');
+  });
+
   it('sécurité : une recherche joker LIKE (%%) ne vide pas l’inventaire', async () => {
     // `%%` (2 car.) passe la validation min(2) de la route ; sans nettoyage,
     // `contains: '%%'` (SQL LIKE) matcherait TOUT le stock. normalizeMed retire

@@ -91,6 +91,108 @@ describe.skipIf(!HAS_INFRA)('Revue §5 — paiements et annulation du RDV', () =
     ]);
   });
 
+  // ── Abandon d'un paiement en attente par le payeur (revue des écrans 08/12/2026, §5) ──
+  const upstream = (status: string | null, id = `abandon-${randomUUID()}`) => vi.mocked(globalThis.fetch).mockImplementation(async (url, init) => {
+    if (String(url).endsWith('/token')) return new Response(JSON.stringify({ url: 'https://sandbox-process.fedapay.com/review-synthetic-token' }));
+    if (init?.method === 'POST') return new Response(JSON.stringify({ 'v1/transaction': { id } }));
+    return status === null ? new Response('{}', { status: 503 }) : new Response(JSON.stringify({ 'v1/transaction': { id, status } }));
+  });
+  const abandon = (id: string, sub = patientUser, role: Role = 'PATIENT') => app.inject({ method: 'POST', url: `/api/v1/payments/${id}/abandon`, headers: auth(sub, role) });
+  const statusOf = async (id: string) => (await app.prisma.payment.findUniqueOrThrow({ where: { id } })).status;
+  const audits = (action: string, targetId: string) => app.prisma.auditLog.count({ where: { action, targetId } });
+
+  it('abandon : paiement en attente chez FedaPay → CANCELLED, audité une fois, RDV de nouveau payable', async () => {
+    upstream('pending');
+    const appt = await appointment();
+    const first = await pay(appt.id, 'MTN_MOMO'); expect(first.statusCode, first.body).toBe(201);
+    const paymentId = first.json().payment.id as string;
+    expect((await pay(appt.id)).statusCode).toBe(400); // bloqué tant que le paiement est en attente
+    const res = await abandon(paymentId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({ status: 'CANCELLED', abandoned: true });
+    expect((await abandon(paymentId)).json()).toEqual({ status: 'CANCELLED', abandoned: false }); // rejeu
+    expect(await audits('PAYMENT_ABANDONED', paymentId)).toBe(1);
+    const second = await pay(appt.id); expect(second.statusCode, second.body).toBe(201);
+    expect(await balance()).toBe(7000);
+    expect((await app.prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).appointmentId).toBeNull();
+  });
+
+  it('abandon : paiement PROCESSING (webhook pending reçu) abandonnable ; approbation tardive signalée sans effet (D-10)', async () => {
+    const fedapayId = `abandon-${randomUUID()}`; upstream('pending', fedapayId);
+    const appt = await appointment();
+    const paymentId = (await pay(appt.id, 'MTN_MOMO')).json().payment.id as string;
+    await app.prisma.payment.update({ where: { id: paymentId }, data: { status: 'PROCESSING' } });
+    expect((await abandon(paymentId)).json()).toEqual({ status: 'CANCELLED', abandoned: true });
+    await approve(fedapayId);
+    expect(await statusOf(paymentId)).toBe('CANCELLED');
+    expect(await app.prisma.financeEntry.count({ where: { paymentId } })).toBe(0);
+    expect(await audits('PAYMENT_CONFIRMED', paymentId)).toBe(0);
+    expect(await audits('PAYMENT_LATE_APPROVAL', paymentId)).toBe(1);
+  });
+
+  it('abandon : déjà approuvé chez FedaPay → paiement CONFIRMÉ, jamais abandonné', async () => {
+    upstream('approved');
+    const appt = await appointment();
+    const paymentId = (await pay(appt.id, 'MTN_MOMO')).json().payment.id as string;
+    const res = await abandon(paymentId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({ status: 'COMPLETED', abandoned: false });
+    expect(await statusOf(paymentId)).toBe('COMPLETED');
+    expect(await app.prisma.financeEntry.count({ where: { paymentId } })).toBe(1);
+    expect(await audits('PAYMENT_CONFIRMED', paymentId)).toBe(1);
+    expect(await audits('PAYMENT_ABANDONED', paymentId)).toBe(0);
+    expect((await abandon(paymentId)).statusCode).toBe(409);
+  });
+
+  it('abandon : refusé chez FedaPay → FAILED appliqué ; état illisible → 502 et rien ne change', async () => {
+    upstream('declined');
+    const declined = await appointment();
+    const declinedId = (await pay(declined.id, 'MTN_MOMO')).json().payment.id as string;
+    expect((await abandon(declinedId)).json()).toEqual({ status: 'FAILED', abandoned: false });
+    upstream(null);
+    const appt = await appointment();
+    const paymentId = (await pay(appt.id, 'MTN_MOMO')).json().payment.id as string;
+    expect((await abandon(paymentId)).statusCode).toBe(502);
+    expect(await statusOf(paymentId)).toBe('PENDING');
+    expect(await audits('PAYMENT_ABANDONED', paymentId)).toBe(0);
+  });
+
+  it('abandon : autrui → 404 ; recharge ou paiement réglé → refus ; abandons simultanés → une seule transition', async () => {
+    upstream('pending');
+    const appt = await appointment();
+    const paymentId = (await pay(appt.id, 'MTN_MOMO')).json().payment.id as string;
+    expect((await abandon(paymentId, doctorUser, 'MEDECIN')).statusCode).toBe(404);
+    expect((await abandon(paymentId, adminUser, 'ADMIN')).statusCode).toBe(404);
+    const topup = await app.prisma.payment.create({ data: { userId: patientUser, type: 'WALLET_TOPUP', method: 'MTN_MOMO', amount: 1000, status: 'PENDING', fedapayId: `topup-${randomUUID()}` } });
+    expect((await abandon(topup.id)).statusCode).toBe(400);
+    const paid = await appointment();
+    const paidId = (await pay(paid.id)).json().payment.id as string;
+    expect((await abandon(paidId)).statusCode).toBe(409);
+    expect(await balance()).toBe(7000);
+    const all = await Promise.all(Array.from({ length: 5 }, () => abandon(paymentId)));
+    expect(all.every((r) => r.statusCode === 200 && r.json().status === 'CANCELLED')).toBe(true);
+    expect(all.filter((r) => r.json().abandoned === true)).toHaveLength(1);
+    expect(await audits('PAYMENT_ABANDONED', paymentId)).toBe(1);
+  });
+
+  it('abandon et approbation simultanés : une seule issue, jamais capture ET abandon', async () => {
+    const fedapayId = `abandon-${randomUUID()}`; upstream('pending', fedapayId);
+    const appt = await appointment();
+    const paymentId = (await pay(appt.id, 'MTN_MOMO')).json().payment.id as string;
+    await Promise.all([abandon(paymentId), approve(fedapayId)]);
+    const status = await statusOf(paymentId);
+    const captures = await app.prisma.financeEntry.count({ where: { paymentId } });
+    if (status === 'COMPLETED') {
+      expect(captures).toBe(1);
+      expect(await audits('PAYMENT_ABANDONED', paymentId)).toBe(0);
+    } else {
+      expect(status).toBe('CANCELLED');
+      expect(captures).toBe(0);
+      expect(await audits('PAYMENT_ABANDONED', paymentId)).toBe(1);
+      expect(await audits('PAYMENT_LATE_APPROVAL', paymentId)).toBe(1);
+    }
+  });
+
   it('tarif figé au RDV : la hausse du médecin après réservation ne change pas le prix (revue 06/12)', async () => {
     const appt = await app.prisma.appointment.create({ data: { patientId, doctorId, type: 'PHYSICAL', status: 'CONFIRMED', scheduledAt: new Date(), fee: 3000 } });
     await app.prisma.doctor.update({ where: { id: doctorId }, data: { consultFee: 9000 } });

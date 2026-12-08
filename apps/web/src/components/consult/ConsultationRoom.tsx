@@ -214,7 +214,7 @@ export function ConsultationRoom({
             <button
               type="button"
               onClick={() => leave(chatPath)}
-              className="mt-3 bg-ocre-400 text-stone-900 font-display font-bold card-pagne px-4 py-2 text-[0.8125rem]"
+              className="mt-3 bg-ocre-400 text-stone-900 font-display font-bold card-pagne pagne-focus px-4 py-2 text-[0.8125rem]"
             >
               {t('teleconsult.open_chat')}
             </button>
@@ -227,9 +227,11 @@ export function ConsultationRoom({
         )}
 
 
-        {(!online || mode !== 'VIDEO') && (
-          <div className="absolute top-3 left-3 right-3 bg-ocre-400 text-stone-900 text-[0.75rem] font-display font-bold card-pagne px-3 py-1 text-center">
-            {t('teleconsult.low_network')} ({mode})
+        {(!online || mode === 'AUDIO') && (
+          <div role="status" className="absolute top-3 left-3 right-3 bg-ocre-400 text-stone-900 text-[0.75rem] font-display font-bold card-pagne px-3 py-1 text-center">
+            {/* Audio seul, ou réseau coupé. En mode messagerie, la carte centrale le dit déjà :
+                le répéter ici affichait deux fois le même texte. */}
+            {t(online && mode === 'AUDIO' ? 'teleconsult.audio_mode' : 'teleconsult.low_network')}
           </div>
         )}
       </div>
@@ -243,11 +245,11 @@ export function ConsultationRoom({
           type="button"
           onClick={downgrade}
           disabled={busy || mode === 'CHAT' || !consultationId}
-          className="bg-indigo-600 text-white font-display font-bold card-pagne px-4 py-3 text-[0.8125rem] disabled:opacity-50 focus-visible:ring-inset"
+          className="bg-indigo-600 text-white font-display font-bold card-pagne px-4 py-3 text-[0.8125rem] disabled:opacity-50 pagne-focus"
         >
           {t('teleconsult.downgrade')}
         </button>
-        <button type="button" onClick={() => leave(chatPath)} className="bg-indigo-600 text-white font-display font-bold card-pagne px-4 py-3 text-[0.8125rem] focus-visible:ring-inset">
+        <button type="button" onClick={() => leave(chatPath)} className="bg-indigo-600 text-white font-display font-bold card-pagne px-4 py-3 text-[0.8125rem] pagne-focus">
           {t('teleconsult.open_chat')}
         </button>
         {onEnd && (
@@ -255,7 +257,7 @@ export function ConsultationRoom({
             type="button"
             onClick={onEnd}
             disabled={endBusy}
-            className="bg-ocre-400 text-stone-900 font-display font-bold card-pagne px-4 py-3 text-[0.8125rem] disabled:opacity-50 focus-visible:ring-inset"
+            className="bg-ocre-400 text-stone-900 font-display font-bold card-pagne px-4 py-3 text-[0.8125rem] disabled:opacity-50 pagne-focus"
           >
             {endLabel}
           </button>
@@ -263,7 +265,7 @@ export function ConsultationRoom({
         <button
           type="button"
           onClick={() => leave(homePath)}
-          className="bg-sos-500 text-white font-display font-extrabold card-pagne px-5 py-3 rotate-3 focus-visible:ring-inset"
+          className="bg-sos-500 text-white font-display font-extrabold card-pagne px-5 py-3 rotate-3 pagne-focus"
         >
           {t('teleconsult.hangup')}
         </button>

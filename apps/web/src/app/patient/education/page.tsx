@@ -60,6 +60,7 @@ export default function EducationPage() {
           <button
             type="button"
             onClick={() => setCategory(null)}
+            aria-pressed={category === null}
             className={cn('shrink-0 card-pagne pagne-focus px-3 py-1.5 text-[0.75rem] font-display font-bold', category === null ? 'bg-sante-600 text-white' : 'bg-creme-deep text-stone-600')}
           >
             {t('education.all')}
@@ -69,6 +70,7 @@ export default function EducationPage() {
               key={c}
               type="button"
               onClick={() => setCategory(c)}
+              aria-pressed={category === c}
               className={cn('shrink-0 card-pagne pagne-focus px-3 py-1.5 text-[0.75rem] font-display font-bold', category === c ? 'bg-sante-600 text-white' : 'bg-creme-deep text-stone-600')}
             >
               {t(`edu.cat.${c}`)}
@@ -95,7 +97,7 @@ export default function EducationPage() {
                 <button
                   type="button"
                   onClick={() => toggleSpeak(c.id, title, body)}
-                  className="mt-3 card-pagne bg-sante-50 text-sante-700 font-display font-bold text-[0.75rem] px-3 py-1.5"
+                  className="mt-3 card-pagne pagne-focus bg-sante-50 text-sante-700 font-display font-bold text-[0.75rem] px-3 py-1.5"
                 >
                   {speakingId === c.id ? (
                     <><span aria-hidden="true">⏹</span> {t('education.stop')}</>

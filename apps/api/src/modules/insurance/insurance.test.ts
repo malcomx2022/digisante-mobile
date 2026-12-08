@@ -2,7 +2,24 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { invalidateProviders } from './insurance.service.js';
+import { coverageEndMs, effectiveStatus, invalidateProviders } from './insurance.service.js';
+
+describe('échéance de couverture (fin de journée à Porto-Novo)', () => {
+  const until12 = new Date('2026-12-12'); // saisie « jusqu'au 12 », stockée à minuit UTC
+
+  it('valable tout le 12 en heure locale, expirée le 13 à 0 h (23:00 UTC le 12)', () => {
+    expect(new Date(coverageEndMs(until12)).toISOString()).toBe('2026-12-12T23:00:00.000Z');
+    // 12 à 01:00 locale : l'ancien calcul (minuit UTC) la donnait déjà expirée.
+    expect(effectiveStatus('ACTIVE', until12, new Date('2026-12-12T00:00:01.000Z'))).toBe('ACTIVE');
+    expect(effectiveStatus('ACTIVE', until12, new Date('2026-12-12T22:59:59.000Z'))).toBe('ACTIVE');
+    expect(effectiveStatus('ACTIVE', until12, new Date('2026-12-12T23:00:00.000Z'))).toBe('EXPIRED');
+  });
+
+  it('sans échéance ou statut non ACTIVE : statut stocké', () => {
+    expect(effectiveStatus('ACTIVE', null, new Date())).toBe('ACTIVE');
+    expect(effectiveStatus('SUSPENDED', until12, new Date('2030-01-01'))).toBe('SUSPENDED');
+  });
+});
 
 const HAS_INFRA = Boolean(process.env.DATABASE_URL && process.env.REDIS_URL);
 const PHONES = ['+2290195410001'];

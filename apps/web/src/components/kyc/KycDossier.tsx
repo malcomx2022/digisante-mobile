@@ -23,6 +23,9 @@ interface Submission {
   accountVerified?: boolean;
 }
 
+// Extension d'après le type servi : le nom d'origine n'est pas toujours connu.
+const EXT: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
 const FILL: Record<string, string> = {
   NOT_SUBMITTED: 'w-1/4',
   UNDER_REVIEW: 'w-2/3',
@@ -49,9 +52,12 @@ const THEME = {
 export function KycDossier({
   accent = 'indigo',
   docTypes = KYC_DOCUMENT_TYPES,
+  requiredTypes,
 }: {
   accent?: keyof typeof THEME;
   docTypes?: readonly string[];
+  /** Pièces sans lesquelles le dossier ne peut pas être soumis (facultatif). */
+  requiredTypes?: string[];
 }) {
   const theme = THEME[accent];
   const { t } = useLocale();
@@ -76,6 +82,7 @@ export function KycDossier({
 
   // Le dossier n'est éditable qu'avant soumission (aligné sur le serveur).
   const editable = data ? ['NOT_SUBMITTED', 'NEEDS_REVISION'].includes(data.status) : false;
+  const missingRequired = (requiredTypes ?? []).some((ty) => !data?.documents.some((d) => d.type === ty));
 
   async function upload(file: File) {
     if (busy) return;
@@ -93,8 +100,8 @@ export function KycDossier({
       const dataBase64 = await fileToBase64(file);
       await post('/kyc/documents', { type: docType, mimeType: file.type, fileName: file.name, dataBase64 });
       setTick((x) => x + 1);
-    } catch {
-      setUploadError(t('auth.error'));
+    } catch (e) {
+      setUploadError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -102,11 +109,18 @@ export function KycDossier({
   }
 
   // Aperçu de sa propre pièce (blob authentifié — jamais d'URL publique, §4).
-  async function view(docId: string) {
+  async function view(docId: string, fileName?: string | null) {
     try {
       const blob = await getBlob(`/kyc/documents/${docId}/file`);
       const url = URL.createObjectURL(blob);
-      window.open(url, '_blank', 'noopener');
+      // Lien créé puis cliqué : un `window.open` après un `await` est bloqué par
+      // Safari iOS (hors geste utilisateur), sans aucune erreur.
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName || `piece-${docId}.${EXT[blob.type] ?? 'bin'}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
       setUploadError(t('auth.error'));
@@ -186,7 +200,7 @@ export function KycDossier({
                     <span className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
-                        onClick={() => view(d.id)}
+                        onClick={() => view(d.id, d.fileName)}
                         className={`text-[0.75rem] ${theme.link} font-display font-bold underline decoration-dotted underline-offset-4`}
                       >
                         {t('kyc.view')}
@@ -231,7 +245,7 @@ export function KycDossier({
               {uploadError && <p className="text-[0.75rem] text-sos-600 font-bold">{uploadError}</p>}
             </CardPagne>
 
-            <Button variant={theme.button} full onClick={submit} disabled={busy || data.documents.length === 0 || !editable}>
+            <Button variant={theme.button} full onClick={submit} disabled={busy || data.documents.length === 0 || !editable || missingRequired}>
               {t('pro.kyc_submit')}
             </Button>
           </>

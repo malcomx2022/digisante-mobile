@@ -42,7 +42,7 @@ export function LegalDocument({ id }: { id: LegalDocId }) {
           {LEGAL_DOC_IDS.filter((d) => d !== id).map((d) => (
             <Link key={d} href={`/legal/${d}`} className="text-sante-700 underline decoration-dotted underline-offset-4">{t(LINK_KEY[d])}</Link>
           ))}
-          <Link href="/login" className="text-sante-700 underline decoration-dotted underline-offset-4">{t('legal.back')}</Link>
+          <Link href="/" className="text-sante-700 underline decoration-dotted underline-offset-4">{t('legal.back')}</Link>
         </nav>
       </main>
     </div>

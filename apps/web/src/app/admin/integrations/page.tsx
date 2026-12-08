@@ -2,11 +2,12 @@
 
 import { useState } from 'react';
 
-import { Button, CardPagne } from '@/components/ui';
+import { Button, CardPagne, ConfirmDialog } from '@/components/ui';
 import { SpaceHeader } from '@/components/ui/SpaceHeader';
 import { ErrorState, SkeletonCards } from '@/components/ui/States';
 import { formatDateTime } from '@/i18n/format';
 import { useLocale } from '@/i18n/LocaleProvider';
+import { apiErrorMessage } from '@/lib/api/errors';
 import {
   integrationsApi,
   type IntegrationView,
@@ -23,8 +24,9 @@ function dt(s: string | null): string {
 }
 
 // D-25g — Gestion des API tierces (super admin, §3.6). Saisie/rotation des clés
-// (write-only, jamais affichées en clair) + webhooks. FedaPay = §5 (lecture seule,
-// géré via .env). Cloisonnement §4 : aucun contenu médical.
+// (write-only, jamais affichées en clair) + webhooks. FedaPay se gère ici comme les
+// autres (Lot E) ; seule la logique de paiement reste gelée (§5). Cloisonnement §4 :
+// aucun contenu médical.
 export default function AdminIntegrations() {
   const { t } = useLocale();
   const [tick, setTick] = useState(0);
@@ -72,6 +74,7 @@ function ProviderCard({ view, onChanged }: { view: IntegrationView; onChanged: (
   const [err, setErr] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<{ ok: boolean; missing: string[] } | null>(null);
   const [showWh, setShowWh] = useState(false);
+  const [confirmDisable, setConfirmDisable] = useState(false);
 
   const wh = useApi(
     () => (showWh && meta.supportsWebhooks ? integrationsApi.webhooks(view.provider) : Promise.resolve(null)),
@@ -104,7 +107,7 @@ function ProviderCard({ view, onChanged }: { view: IntegrationView; onChanged: (
       setValues({});
       onChanged();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : t('auth.error'));
+      setErr(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(false);
     }
@@ -115,9 +118,10 @@ function ProviderCard({ view, onChanged }: { view: IntegrationView; onChanged: (
     setErr(null);
     try {
       await integrationsApi.toggle(view.provider, !view.enabled);
+      setConfirmDisable(false);
       onChanged();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : t('auth.error'));
+      setErr(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(false);
     }
@@ -131,7 +135,7 @@ function ProviderCard({ view, onChanged }: { view: IntegrationView; onChanged: (
       const res = await integrationsApi.test(view.provider);
       if ('ok' in res) setTestResult(res);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : t('auth.error'));
+      setErr(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(false);
     }
@@ -166,7 +170,7 @@ function ProviderCard({ view, onChanged }: { view: IntegrationView; onChanged: (
         ))}
       </dl>
 
-      {err && <p className="text-[0.75rem] text-sos-600 font-bold mb-2">{err}</p>}
+      {err && !confirmDisable && <p className="text-[0.75rem] text-sos-600 font-bold mb-2" role="alert">{err}</p>}
 
       {/* FedaPay : gérable (Lot E) mais chemin de paiement §5 — rappel + renvoi Finances. */}
       {view.provider === 'FEDAPAY' && !view.frozen && (
@@ -192,7 +196,7 @@ function ProviderCard({ view, onChanged }: { view: IntegrationView; onChanged: (
               </Button>
             )}
             {view.source === 'db' && (
-              <Button variant={view.enabled ? 'sos' : 'sante'} className="text-[0.71875rem] px-2.5 py-1" disabled={busy} onClick={toggle}>
+              <Button variant={view.enabled ? 'sos' : 'sante'} className="text-[0.71875rem] px-2.5 py-1" disabled={busy} onClick={() => { if (view.enabled) { setErr(null); setConfirmDisable(true); } else void toggle(); }}>
                 {view.enabled ? t('integrations.disable') : t('integrations.enable')}
               </Button>
             )}
@@ -285,6 +289,19 @@ function ProviderCard({ view, onChanged }: { view: IntegrationView; onChanged: (
           )}
         </>
       )}
+
+      <ConfirmDialog
+        open={confirmDisable}
+        danger
+        busy={busy}
+        title={`${t('integrations.disable')} ${view.provider}`}
+        message={t('integrations.disable_confirm')}
+        confirmLabel={t('integrations.disable')}
+        onConfirm={() => void toggle()}
+        onCancel={() => { setConfirmDisable(false); setErr(null); }}
+      >
+        {err && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{err}</p>}
+      </ConfirmDialog>
     </CardPagne>
   );
 }

@@ -70,13 +70,9 @@ export default async function remindersRoutes(app: FastifyInstance) {
     return reply.code(201).send(reminder);
   });
 
-  // Mes rappels programmés.
-  app.get('/', authed, async (request) => {
-    return app.prisma.notification.findMany({
-      where: { recipientId: request.user.sub, scheduledAt: { not: null } },
-      orderBy: { scheduledAt: 'asc' },
-    });
-  });
+  // Mes rappels de traitement. Les autres notifications programmées (RDV, PEV, CPN,
+  // campagnes) restent dans le centre de notifications (`GET /notifications`).
+  app.get('/', authed, async (request) => med.listTreatmentReminders(app, request.user.sub));
 
   // ── Rappels horaires RÉCURRENTS d'observance (patient) ──
   app.get('/medication', patientOnly, async (request) => med.listMedicationReminders(app, request.user.sub));

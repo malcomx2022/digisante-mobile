@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/ui';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { dmpApi, type DmpDocument } from '@/lib/api/dmp';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { fileToBase64, MAX_UPLOAD_BYTES, UPLOAD_MIMES } from '@/lib/file';
 
 const ICON: Record<string, string> = {
@@ -59,9 +60,11 @@ export function RecordDocuments({ recordId, initialCount }: { recordId: string; 
     try {
       const dataBase64 = await fileToBase64(file);
       const created = await dmpApi.addDocument(recordId, file.name, file.type, dataBase64);
-      setDocs((d) => [...(d ?? []), created]);
-    } catch {
-      setError(t('auth.error'));
+      // Liste jamais chargée (échec initial) : la recharger plutôt que d'afficher la seule nouvelle pièce.
+      if (docs === null) await load();
+      else setDocs((d) => [...(d ?? []), created]);
+    } catch (e) {
+      setError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -73,7 +76,14 @@ export function RecordDocuments({ recordId, initialCount }: { recordId: string; 
     try {
       const blob = await dmpApi.documentBlob(doc.id);
       const url = URL.createObjectURL(blob);
-      window.open(url, '_blank', 'noopener');
+      // Lien créé puis cliqué : un `window.open` après un `await` est bloqué par
+      // Safari iOS (hors geste utilisateur), sans aucune erreur.
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = doc.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
       setError(t('auth.error'));
@@ -125,7 +135,7 @@ export function RecordDocuments({ recordId, initialCount }: { recordId: string; 
                 type="button"
                 onClick={() => setToDelete(d)}
                 aria-label={`${t('dmpdoc.delete')} ${d.filename}`}
-                className="shrink-0 card-pagne bg-sos-50 text-sos-700 font-display font-extrabold text-[0.6875rem] px-2.5 py-1"
+                className="shrink-0 card-pagne pagne-focus bg-sos-50 text-sos-700 font-display font-extrabold text-[0.6875rem] px-2.5 py-1"
               >
                 {t('dmpdoc.delete')}
               </button>

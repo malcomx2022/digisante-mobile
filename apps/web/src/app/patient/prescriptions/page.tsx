@@ -50,6 +50,10 @@ export default function PrescriptionsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="font-display font-extrabold">ORD · {p.id.slice(-6).toUpperCase()}</p>
+                  {/* État de délivrance de l'ordonnance (les lignes portent le leur plus bas). */}
+                  <p className="text-[0.75rem] font-bold text-ocre-200" data-prescription-status={p.status}>
+                    {t(`prescription.status.${p.status}`)}
+                  </p>
                   <p className="text-[0.75rem] text-white/80">
                     {t('prescriptions.valid_until', { date: formatDate(p.validUntil) })}
                   </p>
@@ -66,11 +70,11 @@ export default function PrescriptionsPage() {
             <div className="p-4">
               {p.items.map((it) => (
                 <div key={it.id} className="flex gap-3 py-2 border-b border-dashed border-stone-200 last:border-0">
-                  <span className={`w-1.5 rounded-full ${it.status === 'DISPENSED' ? 'bg-sante-500' : 'bg-ocre-400'}`} />
+                  <span className={`w-1.5 rounded-full ${it.status === 'DISPENSED' ? 'bg-sante-500' : it.status === 'UNAVAILABLE' ? 'bg-sos-500' : 'bg-ocre-400'}`} aria-hidden="true" />
                   <div className="flex-1 min-w-0">
                     <PrescriptionPosology item={it} />
                   </div>
-                  <Badge variant={it.status === 'DISPENSED' ? 'normal' : 'eleve'}>{t(`pharmacie.line.${it.status}`)}</Badge>
+                  <Badge variant={it.status === 'DISPENSED' ? 'normal' : it.status === 'PENDING' ? 'priorite' : 'eleve'}>{t(`pharmacie.line.${it.status}`)}</Badge>
                 </div>
               ))}
             </div>

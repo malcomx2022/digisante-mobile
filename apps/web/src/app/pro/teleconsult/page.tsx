@@ -27,8 +27,8 @@ function ProTeleconsult() {
     if (!consultationId || busy) return;
     setBusy(true);
     setEndError(null);
+    const text = report.trim();
     try {
-      const text = report.trim();
       // Effet immédiat, jamais mis en file (clôture + écriture clinique).
       await postNow(`/consultations/${consultationId}/end`, text ? { report: text } : {});
       router.push('/pro/agenda');
@@ -48,8 +48,8 @@ function ProTeleconsult() {
         }
       }
       setBusy(false);
-      // 403 = pas de partage DMP : clore sans compte rendu. Autre refus métier : tel quel.
-      setEndError(e instanceof ApiRequestError && e.status === 403 ? t('teleconsult.report_denied') : apiErrorMessage(e, t('auth.error')));
+      // 403 avec un compte rendu = pas de partage DMP : clore sans. Autre refus métier : tel quel.
+      setEndError(text && e instanceof ApiRequestError && e.status === 403 ? t('teleconsult.report_denied') : apiErrorMessage(e, t('auth.error')));
     }
   }
 

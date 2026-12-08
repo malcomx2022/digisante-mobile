@@ -25,10 +25,26 @@ function startOfDay(d: Date): Date {
   return x;
 }
 
+const TITLE = { FR: 'Rappel de traitement', EN: 'Treatment reminder' } as const;
+/**
+ * Titres des rappels de traitement. Sans colonne dédiée (aucune migration), c'est la
+ * seule marque qui les distingue des autres notifications SYSTEM programmées
+ * (PEV, CPN, campagnes) : `listTreatmentReminders` filtre dessus.
+ */
+export const MEDICATION_REMINDER_TITLES: string[] = Object.values(TITLE);
+
 /** Texte du rappel dans la langue du destinataire (repli FR). */
 function reminderText(lang: Lang, medicationName: string): { title: string; body: string } {
-  if (lang === 'EN') return { title: 'Treatment reminder', body: `Time to take: ${medicationName}` };
-  return { title: 'Rappel de traitement', body: `Pensez à prendre : ${medicationName}` };
+  if (lang === 'EN') return { title: TITLE.EN, body: `Time to take: ${medicationName}` };
+  return { title: TITLE.FR, body: `Pensez à prendre : ${medicationName}` };
+}
+
+/** Rappels de traitement émis pour le compte (écran « Rappels de traitement »). */
+export async function listTreatmentReminders(app: FastifyInstance, userId: string) {
+  return app.prisma.notification.findMany({
+    where: { recipientId: userId, type: 'SYSTEM', scheduledAt: { not: null }, title: { in: MEDICATION_REMINDER_TITLES } },
+    orderBy: { scheduledAt: 'asc' },
+  });
 }
 
 /** Liste les rappels horaires du patient. */

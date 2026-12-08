@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { normalizeBeninPhone, TERMS_VERSION, type Role } from '@digisante/shared';
 
-import { Button, KenteBar, StatusBar } from '@/components/ui';
+import { Button, KenteBar, LangSwitcher, StatusBar } from '@/components/ui';
 import { LegalLinks } from '@/components/legal/LegalDocument';
 import { useAuth } from '@/auth/AuthProvider';
 import { spaceFor } from '@/auth/spaces';
@@ -50,6 +50,8 @@ export default function LoginPage() {
   const isDoctor = role === 'MEDECIN';
   const isEstablishment = role === 'PHARMACIE' || role === 'LABORATOIRE';
   const isAsc = role === 'ASC';
+  // Tarif facultatif, mais une valeur hors borne (même règle que le serveur) bloque l'envoi.
+  const feeInvalid = isDoctor && consultFee.trim() !== '' && !(Number(consultFee) > 0 && Number(consultFee) <= 1_000_000);
 
   /** Construit le corps d'inscription selon le rôle sélectionné. */
   function buildBody(): RegisterBody {
@@ -58,8 +60,8 @@ export default function LoginPage() {
     if (isDoctor) {
       body.speciality = speciality.trim();
       body.licenseNumber = licenseNumber.trim();
-      const fee = Number(consultFee);
-      if (consultFee.trim() && Number.isFinite(fee) && fee >= 0) body.consultFee = fee;
+      // Même borne que le serveur : entier > 0 et ≤ 1 000 000 XOF (contrôlée par feeInvalid).
+      if (consultFee.trim() && !feeInvalid) body.consultFee = Number(consultFee);
     }
     if (isEstablishment) {
       body.establishmentName = establishmentName.trim();
@@ -74,6 +76,7 @@ export default function LoginPage() {
     if (mode !== 'register') return null;
     if (!firstName.trim() || !lastName.trim()) return t('auth.err_name_required');
     if (isDoctor && (!speciality.trim() || !licenseNumber.trim())) return t('auth.err_doctor_required');
+    if (feeInvalid) return t('auth.err_consult_fee');
     if (isEstablishment && !establishmentName.trim()) return t('auth.err_establishment_required');
     if (isAsc && !zone.trim()) return t('auth.err_zone_required');
     if (!acceptTerms) return t('legal.accept_required');
@@ -134,7 +137,7 @@ export default function LoginPage() {
     <div className="min-h-dvh-screen wax-light flex flex-col lg:items-center lg:justify-center">
       <div className="mx-auto w-full max-w-[420px] flex-1 lg:flex-none bg-creme flex flex-col shadow-xl lg:my-8">
         <header className="bg-sante-900 bogolan-dark relative pb-14 text-white">
-          <StatusBar dark lang={lang} />
+          <StatusBar dark right={<LangSwitcher dark />} />
           <div className="px-6 pt-4">
             <h1 className="font-display font-extrabold text-2xl">{t('auth.title')}</h1>
           </div>
@@ -156,6 +159,7 @@ export default function LoginPage() {
                             key={r}
                             type="button"
                             onClick={() => setRole(r)}
+                            aria-pressed={r === role}
                             className={cn(
                               'card-pagne pagne-focus px-3 py-1.5 text-[0.75rem] font-display font-bold',
                               r === role ? 'bg-sante-600 text-white' : 'bg-creme-deep text-stone-600',
@@ -178,7 +182,8 @@ export default function LoginPage() {
                       <>
                         <input className={inputCls} placeholder={t('auth.speciality')} aria-label={t('auth.speciality')} value={speciality} onChange={(e) => setSpeciality(e.target.value)} />
                         <input className={inputCls} placeholder={t('auth.license_number')} aria-label={t('auth.license_number')} value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} />
-                        <input className={inputCls} inputMode="numeric" placeholder={t('auth.consult_fee')} aria-label={t('auth.consult_fee')} value={consultFee} onChange={(e) => setConsultFee(e.target.value.replace(/\D/g, ''))} />
+                        <input className={inputCls} inputMode="numeric" placeholder={t('auth.consult_fee')} aria-label={t('auth.consult_fee')} aria-invalid={feeInvalid} value={consultFee} onChange={(e) => setConsultFee(e.target.value.replace(/\D/g, ''))} />
+                        {feeInvalid && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{t('auth.err_consult_fee')}</p>}
                       </>
                     )}
 
@@ -235,12 +240,25 @@ export default function LoginPage() {
                 <Button variant="sante" full onClick={confirm} disabled={busy || code.length !== 6}>
                   {t('auth.verify')}
                 </Button>
-                <button type="button" onClick={sendCode} className="w-full text-center text-[0.8125rem] text-sante-700 underline decoration-dotted underline-offset-4">
+                <button type="button" onClick={sendCode} disabled={busy} className="w-full text-center text-[0.8125rem] text-sante-700 underline decoration-dotted underline-offset-4 disabled:opacity-50">
                   {t('auth.resend')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('phone');
+                    setCode('');
+                    setHint(null);
+                    setError(null);
+                  }}
+                  disabled={busy}
+                  className="w-full text-center text-[0.8125rem] text-stone-600 underline decoration-dotted underline-offset-4 disabled:opacity-50"
+                >
+                  <span aria-hidden="true">← </span>{t('common.back')}
                 </button>
               </>
             )}
-            {error && <p className="text-[0.8125rem] text-sos-600 font-bold">{error}</p>}
+            {error && <p className="text-[0.8125rem] text-sos-600 font-bold" role="alert">{error}</p>}
           </div>
         </main>
       </div>

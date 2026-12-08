@@ -8,6 +8,7 @@ import { SpaceHeader } from '@/components/ui/SpaceHeader';
 import { Empty, ErrorState, SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { get, post } from '@/lib/api/client';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/i18n/format';
@@ -105,8 +106,8 @@ export default function AdminUsers() {
       await post(`/admin/users/${pending.id}/${action}`);
       setPending(null);
       setTick((x) => x + 1);
-    } catch {
-      setActionError(t('auth.error'));
+    } catch (e) {
+      setActionError(apiErrorMessage(e, t('auth.error')));
       setPending(null);
     } finally {
       setBusy(false);
@@ -127,7 +128,7 @@ export default function AdminUsers() {
             type="button"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={!hasPrev}
-            className="card-pagne bg-white border border-stone-200 text-stone-600 text-[0.75rem] font-display font-bold px-4 py-2.5 disabled:opacity-40"
+            className="card-pagne bg-white border border-stone-200 text-stone-600 text-[0.75rem] font-display font-bold px-4 py-2.5 disabled:opacity-40 pagne-focus"
           >
             <span aria-hidden="true">‹ </span>{t('admin.prev')}
           </button>
@@ -135,7 +136,7 @@ export default function AdminUsers() {
             type="button"
             onClick={() => setPage((p) => p + 1)}
             disabled={!hasNext}
-            className="card-pagne bg-white border border-stone-200 text-stone-600 text-[0.75rem] font-display font-bold px-4 py-2.5 disabled:opacity-40"
+            className="card-pagne bg-white border border-stone-200 text-stone-600 text-[0.75rem] font-display font-bold px-4 py-2.5 disabled:opacity-40 pagne-focus"
           >
             {t('admin.next')}<span aria-hidden="true"> ›</span>
           </button>
@@ -161,7 +162,8 @@ export default function AdminUsers() {
             <button
               type="button"
               onClick={() => setRole(null)}
-              className={cn('card-pagne px-2.5 py-1 text-[0.6875rem] font-display font-bold', role === null ? 'bg-indigo-600 text-white' : 'bg-creme-deep text-stone-600')}
+              aria-pressed={role === null}
+              className={cn('card-pagne pagne-focus px-2.5 py-1 text-[0.6875rem] font-display font-bold', role === null ? 'bg-indigo-600 text-white' : 'bg-creme-deep text-stone-600')}
             >
               {t('admin.all')}
             </button>
@@ -170,7 +172,8 @@ export default function AdminUsers() {
                 key={r}
                 type="button"
                 onClick={() => setRole(r === role ? null : r)}
-                className={cn('card-pagne px-2.5 py-1 text-[0.6875rem] font-display font-bold', r === role ? 'bg-indigo-600 text-white' : 'bg-creme-deep text-stone-600')}
+                aria-pressed={r === role}
+                className={cn('card-pagne pagne-focus px-2.5 py-1 text-[0.6875rem] font-display font-bold', r === role ? 'bg-indigo-600 text-white' : 'bg-creme-deep text-stone-600')}
               >
                 {t(`role.${r}`)}
               </button>
@@ -192,7 +195,7 @@ export default function AdminUsers() {
         <p className="text-[0.75rem] text-stone-400">{t('admin.no_medical')}</p>
         {loading && <SkeletonCards label={t('common.loading')} />}
         {error && <ErrorState label={t('auth.error')} />}
-        {actionError && <p className="text-[0.75rem] text-sos-600 font-bold">{actionError}</p>}
+        {actionError && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{actionError}</p>}
         {!loading && !error && total === 0 && <Empty label={t('common.empty')} />}
 
         {/* ── Mobile : cartes ── */}
@@ -208,9 +211,12 @@ export default function AdminUsers() {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {statusBadge(u.status)}
-                  <Button variant={u.status === 'SUSPENDED' ? 'sante' : 'sos'} className="text-[0.6875rem] px-2.5 py-1" onClick={() => toggle(u)}>
-                    {u.status === 'SUSPENDED' ? t('admin.activate') : t('admin.suspend')}
-                  </Button>
+                  {/* Les administrateurs se gèrent depuis /admin/admins (le serveur refuse ici). */}
+                  {u.role !== 'ADMIN' && (
+                    <Button variant={u.status === 'SUSPENDED' ? 'sante' : 'sos'} className="text-[0.6875rem] px-2.5 py-1" onClick={() => toggle(u)}>
+                      {u.status === 'SUSPENDED' ? t('admin.activate') : t('admin.suspend')}
+                    </Button>
+                  )}
                 </div>
               </CardPagne>
             ))}
@@ -247,7 +253,15 @@ export default function AdminUsers() {
                           {initials(u)}
                         </div>
                         <div className="min-w-0">
-                          <p className="font-bold text-[0.8125rem] text-stone-900 truncate">{fullName(u)}</p>
+                          {/* Sélection au clavier : la ligne seule n'est pas focalisable. */}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedId(u.id)}
+                            aria-pressed={selectedId === u.id}
+                            className="block max-w-full text-left font-bold text-[0.8125rem] text-stone-900 truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                          >
+                            {fullName(u)}
+                          </button>
                           <p className="text-[0.625rem] text-stone-400 truncate">{u.phone}</p>
                         </div>
                       </div>
@@ -293,7 +307,7 @@ export default function AdminUsers() {
                     <div className="flex justify-between gap-2 items-center"><span className="text-stone-400">{t('admin.col_status')}</span>{statusBadge(selected.status)}</div>
                   </div>
                 </CardPagne>
-                <CardPagne className="p-4">
+                {selected.role !== 'ADMIN' && <CardPagne className="p-4">
                   <p className="font-display font-extrabold text-[0.8125rem] text-stone-900 mb-2.5">{t('admin.account_actions')}</p>
                   <Button
                     full
@@ -306,7 +320,7 @@ export default function AdminUsers() {
                   <p className="text-[0.59375rem] text-stone-400 mt-2.5 leading-snug">
                     <span aria-hidden="true">⚠ </span>{t('admin.no_medical')}
                   </p>
-                </CardPagne>
+                </CardPagne>}
               </>
             ) : (
               <CardPagne className="p-5">

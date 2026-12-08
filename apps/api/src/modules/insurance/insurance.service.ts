@@ -8,6 +8,7 @@ import type { FastifyInstance } from 'fastify';
 
 import { getCached, invalidateCache } from '@/lib/cache.js';
 import { conflict, forbidden, notFound } from '@/lib/errors.js';
+import { BENIN_UTC_OFFSET_MIN } from '@/modules/appointments/appointments.rules.js';
 
 // Référentiel assureurs = données PUBLIQUES et NON personnelles (§4-safe),
 // quasi statiques (peuplées au seed). Bonne cible de cache read-through pour
@@ -21,9 +22,19 @@ async function patientIdOf(app: FastifyInstance, userId: string): Promise<string
   return p.id;
 }
 
-/** Statut effectif : EXPIRED si la date d'expiration est dépassée, sinon le statut stocké. */
-function effectiveStatus(status: string, expiresAt: Date | null, now: Date): string {
-  if (status === 'ACTIVE' && expiresAt && expiresAt.getTime() < now.getTime()) return 'EXPIRED';
+/**
+ * Fin de validité : l'échéance est une DATE (saisie « AAAA-MM-JJ », stockée à minuit
+ * UTC). La couverture vaut jusqu'à la fin de ce jour à Porto-Novo (UTC+1 fixe), soit
+ * 23:00 UTC ; comparée telle quelle, elle expirait le jour même à 1 h du matin.
+ */
+export function coverageEndMs(expiresAt: Date): number {
+  const nextDayUtc = Date.UTC(expiresAt.getUTCFullYear(), expiresAt.getUTCMonth(), expiresAt.getUTCDate() + 1);
+  return nextDayUtc - BENIN_UTC_OFFSET_MIN * 60_000;
+}
+
+/** Statut effectif : EXPIRED une fois le jour d'échéance terminé, sinon le statut stocké. */
+export function effectiveStatus(status: string, expiresAt: Date | null, now: Date): string {
+  if (status === 'ACTIVE' && expiresAt && now.getTime() >= coverageEndMs(expiresAt)) return 'EXPIRED';
   return status;
 }
 

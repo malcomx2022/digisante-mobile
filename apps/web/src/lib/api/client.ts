@@ -201,10 +201,10 @@ export async function get<T>(path: string, opts: number | GetOptions = {}): Prom
  * GET binaire authentifié (pièces KYC…) : renvoie un Blob. Jamais mis en file
  * hors-ligne ; les fichiers sont servis par endpoint authentifié uniquement (§4).
  */
-export async function getBlob(path: string): Promise<Blob> {
+export async function getBlob(path: string, init?: { headers?: HeadersInit }): Promise<Blob> {
   const generation = sessionGeneration;
   const res = await withAuthRetry(path, () =>
-    fetch(`${BASE}${PREFIX}${path}`, { headers: headers(), credentials: 'include', cache: 'no-store' }),
+    fetch(`${BASE}${PREFIX}${path}`, { headers: headers(init?.headers), credentials: 'include', cache: 'no-store' }),
   generation);
   if (!res.ok) throw new ApiRequestError(res.status, { code: 'HTTP_ERROR', message: `HTTP ${res.status}` });
   const blob = await res.blob();

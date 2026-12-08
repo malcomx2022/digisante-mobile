@@ -7,6 +7,7 @@ import { SpaceHeader } from '@/components/ui/SpaceHeader';
 import { ErrorState, Skeleton, SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { get } from '@/lib/api/client';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { supportApi, type SupportAccount } from '@/lib/api/support';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
@@ -44,6 +45,14 @@ export default function AdminSupport() {
   const [busy, setBusy] = useState(false);
   const [confirmUnlock, setConfirmUnlock] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [unlockErr, setUnlockErr] = useState<string | null>(null);
+
+  function select(id: string) {
+    if (id === selectedId) return;
+    setSelectedId(id);
+    setNote('');
+    setErr(null);
+  }
 
   useEffect(() => {
     const id = setTimeout(() => setDebouncedQ(q.trim()), 300);
@@ -57,18 +66,19 @@ export default function AdminSupport() {
   const results = search.data?.data ?? [];
 
   const acc = useApi<SupportAccount | null>(() => (selectedId ? supportApi.account(selectedId) : Promise.resolve(null)), [selectedId, tick]);
-  const account = selectedId ? acc.data : null;
+  // La fiche du compte précédent ne doit jamais rester sous des actions qui visent le nouveau.
+  const account = selectedId && acc.data?.user.id === selectedId ? acc.data : null;
 
   async function doUnlock() {
     if (!selectedId) return;
     setBusy(true);
-    setErr(null);
+    setUnlockErr(null);
     try {
       await supportApi.unlock(selectedId);
       setConfirmUnlock(false);
       setTick((x) => x + 1);
-    } catch {
-      setErr(t('auth.error'));
+    } catch (e) {
+      setUnlockErr(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(false);
     }
@@ -82,8 +92,8 @@ export default function AdminSupport() {
       await supportApi.addNote(selectedId, note.trim());
       setNote('');
       setTick((x) => x + 1);
-    } catch {
-      setErr(t('auth.error'));
+    } catch (e) {
+      setErr(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(false);
     }
@@ -114,7 +124,8 @@ export default function AdminSupport() {
                 <button
                   key={u.id}
                   type="button"
-                  onClick={() => setSelectedId(u.id)}
+                  onClick={() => select(u.id)}
+                  aria-pressed={selectedId === u.id}
                   className={cn('card-pagne pagne-focus px-3 py-1.5 text-[0.75rem] font-display font-bold', selectedId === u.id ? 'bg-indigo-600 text-white' : 'bg-creme-deep text-stone-600')}
                 >
                   {nameOf(u)} · {u.phone}
@@ -129,7 +140,7 @@ export default function AdminSupport() {
         {!selectedId && <p className="text-[0.8125rem] text-stone-500 text-center py-4">{t('admin.detail_hint')}</p>}
         {err && <p className="text-[0.75rem] text-sos-600 font-bold">{err}</p>}
         {acc.error && selectedId && <ErrorState label={t('auth.error')} />}
-        {acc.loading && selectedId && !account && <SkeletonCards count={2} label={t('common.loading')} />}
+        {selectedId && !account && !acc.error && <SkeletonCards count={2} label={t('common.loading')} />}
 
         {account && (
           <div className="lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start space-y-4 lg:space-y-0">
@@ -140,8 +151,8 @@ export default function AdminSupport() {
                 <div className="mt-2 space-y-1 text-[0.71875rem]">
                   <Row label={t('admin.phone')} value={account.user.phone} />
                   {account.user.email && <Row label={t('admin.email')} value={account.user.email} />}
-                  <Row label={t('admin.col_role')} value={account.user.role} />
-                  <Row label={t('admin.col_status')} value={account.user.status} />
+                  <Row label={t('admin.col_role')} value={t(`role.${account.user.role}`)} />
+                  <Row label={t('admin.col_status')} value={t(`admin.user_status.${account.user.status}`)} />
                   {account.user.lang && <Row label={t('admin.col_lang')} value={account.user.lang} />}
                   <Row label={t('admin.col_joined')} value={formatDate(account.user.createdAt, { dateStyle: 'medium' })} />
                 </div>
@@ -152,7 +163,7 @@ export default function AdminSupport() {
                 {account.lockout.locked ? (
                   <>
                     <p className="text-[0.75rem] text-sos-600 font-bold"><span aria-hidden="true">⚠ </span>{t('admin.locked')} · {account.lockout.attempts} {t('admin.attempts')}</p>
-                    <Button variant="sos" full className="mt-2 text-[0.8125rem]" onClick={() => setConfirmUnlock(true)}>{t('admin.unlock')}</Button>
+                    <Button variant="sos" full className="mt-2 text-[0.8125rem]" onClick={() => { setUnlockErr(null); setConfirmUnlock(true); }}>{t('admin.unlock')}</Button>
                   </>
                 ) : (
                   <p className="text-[0.75rem] text-sante-700 font-bold"><span aria-hidden="true">✓ </span>{t('admin.no_lock')}</p>
@@ -209,7 +220,9 @@ export default function AdminSupport() {
         confirmLabel={t('admin.unlock')}
         onConfirm={doUnlock}
         onCancel={() => setConfirmUnlock(false)}
-      />
+      >
+        {unlockErr && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{unlockErr}</p>}
+      </ConfirmDialog>
     </>
   );
 }

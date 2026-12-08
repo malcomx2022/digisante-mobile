@@ -173,7 +173,6 @@ export default function AdminFinance() {
                   </select>
                 </label>
               </div>
-              {err && <p className="text-[0.75rem] text-sos-600 font-bold mb-2" role="alert">{err}</p>}
               {pays.loading && !pays.data && <SkeletonCards count={2} label={t('common.loading')} />}
               {pays.error && <ErrorState label={t('common.load_error')} />}
               {pays.data && pays.data.data.length === 0 && <p className="text-[0.8125rem] text-stone-400">{t('common.empty')}</p>}
@@ -217,6 +216,7 @@ export default function AdminFinance() {
             <section>
               <h2 className="font-display font-extrabold text-[0.875rem] text-stone-700 mb-2">{t('finance.webhooks')}</h2>
               {wh.loading && !wh.data && <SkeletonCards count={2} label={t('common.loading')} />}
+              {wh.error && <ErrorState label={t('common.load_error')} />}
               {wh.data && wh.data.data.length === 0 && <p className="text-[0.8125rem] text-stone-400">{t('common.empty')}</p>}
               {wh.data && wh.data.data.length > 0 && (
                 <CardPagne className="p-0 overflow-hidden">
@@ -254,7 +254,7 @@ export default function AdminFinance() {
         message={target ? t('finance.refund_confirm', { amount: xof(target.amount) }) : ''}
         confirmLabel={t('finance.refund')}
         onConfirm={doRefund}
-        onCancel={() => { setTarget(null); setAllowNegative(false); }}
+        onCancel={() => { setTarget(null); setAllowNegative(false); setErr(null); }}
       >
         {target?.type === 'WALLET_TOPUP' && (
           // Annuler une recharge déjà dépensée rend le solde négatif : choix explicite (revue 06/12).
@@ -268,6 +268,7 @@ export default function AdminFinance() {
             <span>{t('finance.refund_allow_negative')}</span>
           </label>
         )}
+        {err && <p className="mt-2 text-[0.75rem] text-sos-600 font-bold" role="alert">{err}</p>}
       </ConfirmDialog>
     </>
   );

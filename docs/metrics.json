@@ -1,5 +1,5 @@
 {
-  "rest": 194,
+  "rest": 196,
   "websocket": 1,
   "modules": 29,
   "pages": 76,
@@ -11,8 +11,8 @@
   "webTestFiles": 21,
   "e2eSpecFiles": 13,
   "smokeTestFiles": 6,
-  "apiTests": 791,
+  "apiTests": 805,
   "webTests": 155,
   "e2eTests": 36,
-  "unitTests": 946
+  "unitTests": 960
 }

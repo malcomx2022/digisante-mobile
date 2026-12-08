@@ -42,7 +42,7 @@ test('changer de conversation efface immédiatement les messages et le brouillon
     await page.getByRole('button', { name: 'Patient A synthétique', exact: true }).click();
     await expect(page.getByText('Contenu privé A synthétique', { exact: true })).toBeVisible();
     await page.getByPlaceholder('Votre message…').fill('Brouillon réservé à A');
-    await page.getByRole('button', { name: 'Retour', exact: true }).click();
+    await page.getByRole('button', { name: /^Retour/ }).click();
     await page.getByRole('button', { name: 'Patient B synthétique', exact: true }).click();
     await expect(page.getByPlaceholder('Votre message…')).toHaveValue('');
     await expect(page.getByText('Contenu privé A synthétique', { exact: true })).toHaveCount(0);

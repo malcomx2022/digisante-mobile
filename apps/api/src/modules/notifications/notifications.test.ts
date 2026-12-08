@@ -101,4 +101,21 @@ describe.skipIf(!HAS_INFRA)('Notifications (intégration)', () => {
     expect(read.statusCode).toBe(200);
     expect(read.json().status).toBe('READ');
   });
+
+  it('marquer « lue » une notification PENDING ne l’empêche pas de partir', async () => {
+    const n = await app.prisma.notification.create({
+      data: { recipientId: userId, type: 'SYSTEM', channel: 'IN_APP', title: 'Rappel de traitement', body: 'à prendre', status: 'PENDING' },
+    });
+    ids.push(n.id);
+    const read = await app.inject({ method: 'POST', url: `/api/v1/notifications/${n.id}/read`, headers: auth(token) });
+    expect(read.statusCode).toBe(200);
+    expect(read.json().status).toBe('PENDING'); // toujours due
+    expect(read.json().readAt).not.toBeNull(); // lecture conservée (écran des rappels : « pris »)
+
+    const { dispatchPending } = await import('./notifications.service.js');
+    await dispatchPending(app);
+    const after = await app.prisma.notification.findUniqueOrThrow({ where: { id: n.id } });
+    expect(after.status).toBe('DELIVERED');
+    expect(after.readAt).not.toBeNull();
+  });
 });

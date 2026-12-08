@@ -10,7 +10,7 @@ import { Prisma } from '@prisma/client';
 import type { FastifyInstance } from 'fastify';
 
 import { writeAudit, writeAuditOnceWithin, writeAuditWithin } from '@/lib/audit.js';
-import { badRequest, forbidden, notFound, unauthorized } from '@/lib/errors.js';
+import { badGateway, badRequest, conflict, forbidden, notFound, unauthorized } from '@/lib/errors.js';
 import { resolveConfiguredSecrets } from '@/lib/integrations.js';
 import { paymentCallbackUrl } from '@/lib/payment-return.js';
 import * as wallet from '@/modules/wallet/wallet.service.js';
@@ -381,6 +381,64 @@ export async function initiate(app: FastifyInstance, userId: string, input: Init
   }, PAYMENT_TX);
 
   return { payment, paymentUrl: tx.paymentUrl, commission, net };
+}
+
+// Statuts qu'un payeur peut abandonner : rien n'est encore encaissé ni refusé.
+const ABANDONABLE_STATUSES = ['PENDING', 'PROCESSING'] as const;
+
+/**
+ * Abandon par le PAYEUR d'un paiement de consultation resté en attente (revue des écrans
+ * du 08/12/2026, §5 sur autorisation explicite du porteur). Avant, une page de paiement
+ * fermée sans payer laissait le paiement PENDING : le RDV restait impayable jusqu'à ce que
+ * FedaPay close la transaction — parfois jamais.
+ *
+ * Règles :
+ *  - propriétaire seul (404 sinon), paiement de CONSULTATION rattaché à un RDV ;
+ *  - FedaPay est interrogé AVANT toute écriture, hors transaction : un statut terminal
+ *    amont est appliqué par `applyPaymentStatus` (un paiement approuvé est CONFIRMÉ, jamais
+ *    abandonné) ; statut illisible ⇒ 502 et rien ne change ;
+ *  - sinon transition CONDITIONNELLE PENDING/PROCESSING → CANCELLED et audit dans la même
+ *    transaction : face à un webhook concurrent, une seule issue gagne ;
+ *  - le RDV redevient payable par le détachement existant (M6) ; une approbation
+ *    ultérieure est signalée par D-10, sans effet automatique (remboursement manuel).
+ */
+export async function abandon(app: FastifyInstance, userId: string, paymentId: string, ip?: string | null) {
+  const payment = await app.prisma.payment.findUnique({
+    where: { id: paymentId },
+    select: { id: true, userId: true, type: true, status: true, fedapayId: true, amount: true, appointmentId: true },
+  });
+  if (!payment || payment.userId !== userId) throw notFound('Paiement introuvable');
+  if (payment.type !== 'CONSULTATION' || !payment.appointmentId) throw badRequest('Ce paiement ne peut pas être abandonné');
+  if (payment.status === 'CANCELLED') return { status: payment.status, abandoned: false };
+  if (!(ABANDONABLE_STATUSES as readonly string[]).includes(payment.status)) throw conflict('Ce paiement n’est plus en attente');
+
+  if (payment.fedapayId) {
+    const cfg = await resolveConfiguredSecrets(app, 'FEDAPAY');
+    if (cfg) {
+      const raw = await getTransactionStatus(payment.fedapayId, app.log, cfg.secretKey);
+      if (!raw) throw badGateway('État du paiement indisponible. Réessayez dans un instant.');
+      const upstream = mapFedapayStatus(raw);
+      if (!upstream) throw badGateway('État du paiement indisponible. Réessayez dans un instant.');
+      if (upstream !== 'PROCESSING') {
+        const result = await applyPaymentStatus(app, payment, upstream, ip, 'reconcile');
+        return { status: result.status, abandoned: false };
+      }
+    }
+  }
+
+  const won = await app.prisma.$transaction(async (tx) => {
+    const { count } = await tx.payment.updateMany({
+      where: { id: payment.id, userId, status: { in: [...ABANDONABLE_STATUSES] } },
+      data: { status: 'CANCELLED' },
+    });
+    if (count === 0) return false;
+    await writeAuditWithin(tx, { action: 'PAYMENT_ABANDONED', actorId: userId, targetId: payment.id, ip,
+      meta: { fedapayId: payment.fedapayId, type: payment.type, previousStatus: payment.status } });
+    return true;
+  }, PAYMENT_TX);
+  if (won) return { status: 'CANCELLED', abandoned: true };
+  const current = await app.prisma.payment.findUnique({ where: { id: payment.id }, select: { status: true } });
+  return { status: current?.status ?? payment.status, abandoned: false };
 }
 
 /**

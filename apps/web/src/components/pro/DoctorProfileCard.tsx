@@ -27,6 +27,8 @@ export function DoctorProfileCard() {
   const [slot, setSlot] = useState('');
   const [bio, setBio] = useState('');
   const [loading, setLoading] = useState(true);
+  // Préremplissage réussi : sans lui, enregistrer écraserait la fiche par des champs vides.
+  const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +39,7 @@ export function DoctorProfileCard() {
       .me()
       .then((me) => {
         if (!active || !me.doctor) return;
+        setLoaded(true);
         setSpeciality(me.doctor.speciality ?? '');
         setFee(me.doctor.consultFee != null ? String(Number(me.doctor.consultFee)) : '');
         setSlot(me.doctor.slotDuration != null ? String(me.doctor.slotDuration) : '');
@@ -51,16 +54,22 @@ export function DoctorProfileCard() {
   }, []);
 
   async function save() {
-    if (saving) return;
-    setSaving(true);
+    if (saving || !loaded) return;
     setSaved(false);
     setError(null);
+    // Tarif : entier de 1 à 1 000 000 XOF (même borne que le serveur), espaces tolérés.
+    const feeDigits = fee.replace(/\s/g, '');
+    if (feeDigits && (!/^\d+$/.test(feeDigits) || Number(feeDigits) < 1 || Number(feeDigits) > 1_000_000)) {
+      setError(t('auth.error'));
+      return;
+    }
+    setSaving(true);
     try {
       // Champs vides = non modifiés (le schéma serveur les traite en optionnels)
       // plutôt qu'écrasés par une chaîne vide ou un 0 involontaire.
       await professionalsApi.updateMe({
         ...(speciality.trim() ? { speciality: speciality.trim() } : {}),
-        ...(fee.trim() ? { consultFee: Number(fee) } : {}),
+        ...(feeDigits ? { consultFee: Number(feeDigits) } : {}),
         ...(slot.trim() ? { slotDuration: Number(slot) } : {}),
         bio: bio.trim(),
       });
@@ -74,7 +83,7 @@ export function DoctorProfileCard() {
   }
 
   const inputCls =
-    'w-full card-pagne bg-creme-deep px-3 py-2 text-[1rem] border border-stone-200 focus-visible:ring-inset';
+    'w-full card-pagne bg-creme-deep px-3 py-2 text-[1rem] border border-stone-200 pagne-focus';
 
   return (
     <CardPagne className="p-4 space-y-3">
@@ -99,10 +108,10 @@ export function DoctorProfileCard() {
           </div>
           <label className="block">
             <span className="text-[0.75rem] text-stone-500">{t('proprofile.bio')}</span>
-            <textarea className={inputCls} rows={3} value={bio} onChange={(e) => setBio(e.target.value)} />
+            <textarea className={inputCls} rows={3} maxLength={2000} value={bio} onChange={(e) => setBio(e.target.value)} />
           </label>
           <div className="flex items-center gap-3">
-            <Button variant="indigo" onClick={() => void save()} disabled={saving}>
+            <Button variant="indigo" onClick={() => void save()} disabled={saving || !loaded}>
               {t('proprofile.save')}
             </Button>
             {saved && <span className="text-[0.75rem] text-sante-700 font-bold">{t('proprofile.saved')}</span>}

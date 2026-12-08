@@ -7,6 +7,7 @@ import { Button, CardPagne, Nkyinkyim } from '@/components/ui';
 import { Empty, ErrorState , SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { dmpApi, type DmpRecord, type VitalReading } from '@/lib/api/dmp';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/useApi';
 import { formatDate, formatDateTime } from '@/i18n/format';
 
@@ -34,7 +35,7 @@ export default function VitalsPage() {
   const [weight, setWeight] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [saveError, setSaveError] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const num = (s: string) => (s.trim() === '' ? undefined : Number(s));
 
@@ -50,10 +51,15 @@ export default function VitalsPage() {
     const hasValue = [reading.systolic, reading.diastolic, reading.pulse, reading.glucose, reading.weight].some(
       (x) => x != null && !Number.isNaN(x),
     );
-    if (!hasValue) return;
-    setSaving(true);
+    if (!hasValue || saving) return;
     setSaved(false);
-    setSaveError(false);
+    // Une tension se lit à deux chiffres : un seul des deux n'est pas une mesure.
+    if ((reading.systolic == null) !== (reading.diastolic == null)) {
+      setSaveError(t('vitals.bp_incomplete'));
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
     try {
       await dmpApi.addVital(reading);
       setSystolic('');
@@ -63,8 +69,8 @@ export default function VitalsPage() {
       setWeight('');
       setSaved(true);
       setTick((n) => n + 1);
-    } catch {
-      setSaveError(true);
+    } catch (e) {
+      setSaveError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setSaving(false);
     }
@@ -116,7 +122,7 @@ export default function VitalsPage() {
           </div>
           {field(t('vitals.weight'), weight, setWeight, '70')}
           {saved && <p className="text-sante-700 font-display font-bold text-[0.8125rem]">{t('vitals.saved')}</p>}
-          {saveError && <p className="text-sos-600 font-display font-bold text-[0.8125rem]">{t('auth.error')}</p>}
+          {saveError && <p className="text-sos-600 font-display font-bold text-[0.8125rem]" role="alert">{saveError}</p>}
           <Button variant="sante" full disabled={saving} onClick={save}>
             {saving ? t('common.loading') : t('vitals.save')}
           </Button>
