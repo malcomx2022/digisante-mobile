@@ -174,7 +174,13 @@ export default function AppointmentsPage() {
                 {t('appt.confirm_cancel')}
               </Button>
             </div>
-            {cancelError && <p className="text-sos-600 font-bold text-[0.75rem] mt-2">{cancelError}</p>}
+            {/* L'annulation par le patient ne rembourse rien côté serveur (seule celle du médecin le fait). */}
+            {(paidLocal.has(a.id) || a.paymentStatus === 'COMPLETED') && (
+              <p className="text-ocre-600 font-bold text-[0.75rem] mt-2" role="note">
+                <span aria-hidden="true">⚠️</span> {t('appt.pay_cancel_no_refund')}
+              </p>
+            )}
+            {cancelError && <p className="text-sos-600 font-bold text-[0.75rem] mt-2" role="alert">{cancelError}</p>}
           </div>
         )}
 

@@ -1210,6 +1210,12 @@ const fr: Messages = {
   'integrations.disable_confirm': "Les fonctions qui dépendent de ce service ne fonctionneront plus tant qu’il reste désactivé. Les clés enregistrées sont conservées.",
   'campaigns.delete_confirm': "Ce brouillon de campagne sera supprimé définitivement.",
   'auth.err_consult_fee': "Le tarif doit être compris entre 1 et 1 000 000 FCFA. Corrigez-le ou laissez le champ vide.",
+  'triage.answer_all': "Répondez à toutes les questions pour voir le conseil.",
+  'vitals.bp_incomplete': "Saisissez les deux chiffres de la tension (systolique et diastolique), ou aucun.",
+  'appt.pay_cancel_no_refund': "Ce rendez-vous est payé. Si vous l’annulez vous-même, le paiement n’est pas remboursé automatiquement.",
+  'results.interpretation': "Avis de votre médecin",
+  'dmp.requires_new_share': "Aucune entrée n’est rattachée à cet accès. Partagez de nouveau l’entrée concernée avec ce soignant.",
+  'doctors.more': "Voir plus de médecins",
 };
 
 const en: Messages = {
@@ -2406,6 +2412,12 @@ const en: Messages = {
   'integrations.disable_confirm': "Features that depend on this service will stop working while it is disabled. Saved keys are kept.",
   'campaigns.delete_confirm': "This campaign draft will be permanently deleted.",
   'auth.err_consult_fee': "The fee must be between 1 and 1,000,000 FCFA. Correct it or leave the field empty.",
+  'triage.answer_all': "Answer every question to see the advice.",
+  'vitals.bp_incomplete': "Enter both blood pressure numbers (systolic and diastolic), or neither.",
+  'appt.pay_cancel_no_refund': "This appointment is paid. If you cancel it yourself, the payment is not refunded automatically.",
+  'results.interpretation': "Your doctor’s comment",
+  'dmp.requires_new_share': "No entry is linked to this access. Share the entry again with this caregiver.",
+  'doctors.more': "Show more doctors",
 };
 
 // Fɔ̀ngbè — couverture PARTIELLE (mesure à jour : pnpm i18n:check). Les textes

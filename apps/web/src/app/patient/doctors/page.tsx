@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { BookingModal, type BookingDoctor } from '@/components/patient/BookingModal';
 import { PatientHeader } from '@/components/patient/PatientHeader';
@@ -9,6 +9,7 @@ import { Badge, Button, CardPagne } from '@/components/ui';
 import { Empty, ErrorState, SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { LANGUAGE_LIST } from '@digisante/shared';
+import { get } from '@/lib/api/client';
 import { professionalsApi, type DoctorListItem } from '@/lib/api/professionals';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
@@ -16,6 +17,8 @@ import { formatNumber } from '@/i18n/format';
 
 // Liste des langues dérivée de l'enum canonique partagé (source de vérité, parité garantie).
 const LANGS = LANGUAGE_LIST.map((l) => l.code);
+// Même taille de page que `professionalsApi.list` (page 1).
+const PAGE_SIZE = 20;
 
 // D-05 — Recherche de médecin (annuaire vérifié) : recherche texte + filtre langue.
 export default function DoctorsPage() {
@@ -35,12 +38,50 @@ export default function DoctorsPage() {
     () => professionalsApi.list({ q: debouncedQ || undefined, lang: lang ?? undefined }),
     [debouncedQ, lang],
   );
+  // Pages suivantes (« voir plus ») : ajoutées à la page 1, remises à zéro à chaque nouveau filtre.
+  const [extra, setExtra] = useState<DoctorListItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [moreBusy, setMoreBusy] = useState(false);
+  const [moreError, setMoreError] = useState(false);
+  const filterKey = `${debouncedQ}|${lang ?? ''}`;
+  const filterRef = useRef(filterKey);
+  filterRef.current = filterKey;
+  useEffect(() => {
+    setExtra([]);
+    setPage(1);
+    setMoreBusy(false);
+    setMoreError(false);
+  }, [filterKey]);
+
+  async function loadMore() {
+    if (moreBusy) return;
+    const key = filterKey;
+    setMoreBusy(true);
+    setMoreError(false);
+    try {
+      const qs = new URLSearchParams({ pageSize: String(PAGE_SIZE), page: String(page + 1) });
+      if (debouncedQ) qs.set('q', debouncedQ);
+      if (lang) qs.set('lang', lang);
+      const res = await get<{ data: DoctorListItem[] }>(`/professionals?${qs.toString()}`);
+      // Le filtre a changé pendant la requête : cette page n'appartient plus à la liste affichée.
+      if (filterRef.current !== key) return;
+      setExtra((prev) => [...prev, ...res.data]);
+      setPage((n) => n + 1);
+    } catch {
+      if (filterRef.current === key) setMoreError(true);
+    } finally {
+      if (filterRef.current === key) setMoreBusy(false);
+    }
+  }
+
   // Barrière linguistique : on remonte en tête les médecins qui parlent MA langue
   // (sans masquer les autres tant qu'aucun filtre explicite n'est posé).
   const speaksMine = (d: DoctorListItem) => Boolean(d.profile?.spokenLangs?.includes(myLang));
-  const doctors: DoctorListItem[] = [...(data?.data ?? [])].sort(
-    (a, b) => Number(speaksMine(b)) - Number(speaksMine(a)),
-  );
+  // Un médecin inscrit entre deux pages décale la suivante : pas de doublon.
+  const seen = new Set<string>();
+  const loaded = [...(data?.data ?? []), ...(data ? extra : [])].filter((d) => !seen.has(d.id) && seen.add(d.id));
+  const doctors: DoctorListItem[] = loaded.sort((a, b) => Number(speaksMine(b)) - Number(speaksMine(a)));
+  const hasMore = !loading && !error && data != null && page * PAGE_SIZE < data.total;
 
   return (
     <>
@@ -148,6 +189,15 @@ export default function DoctorsPage() {
             </CardPagne>
           ))}
         </div>
+
+        {hasMore && (
+          <div className="text-center">
+            {moreError && <p className="mb-2 text-[0.75rem] text-sos-600 font-bold" role="alert">{t('auth.error')}</p>}
+            <Button variant="outline" disabled={moreBusy} onClick={loadMore}>
+              {moreBusy ? t('common.loading') : t('doctors.more')}
+            </Button>
+          </div>
+        )}
       </main>
 
       {booking && <BookingModal doctor={booking} onClose={() => setBooking(null)} />}

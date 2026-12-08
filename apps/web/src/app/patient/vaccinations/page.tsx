@@ -8,6 +8,7 @@ import { Badge, Button, CardPagne, ConfirmDialog, Nkyinkyim } from '@/components
 import { Empty, ErrorState, SkeletonCards } from '@/components/ui/States';
 import { formatDate } from '@/i18n/format';
 import { useLocale } from '@/i18n/LocaleProvider';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { vaccinationsApi, type Vaccination, type VaccinationSubject } from '@/lib/api/vaccinations';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
@@ -22,6 +23,12 @@ const STATUS_TONE: Record<VaccinationDisplayStatus, { badge: 'normal' | 'priorit
   UPCOMING: { badge: 'normal', dot: 'bg-stone-300' },
 };
 
+// Jour LOCAL (AAAA-MM-JJ) : `toISOString` donne le jour UTC, en retard d'un jour avant 1 h à Porto-Novo.
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export default function VaccinationsPage() {
   const { t } = useLocale();
   const [tick, setTick] = useState(0);
@@ -35,9 +42,12 @@ export default function VaccinationsPage() {
   const [formErr, setFormErr] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<VaccinationSubject | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [toggleErr, setToggleErr] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteErr, setDeleteErr] = useState<string | null>(null);
 
   async function addSubject() {
-    if (!name.trim() || !birthDate) return;
+    if (!name.trim() || !birthDate || saving) return;
     setSaving(true);
     setFormErr(null);
     try {
@@ -46,28 +56,40 @@ export default function VaccinationsPage() {
       setBirthDate('');
       setIsSelf(false);
       refresh();
-    } catch {
-      setFormErr(t('auth.error'));
+    } catch (e) {
+      setFormErr(apiErrorMessage(e, t('auth.error')));
     } finally {
       setSaving(false);
     }
   }
 
   async function toggleDone(v: Vaccination) {
+    if (busyId) return;
     setBusyId(v.id);
+    setToggleErr(null);
     try {
       await vaccinationsApi.setAdministered(v.id, v.status !== 'DONE');
       refresh();
+    } catch (e) {
+      setToggleErr(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusyId(null);
     }
   }
 
   async function removeSubject() {
-    if (!toDelete) return;
-    await vaccinationsApi.removeSubject(toDelete.id);
-    setToDelete(null);
-    refresh();
+    if (!toDelete || deleting) return;
+    setDeleting(true);
+    setDeleteErr(null);
+    try {
+      await vaccinationsApi.removeSubject(toDelete.id);
+      setToDelete(null);
+      refresh();
+    } catch (e) {
+      setDeleteErr(apiErrorMessage(e, t('auth.error')));
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -93,7 +115,7 @@ export default function VaccinationsPage() {
               <input
                 type="date"
                 value={birthDate}
-                max={new Date().toISOString().slice(0, 10)}
+                max={localToday()}
                 onChange={(e) => setBirthDate(e.target.value)}
                 className="mt-1 w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-sante-600"
               />
@@ -102,7 +124,7 @@ export default function VaccinationsPage() {
               <input type="checkbox" checked={isSelf} onChange={(e) => setIsSelf(e.target.checked)} className="w-4 h-4 accent-sante-600" />
               {t('vaccinations.is_self')}
             </label>
-            {formErr && <p className="text-[0.75rem] text-sos-600 font-bold">{formErr}</p>}
+            {formErr && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{formErr}</p>}
             <Button variant="sante" disabled={saving || !name.trim() || !birthDate} onClick={addSubject}>
               {saving ? t('common.loading') : t('vaccinations.generate')}
             </Button>
@@ -112,9 +134,10 @@ export default function VaccinationsPage() {
         {loading && !data && <SkeletonCards label={t('common.loading')} />}
         {error && <ErrorState label={t('auth.error')} />}
         {!loading && !error && (data?.length ?? 0) === 0 && <Empty label={t('vaccinations.empty')} />}
+        {toggleErr && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{toggleErr}</p>}
 
         {(data ?? []).map((s) => (
-          <SubjectCard key={s.id} subject={s} busyId={busyId} onToggle={toggleDone} onDelete={() => setToDelete(s)} />
+          <SubjectCard key={s.id} subject={s} busyId={busyId} onToggle={toggleDone} onDelete={() => { setDeleteErr(null); setToDelete(s); }} />
         ))}
       </main>
 
@@ -124,9 +147,12 @@ export default function VaccinationsPage() {
         title={t('vaccinations.delete')}
         message={toDelete ? t('vaccinations.delete_confirm', { name: toDelete.name }) : ''}
         confirmLabel={t('vaccinations.delete')}
+        busy={deleting}
         onConfirm={removeSubject}
         onCancel={() => setToDelete(null)}
-      />
+      >
+        {deleteErr && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{deleteErr}</p>}
+      </ConfirmDialog>
     </>
   );
 }
@@ -191,7 +217,7 @@ function SubjectCard({
               <button
                 type="button"
                 onClick={() => onToggle(v)}
-                disabled={busyId === v.id}
+                disabled={busyId !== null}
                 aria-pressed={v.status === 'DONE'}
                 aria-label={t(v.status === 'DONE' ? 'vaccinations.mark_undone' : 'vaccinations.mark_done')}
                 className={cn(

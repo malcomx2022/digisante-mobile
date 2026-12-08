@@ -14,7 +14,7 @@ interface LabOrder {
   testType: string;
   status: string;
   createdAt: string;
-  result: { id: string; values: Record<string, unknown>; reportUrl: string | null } | null;
+  result: { id: string; values: Record<string, unknown>; reportUrl: string | null; interpretation?: string | null } | null;
 }
 
 // D-11 — Résultats de laboratoire (+ écoute audio Fɔ̀ngbè).
@@ -28,6 +28,7 @@ export default function ResultsPage() {
     const spoken = [
       o.testType,
       ...Object.entries(o.result.values).map(([k, v]) => `${k}: ${String(v)}`),
+      ...(o.result.interpretation ? [`${t('results.interpretation')}: ${o.result.interpretation}`] : []),
     ].join('. ');
     speak(spoken, lang);
   }
@@ -57,6 +58,12 @@ export default function ResultsPage() {
                     <span className="font-display font-bold">{String(v)}</span>
                   </div>
                 ))}
+                {o.result.interpretation && (
+                  <div className="pt-2">
+                    <p className="text-[0.6875rem] text-stone-500 font-display font-bold uppercase tracking-wide">{t('results.interpretation')}</p>
+                    <p className="text-[0.8125rem] text-stone-700 whitespace-pre-line break-words">{o.result.interpretation}</p>
+                  </div>
+                )}
                 {speechSupported() && (
                   <button
                     type="button"

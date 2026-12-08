@@ -64,6 +64,11 @@ export default function TriagePage() {
     setOutcome(null);
   };
 
+  // Un signe rouge affirmé donne déjà « urgence » : ce résultat ne peut plus changer, on ne le retarde pas.
+  const allAnswered =
+    flow !== null &&
+    (flow.questions.every((q) => typeof answers[q.key] === 'boolean') || evaluateTriage(flow, answers) === 'EMERGENCY');
+
   const disclaimer = (
     <p className="text-[0.6875rem] text-stone-500 bg-stone-50 card-pagne px-3 py-2">
       <span aria-hidden="true">ℹ️ </span>{t('triage.disclaimer')}
@@ -148,8 +153,10 @@ export default function TriagePage() {
                 </CardPagne>
               );
             })}
+            {/* Une question sans réponse compterait comme « non » : pas de résultat avant la fin. */}
+            {!allAnswered && <p className="text-[0.75rem] text-stone-600 font-bold" role="status">{t('triage.answer_all')}</p>}
             <div className="flex gap-2">
-              <Button variant="sante" full onClick={() => setOutcome(evaluateTriage(flow, answers))}>
+              <Button variant="sante" full disabled={!allAnswered} onClick={() => setOutcome(evaluateTriage(flow, answers))}>
                 {t('triage.result')}
               </Button>
               <Button variant="outline" onClick={reset}>{t('triage.restart')}</Button>

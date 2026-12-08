@@ -9,6 +9,7 @@ import { Badge, Button, CardPagne, ConfirmDialog, Nkyinkyim } from '@/components
 import { ErrorState, SkeletonCards } from '@/components/ui/States';
 import { formatDate } from '@/i18n/format';
 import { useLocale } from '@/i18n/LocaleProvider';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { maternityApi, type AntenatalVisit, type Pregnancy } from '@/lib/api/maternity';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
@@ -22,6 +23,12 @@ const STATUS_TONE: Record<string, { badge: 'normal' | 'priorite' | 'eleve'; dot:
   UPCOMING: { badge: 'normal', dot: 'bg-stone-300' },
 };
 
+// Jour LOCAL (AAAA-MM-JJ) : `toISOString` donne le jour UTC, en retard d'un jour avant 1 h à Porto-Novo.
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export default function MaternityPage() {
   const { t } = useLocale();
   const [tick, setTick] = useState(0);
@@ -32,31 +39,52 @@ export default function MaternityPage() {
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [ending, setEnding] = useState(false);
+  // Échecs d'enregistrement : formulaire de départ, marquage d'une visite, clôture.
+  const [startErr, setStartErr] = useState<string | null>(null);
+  const [visitErr, setVisitErr] = useState<string | null>(null);
+  const [endErr, setEndErr] = useState<string | null>(null);
 
   async function start() {
-    if (!lmp) return;
+    if (!lmp || saving) return;
     setSaving(true);
+    setStartErr(null);
     try {
       await maternityApi.start(lmp);
       setLmp('');
       refresh();
+    } catch (e) {
+      setStartErr(apiErrorMessage(e, t('auth.error')));
     } finally {
       setSaving(false);
     }
   }
   async function toggle(v: AntenatalVisit) {
+    if (busyId) return;
     setBusyId(v.id);
+    setVisitErr(null);
     try {
       await maternityApi.setVisitDone(v.id, !v.doneAt);
       refresh();
+    } catch (e) {
+      setVisitErr(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusyId(null);
     }
   }
   async function end() {
-    await maternityApi.end();
-    setConfirmEnd(false);
-    refresh();
+    if (ending) return;
+    setEnding(true);
+    setEndErr(null);
+    try {
+      await maternityApi.end();
+      setConfirmEnd(false);
+      refresh();
+    } catch (e) {
+      setEndErr(apiErrorMessage(e, t('auth.error')));
+    } finally {
+      setEnding(false);
+    }
   }
 
   const now = new Date();
@@ -81,11 +109,12 @@ export default function MaternityPage() {
               <input
                 type="date"
                 value={lmp}
-                max={new Date().toISOString().slice(0, 10)}
+                max={localToday()}
                 onChange={(e) => setLmp(e.target.value)}
                 className="mt-1 w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-sante-600"
               />
             </label>
+            {startErr && <p className="mt-2 text-[0.75rem] text-sos-600 font-bold" role="alert">{startErr}</p>}
             <Button variant="sante" full className="mt-3" disabled={saving || !lmp} onClick={start}>
               {saving ? t('common.loading') : t('maternity.start_btn')}
             </Button>
@@ -130,7 +159,7 @@ export default function MaternityPage() {
                         <button
                           type="button"
                           onClick={() => toggle(v)}
-                          disabled={busyId === v.id}
+                          disabled={busyId !== null}
                           aria-pressed={Boolean(v.doneAt)}
                           aria-label={t(v.doneAt ? 'vaccinations.mark_undone' : 'vaccinations.mark_done')}
                           className={cn(
@@ -145,6 +174,7 @@ export default function MaternityPage() {
                   })}
                 </ul>
               </CardPagne>
+              {visitErr && <p className="mt-1.5 text-[0.75rem] text-sos-600 font-bold" role="alert">{visitErr}</p>}
               <p className="mt-1.5 text-[0.6875rem] text-stone-400 leading-snug">{t('maternity.late_note')}</p>
             </section>
 
@@ -168,7 +198,7 @@ export default function MaternityPage() {
               </CardPagne>
             </section>
 
-            <Button variant="outline" full onClick={() => setConfirmEnd(true)}>{t('maternity.end')}</Button>
+            <Button variant="outline" full onClick={() => { setEndErr(null); setConfirmEnd(true); }}>{t('maternity.end')}</Button>
           </>
         )}
       </main>
@@ -178,9 +208,12 @@ export default function MaternityPage() {
         title={t('maternity.end')}
         message={t('maternity.end_confirm')}
         confirmLabel={t('maternity.end')}
+        busy={ending}
         onConfirm={end}
         onCancel={() => setConfirmEnd(false)}
-      />
+      >
+        {endErr && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{endErr}</p>}
+      </ConfirmDialog>
     </>
   );
 }

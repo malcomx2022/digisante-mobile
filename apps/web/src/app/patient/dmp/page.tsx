@@ -162,8 +162,8 @@ export default function DmpPage() {
                           : t('dmp.revoked_desc')}
                     </p>
                     {/* Ré-octroi sans lien attribuable : un nouveau partage de l'entrée est nécessaire. */}
-                    {needsShare.has(c.granteeId) && (c.revokedAt || c.active) && (
-                      <p className="text-[0.6875rem] text-ocre-600 font-bold" role="status">{t('dmp.revoked_desc')}</p>
+                    {needsShare.has(c.granteeId) && (
+                      <p className="text-[0.6875rem] text-ocre-600 font-bold" role="status">{t('dmp.requires_new_share')}</p>
                     )}
                   </div>
                   {!c.revokedAt && (
