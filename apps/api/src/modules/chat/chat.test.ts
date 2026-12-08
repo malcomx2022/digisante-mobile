@@ -151,6 +151,32 @@ describe.skipIf(!HAS_INFRA)('Chat (intégration)', () => {
     expect(after.json().find((t: { id: string }) => t.id === threadId).unreadCount).toBe(0);
   });
 
+  it('la première page porte les messages les PLUS RÉCENTS, dans l’ordre chronologique', async () => {
+    // Avant le 08/12/2026 la page 1 partait du début du fil : au-delà de `pageSize`
+    // messages, plus aucun nouveau message n'apparaissait à l'écran.
+    for (const body of ['m1', 'm2', 'm3']) {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/v1/chat/threads/${threadId}/messages`,
+        headers: auth(patientToken),
+        payload: { body },
+      });
+      expect(res.statusCode).toBe(201);
+    }
+    const latest = await app.inject({
+      method: 'GET',
+      url: `/api/v1/chat/threads/${threadId}/messages?pageSize=2`,
+      headers: auth(doctorToken),
+    });
+    expect(latest.json().map((m: { body: string }) => m.body)).toEqual(['m2', 'm3']);
+    const older = await app.inject({
+      method: 'GET',
+      url: `/api/v1/chat/threads/${threadId}/messages?pageSize=2&page=2`,
+      headers: auth(doctorToken),
+    });
+    expect(older.json().map((m: { body: string }) => m.body)).toEqual(['Bonjour docteur, j’ai une question.', 'm1']);
+  });
+
   it('un non-participant ne peut pas lire le fil (403)', async () => {
     const other = await registerAndLogin({
       phone: PHONE_OTHER,

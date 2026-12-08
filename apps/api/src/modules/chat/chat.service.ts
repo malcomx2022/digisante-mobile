@@ -190,13 +190,17 @@ export async function listMessages(
   const thread = await loadThread(app, threadId);
   assertParticipant(thread, actor.sub);
 
-  const messages = await app.prisma.chatMessage.findMany({
+  // Page 1 = les messages les PLUS RÉCENTS (rendus dans l'ordre chronologique). En
+  // partant du début du fil, un fil de plus de `pageSize` messages n'affichait plus
+  // aucun nouveau message : l'écran ne demande que la première page.
+  const recent = await app.prisma.chatMessage.findMany({
     where: { threadId },
-    orderBy: { createdAt: 'asc' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     skip: (page - 1) * pageSize,
     take: pageSize,
     select: { id: true, senderId: true, body: true, encryptedBody: true, readAt: true, createdAt: true },
   });
+  const messages = recent.reverse();
 
   return messages.map((m) => ({
     id: m.id,

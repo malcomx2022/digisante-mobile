@@ -119,6 +119,7 @@ export async function listMine(
     status: a.status,
     scheduledAt: a.scheduledAt,
     patientId: a.patientId, // réf. technique (sélecteur de patient côté médecin)
+    doctorId: a.doctorId, // identifiant d'annuaire (public) : ouvrir le fil de chat depuis un RDV
     doctorName: `Dr ${fullName(a.doctor.user.profile)}`,
     speciality: a.doctor.speciality,
     patientName: fullName(a.patient.user.profile),
