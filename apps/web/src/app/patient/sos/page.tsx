@@ -1,13 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { PatientHeader } from '@/components/patient/PatientHeader';
 import { Badge, Button, CardPagne } from '@/components/ui';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { formatDateTime } from '@/i18n/format';
-import { get, post } from '@/lib/api/client';
+import { OfflineError, get, post } from '@/lib/api/client';
 import { useApi } from '@/lib/api/useApi';
 import { buildSosSmsLink, SOS_NUMBER } from '@/lib/sos';
 
@@ -32,6 +32,9 @@ export default function SosPage() {
   // NULLE PART après la création — toute alerte restait ACTIVE indéfiniment.
   const [tick, setTick] = useState(0);
   const [closingId, setClosingId] = useState<string | null>(null);
+  const [closeError, setCloseError] = useState<string | null>(null);
+  // Un seul envoi à la fois : un double appui créerait plusieurs alertes et SMS.
+  const sending = useRef(false);
   const { data: alerts } = useApi<SosAlert[]>(() => get('/sos'), [tick]);
   const active = (alerts ?? []).filter((a) => a.status === 'ACTIVE');
 
@@ -51,19 +54,23 @@ export default function SosPage() {
   async function resolve(id: string, falseAlarm: boolean) {
     if (closingId) return;
     setClosingId(id);
+    setCloseError(null);
     try {
       await post(`/sos/${id}/resolve`, { falseAlarm });
       setTick((n) => n + 1);
-    } catch {
+    } catch (e) {
       // Sans réseau la clôture n'est pas confirmée : on ne modifie pas
-      // l'affichage. Une urgence non close est moins grave qu'une urgence
-      // affichée close à tort.
+      // l'affichage de l'alerte. Une urgence non close est moins grave qu'une
+      // urgence affichée close à tort ; l'échec, lui, est dit.
+      setCloseError(t(e instanceof OfflineError ? 'offline.needs_network' : 'auth.error'));
     } finally {
       setClosingId(null);
     }
   }
 
   function trigger() {
+    if (sending.current) return;
+    sending.current = true;
     setStatus('locating');
     const finish = async (latitude?: number, longitude?: number) => {
       const hasCoords = latitude != null && longitude != null;
@@ -82,6 +89,8 @@ export default function SosPage() {
         // POST échoué (serveur) → l'alerte n'est PAS confirmée envoyée ;
         // seul le repli SMS reste disponible ci-dessous.
         setStatus('failed');
+      } finally {
+        sending.current = false;
       }
     };
     if (typeof navigator !== 'undefined' && navigator.geolocation) {
@@ -143,6 +152,7 @@ export default function SosPage() {
                 </div>
               </div>
             ))}
+            {closeError && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{closeError}</p>}
           </CardPagne>
         )}
 
@@ -166,26 +176,29 @@ export default function SosPage() {
         {/* Repli SMS — toujours disponible, même hors-ligne. §4 : message dans la langue de l'utilisateur. */}
         <a
           href={buildSosSmsLink({ ...(coords ?? {}), message: t('sos.sms_body') })}
-          className="block w-full text-center bg-sos-600 text-white font-display font-extrabold card-pagne py-3"
+          className="block w-full text-center bg-sos-600 text-white font-display font-extrabold card-pagne pagne-focus py-3"
         >
           {t('sos.sms')}
         </a>
 
         {/* Fiche d'urgence : groupe sanguin, allergies, contact — visible par les secours */}
-        <Link href="/patient/emergency" className="block w-full text-center bg-white card-pagne border border-stone-300 text-stone-800 font-display font-extrabold py-3">
+        <Link href="/patient/emergency" className="block w-full text-center bg-white card-pagne pagne-focus border border-stone-300 text-stone-800 font-display font-extrabold py-3">
           <span aria-hidden="true">🩸</span> {t('sos.emergency_card')}
         </Link>
 
         <CardPagne className="p-4">
           <p className="font-display font-extrabold text-[0.8125rem] text-stone-700 mb-2">{t('sos.numbers')}</p>
-          <a href="tel:112" className="flex items-center justify-between py-2 border-b border-dashed border-stone-200">
+          <a href="tel:112" className={`flex items-center justify-between py-2${SOS_NUMBER ? ' border-b border-dashed border-stone-200' : ''}`}>
             <span className="font-bold">{t('sos.samu')}</span>
             <span className="text-sos-600 font-display font-extrabold">112</span>
           </a>
-          <a href={`tel:${SOS_NUMBER}`} className="flex items-center justify-between py-2">
-            <span className="font-bold">{t('emergency.contact')}</span>
-            <span className="text-sante-700 font-display font-extrabold">{SOS_NUMBER}</span>
-          </a>
+          {/* Numéro d'urgence non configuré : pas de ligne d'appel vers un numéro factice. */}
+          {SOS_NUMBER && (
+            <a href={`tel:${SOS_NUMBER}`} className="flex items-center justify-between py-2">
+              <span className="font-bold">{t('emergency.contact')}</span>
+              <span className="text-sante-700 font-display font-extrabold">{SOS_NUMBER}</span>
+            </a>
+          )}
         </CardPagne>
       </main>
     </>

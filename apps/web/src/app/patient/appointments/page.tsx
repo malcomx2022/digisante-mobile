@@ -8,7 +8,8 @@ import { Badge, Button, CardPagne } from '@/components/ui';
 import { Empty, ErrorState, SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { appointmentsApi, type PatientAppointment } from '@/lib/api/appointments';
-import { ApiRequestError, post } from '@/lib/api/client';
+import { post } from '@/lib/api/client';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/useApi';
 import { paymentOutcome, paymentStatusView, type PaymentTone } from '@/lib/payments';
 import { PaymentReceipt } from '@/components/ui/PaymentReceipt';
@@ -41,6 +42,7 @@ export default function AppointmentsPage() {
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
   // Paiement de consultation (montant imposé serveur) : sélecteur de moyen + états.
   const [payOpen, setPayOpen] = useState<string | null>(null);
   const [payBusy, setPayBusy] = useState<string | null>(null);
@@ -82,11 +84,8 @@ export default function AppointmentsPage() {
       setPaidLocal((s) => new Set(s).add(id));
       setPayOpen(null);
     } catch (e) {
-      // Solde insuffisant : message explicite plutôt qu'un « échec » opaque.
-      setPayErrorMsg((s) => ({
-        ...s,
-        [id]: e instanceof ApiRequestError && e.status === 400 ? e.error.message : t('appt.pay_error'),
-      }));
+      // Refus métier (solde insuffisant…) : message de l'API plutôt qu'un « échec » opaque.
+      setPayErrorMsg((s) => ({ ...s, [id]: apiErrorMessage(e, t('appt.pay_error')) }));
       setPayError((s) => new Set(s).add(id));
     } finally {
       setPayBusy(null);
@@ -94,6 +93,8 @@ export default function AppointmentsPage() {
   }
 
   async function confirmCancel(id: string) {
+    if (cancelBusy) return;
+    setCancelBusy(true);
     setCancelError(null);
     try {
       await appointmentsApi.cancel(id, reason.trim() || t('appt.cancel_default'));
@@ -102,7 +103,9 @@ export default function AppointmentsPage() {
       setTick((n) => n + 1);
     } catch (e) {
       // L'annulation a échoué : on garde le formulaire ouvert avec un message visible.
-      setCancelError(e instanceof Error ? e.message : t('auth.error'));
+      setCancelError(apiErrorMessage(e, t('auth.error')));
+    } finally {
+      setCancelBusy(false);
     }
   }
 
@@ -119,10 +122,12 @@ export default function AppointmentsPage() {
     const future = new Date(a.scheduledAt).getTime() > now;
     const cancellable = future && (a.status === 'PENDING' || a.status === 'CONFIRMED');
     const joinable = a.status === 'CONFIRMED' && a.type === 'TELECONSULTATION' && a.consultationId;
-    // Un paiement existant (quel que soit son statut) verrouille le RDV côté serveur
-    // (`Payment.appointmentId` unique) : afficher son état plutôt qu'un bouton voué à l'échec.
-    const payment = paymentStatusView(a.paymentStatus, paidLocal.has(a.id));
-    const payable = !payment && (a.status === 'PENDING' || a.status === 'CONFIRMED');
+    // Un paiement en cours ou abouti verrouille le RDV côté serveur : afficher son état plutôt
+    // qu'un bouton voué à l'échec. Un paiement FAILED/CANCELLED est détaché du RDV par le serveur
+    // (29/11/2026) : l'état reste affiché ET le RDV redevient payable.
+    const payment = paymentStatusView(paidLocal.has(a.id) ? null : a.paymentStatus, paidLocal.has(a.id));
+    const retryable = !paidLocal.has(a.id) && ['FAILED', 'CANCELLED'].includes(a.paymentStatus ?? '');
+    const payable = (!payment || retryable) && (a.status === 'PENDING' || a.status === 'CONFIRMED');
     return (
       <CardPagne key={a.id} className="p-4">
         <div className="flex items-start justify-between gap-2">
@@ -142,7 +147,7 @@ export default function AppointmentsPage() {
         {(cancellable || joinable) && (
           <div className="mt-3 flex items-center gap-2">
             {joinable && (
-              <Link href={`/patient/teleconsult?id=${a.consultationId}`} className="card-pagne bg-sante-600 text-white font-display font-extrabold text-[0.75rem] px-3 py-1.5">
+              <Link href={`/patient/teleconsult?id=${a.consultationId}${a.doctorId ? `&doctor=${encodeURIComponent(a.doctorId)}` : ''}`} className="card-pagne pagne-focus bg-sante-600 text-white font-display font-extrabold text-[0.75rem] px-3 py-1.5">
                 {t('home.join')}
               </Link>
             )}
@@ -162,9 +167,10 @@ export default function AppointmentsPage() {
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={t('appt.reason')}
                 aria-label={t('appt.reason')}
+                maxLength={500}
                 className="flex-1 bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-sos-600"
               />
-              <Button variant="sos" className="text-[0.75rem] px-3 py-2" onClick={() => confirmCancel(a.id)}>
+              <Button variant="sos" className="text-[0.75rem] px-3 py-2" disabled={cancelBusy} onClick={() => confirmCancel(a.id)}>
                 {t('appt.confirm_cancel')}
               </Button>
             </div>
@@ -174,11 +180,12 @@ export default function AppointmentsPage() {
 
         {/* Paiement de la consultation — montant imposé par le serveur (tarif du médecin). */}
         {a.paymentId && ['COMPLETED', 'REFUNDED'].includes(a.paymentStatus ?? '') && <PaymentReceipt paymentId={a.paymentId} />}
-        {payment ? (
+        {payment && (
           <p className={`mt-3 text-[0.75rem] font-bold ${PAYMENT_TONE[payment.tone].cls}`} data-payment-status={a.paymentStatus ?? 'COMPLETED'}>
             <span aria-hidden="true">{PAYMENT_TONE[payment.tone].icon}</span> {t(payment.key)}
           </p>
-        ) : queuedLocal.has(a.id) ? (
+        )}
+        {payment && !retryable ? null : queuedLocal.has(a.id) ? (
           <p className="mt-3 text-[0.75rem] text-ocre-600 font-bold"><span aria-hidden="true">⏳</span> {t('prescriptions.payment_queued')}</p>
         ) : payable ? (
           payOpen === a.id ? (
@@ -208,7 +215,7 @@ export default function AppointmentsPage() {
               onClick={() => { setPayOpen(a.id); setPayError((s) => { const n = new Set(s); n.delete(a.id); return n; }); }}
               className="mt-3 card-pagne pagne-focus bg-sante-600 text-white font-display font-extrabold text-[0.75rem] px-3 py-1.5"
             >
-              {t('appt.pay')} · {formatNumber(a.fee)} XOF
+              {t('appt.pay')} · {formatNumber(a.fee)} {t('common.fcfa')}
             </button>
           )
         ) : null}

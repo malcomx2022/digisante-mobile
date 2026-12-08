@@ -136,7 +136,7 @@ export default function DoctorsPage() {
                         variant="sante"
                         className="text-[0.8125rem] px-3 py-1.5"
                         onClick={() =>
-                          setBooking({ id: d.id, speciality: d.speciality, consultFee: d.consultFee, profile: d.profile })
+                          setBooking({ id: d.id, speciality: d.speciality, consultFee: d.consultFee, profile: d.profile, teleconsultation: d.teleconsultation })
                         }
                       >
                         {t('doctors.book')}

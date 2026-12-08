@@ -8,6 +8,7 @@ import { Button, CardPagne, Nkyinkyim } from '@/components/ui';
 import { Empty, ErrorState , SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { adherenceApi, type AdherenceToday } from '@/lib/api/adherence';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { remindersApi, type MedicationReminder } from '@/lib/api/reminders';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
@@ -20,10 +21,11 @@ export default function AdherencePage() {
   const [remTick, setRemTick] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [timeInputs, setTimeInputs] = useState<Record<string, string>>({});
-  const [actionError, setActionError] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
 
   const { data, loading, error } = useApi<AdherenceToday>(() => adherenceApi.today(), [tick]);
-  const { data: reminders } = useApi<MedicationReminder[]>(() => remindersApi.listMedication(), [remTick]);
+  const { data: reminders, error: remindersError } = useApi<MedicationReminder[]>(() => remindersApi.listMedication(), [remTick]);
 
   const remindersByItem = new Map<string, MedicationReminder[]>();
   for (const r of reminders ?? []) {
@@ -35,12 +37,12 @@ export default function AdherencePage() {
 
   async function take(itemId: string, name: string) {
     setBusy(itemId);
-    setActionError(false);
+    setActionError(null);
     try {
       await adherenceApi.take(itemId, name);
       setTick((n) => n + 1);
-    } catch {
-      setActionError(true);
+    } catch (e) {
+      setActionError(apiErrorMessage(e, t('auth.error')));
     } finally {
       setBusy(null);
     }
@@ -48,24 +50,27 @@ export default function AdherencePage() {
 
   async function addTime(itemId: string, name: string) {
     const time = timeInputs[itemId];
-    if (!time) return;
-    setActionError(false);
+    if (!time || adding) return;
+    setAdding(true);
+    setActionError(null);
     try {
       await remindersApi.addMedication({ itemId, medicationName: name, time });
       setTimeInputs((m) => ({ ...m, [itemId]: '' }));
       setRemTick((n) => n + 1);
-    } catch {
-      setActionError(true);
+    } catch (e) {
+      setActionError(apiErrorMessage(e, t('auth.error')));
+    } finally {
+      setAdding(false);
     }
   }
 
   async function removeTime(id: string) {
-    setActionError(false);
+    setActionError(null);
     try {
       await remindersApi.removeMedication(id);
       setRemTick((n) => n + 1);
-    } catch {
-      setActionError(true);
+    } catch (e) {
+      setActionError(apiErrorMessage(e, t('auth.error')));
     }
   }
 
@@ -78,7 +83,8 @@ export default function AdherencePage() {
       <main className="px-6 -mt-10 relative z-20 space-y-4 pb-6 lg:max-w-2xl lg:mx-auto lg:w-full">
         {loading && <SkeletonCards label={t('common.loading')} />}
         {error && <ErrorState label={t('auth.error')} />}
-        {actionError && <ErrorState label={t('auth.error')} />}
+        {actionError && <ErrorState label={actionError} />}
+        {remindersError && !actionError && <ErrorState label={t('common.load_error')} />}
 
         {s && (
           <CardPagne stitch className="p-5">
@@ -158,7 +164,8 @@ export default function AdherencePage() {
                   type="button"
                   onClick={() => addTime(tr.itemId, tr.medicationName)}
                   aria-label={t('adherence.add_time')}
-                  className="card-pagne pagne-focus bg-sante-600 text-white font-display font-extrabold text-[0.8125rem] px-2.5 py-1"
+                  disabled={adding}
+                  className="card-pagne pagne-focus bg-sante-600 text-white font-display font-extrabold text-[0.8125rem] px-2.5 py-1 disabled:opacity-50"
                 >
                   <span aria-hidden="true">+</span>
                 </button>

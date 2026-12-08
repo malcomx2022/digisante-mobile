@@ -1,10 +1,11 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Badge, Button, CardPagne } from '@/components/ui';
 import { useLocale } from '@/i18n/LocaleProvider';
-import { ApiRequestError, get, post } from '@/lib/api/client';
+import { ApiRequestError, OfflineError, get, post } from '@/lib/api/client';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
 import { formatDate, formatDateTime, formatNumber } from '@/i18n/format';
@@ -81,6 +82,15 @@ export function BookingModal({
   );
   const scheduledAt = useMemo(() => (slot ? new Date(slot) : null), [slot]);
 
+  // Fermeture par Échap (même comportement que ConfirmDialog).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   async function confirm() {
     if (!scheduledAt) return;
     setSubmitting(true);
@@ -104,8 +114,10 @@ export function BookingModal({
         setError(t('booking.slot_taken'));
         setSlot(null);
         setReload((n) => n + 1);
+      } else if (e instanceof OfflineError) {
+        setError(t('offline.needs_network'));
       } else {
-        setError(t('booking.error'));
+        setError(apiErrorMessage(e, t('booking.error')));
       }
     } finally {
       setSubmitting(false);
@@ -113,7 +125,7 @@ export function BookingModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-nuit/60 px-4 py-6" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-nuit/60 px-4 py-6" role="dialog" aria-modal="true" aria-label={t('doctors.book')}>
       <CardPagne stitch className="w-full max-w-md p-5 max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -167,8 +179,9 @@ export function BookingModal({
                       setDay(d);
                       setSlot(null);
                     }}
+                    aria-pressed={active}
                     className={cn(
-                      'shrink-0 card-pagne px-3 py-2 text-center min-w-[58px] border',
+                      'shrink-0 card-pagne pagne-focus px-3 py-2 text-center min-w-[58px] border',
                       i % 2 === 0 ? 'rotate-1' : '-rotate-1',
                       active ? 'bg-sante-600 text-white border-sante-700' : 'bg-white text-stone-700 border-stone-200',
                     )}
@@ -187,7 +200,7 @@ export function BookingModal({
             {slots.loading && <p className="text-[0.75rem] text-stone-400">{t('common.loading')}</p>}
             {!slots.loading && slots.error && <p className="text-[0.75rem] text-sos-600 font-bold">{t('booking.error')}</p>}
             {!slots.loading && !slots.error && (slots.data?.slots.length ?? 0) === 0 && (
-              <p className="text-[0.75rem] text-stone-400">{t('booking.slot_taken')}</p>
+              <p className="text-[0.75rem] text-stone-400">{t('common.empty')}</p>
             )}
             <div className="grid grid-cols-4 gap-2">
               {(slots.data?.slots ?? []).map((iso) => {
@@ -197,6 +210,7 @@ export function BookingModal({
                     key={iso}
                     type="button"
                     onClick={() => setSlot(iso)}
+                    aria-pressed={active}
                     className={cn(
                       'pagne-focus card-pagne py-2 font-display font-bold text-[0.8125rem] border',
                       active ? 'bg-sante-600 text-white border-sante-700' : 'bg-white text-stone-700 border-stone-200',
@@ -219,8 +233,9 @@ export function BookingModal({
                     key={ty}
                     type="button"
                     onClick={() => setType(ty)}
+                    aria-pressed={active}
                     className={cn(
-                      'card-pagne py-3 font-display font-bold text-[0.8125rem] border',
+                      'card-pagne pagne-focus py-3 font-display font-bold text-[0.8125rem] border',
                       active ? 'bg-sante-600 text-white border-sante-700' : 'bg-white text-stone-700 border-stone-200',
                     )}
                   >

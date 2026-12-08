@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 import { usePathname } from 'next/navigation';
 
 import { HeaderLogout } from '@/components/auth/HeaderLogout';
+import { HeaderProfileLink } from '@/components/auth/HeaderProfileLink';
 import { BottomNav, type NavItem } from '@/components/ui/BottomNav';
 import { LangSwitcher } from '@/components/ui/LangSwitcher';
 import { useLocale } from '@/i18n/LocaleProvider';
@@ -191,7 +192,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
           <div className="pt-4 mt-4 border-t border-white/10 flex items-center justify-between gap-2">
             <LangSwitcher dark />
-            <HeaderLogout />
+            <div className="flex items-center gap-2">
+              <HeaderProfileLink href="/admin/profile" />
+              <HeaderLogout />
+            </div>
           </div>
         </div>
       </aside>

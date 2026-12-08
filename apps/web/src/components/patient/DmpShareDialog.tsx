@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Button, CardPagne } from '@/components/ui';
 import { QrImage } from '@/components/ui/QrImage';
 import { useLocale } from '@/i18n/LocaleProvider';
-import { del, post } from '@/lib/api/client';
+import { OfflineError, del, post } from '@/lib/api/client';
 import { cn } from '@/lib/cn';
 import { isOnline } from '@/lib/offline/online';
 import { formatDateTime } from '@/i18n/format';
@@ -17,6 +17,9 @@ function online<T>(result: T | { queued: true }): T {
   }
   return result as T;
 }
+
+// Hors ligne, le client lève `OfflineError` avant tout envoi (partage jamais mis en file).
+const isOffline = (e: unknown) => e instanceof OfflineError || (e instanceof Error && e.message === 'QUEUED');
 
 type ShareType = 'QR_CODE' | 'LINK' | 'TEMPORARY_ACCESS';
 
@@ -54,6 +57,15 @@ export function DmpShareDialog({
   const [error, setError] = useState<string | null>(null);
   const [revoked, setRevoked] = useState(false);
 
+  // Fermeture par Échap (même comportement que ConfirmDialog).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   async function grant() {
     setLoading(true);
     setError(null);
@@ -61,7 +73,7 @@ export function DmpShareDialog({
       const res = online(await post<ShareResult>(`/dmp/records/${recordId}/share`, { shareType, ttlHours }));
       setResult(res);
     } catch (e) {
-      setError(e instanceof Error && e.message === 'QUEUED' ? t('dmp.share_needs_network') : t('dmp.share_error'));
+      setError(isOffline(e) ? t('dmp.share_needs_network') : t('dmp.share_error'));
     } finally {
       setLoading(false);
     }
@@ -75,7 +87,7 @@ export function DmpShareDialog({
       setRevoked(true);
       setResult(null);
     } catch (e) {
-      setError(e instanceof Error && e.message === 'QUEUED' ? t('dmp.share_needs_network') : t('dmp.share_error'));
+      setError(isOffline(e) ? t('dmp.share_needs_network') : t('dmp.share_error'));
     } finally {
       setLoading(false);
     }
@@ -92,7 +104,7 @@ export function DmpShareDialog({
         : '';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-nuit/60 px-4 py-6" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-nuit/60 px-4 py-6" role="dialog" aria-modal="true" aria-label={t('dmp.share_title')}>
       <CardPagne stitch className="w-full max-w-md p-5 max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -147,8 +159,9 @@ export function DmpShareDialog({
                   key={s}
                   type="button"
                   onClick={() => setShareType(s)}
+                  aria-pressed={shareType === s}
                   className={cn(
-                    'card-pagne py-2 font-display font-bold text-[0.6875rem] border',
+                    'card-pagne pagne-focus py-2 font-display font-bold text-[0.6875rem] border',
                     shareType === s ? 'bg-sante-600 text-white border-sante-700' : 'bg-white text-stone-700 border-stone-200',
                   )}
                 >
@@ -164,8 +177,9 @@ export function DmpShareDialog({
                   key={o.hours}
                   type="button"
                   onClick={() => setTtlHours(o.hours)}
+                  aria-pressed={ttlHours === o.hours}
                   className={cn(
-                    'card-pagne py-2 font-display font-bold text-[0.75rem] border',
+                    'card-pagne pagne-focus py-2 font-display font-bold text-[0.75rem] border',
                     ttlHours === o.hours ? 'bg-sante-600 text-white border-sante-700' : 'bg-white text-stone-700 border-stone-200',
                   )}
                 >

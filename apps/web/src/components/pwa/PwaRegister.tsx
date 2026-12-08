@@ -75,7 +75,7 @@ export function PwaRegister() {
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="shrink-0 card-pagne bg-sante-600 text-white font-display font-extrabold text-[0.75rem] px-3 py-1.5"
+          className="shrink-0 card-pagne pagne-focus bg-sante-600 text-white font-display font-extrabold text-[0.75rem] px-3 py-1.5"
         >
           {t('pwa.reload')}
         </button>
@@ -93,7 +93,7 @@ export function PwaRegister() {
         <button
           type="button"
           onClick={install}
-          className="shrink-0 card-pagne bg-sante-600 text-white font-display font-extrabold text-[0.75rem] px-3 py-1.5"
+          className="shrink-0 card-pagne pagne-focus bg-sante-600 text-white font-display font-extrabold text-[0.75rem] px-3 py-1.5"
         >
           {t('pwa.install_cta')}
         </button>

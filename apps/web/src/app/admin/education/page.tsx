@@ -3,7 +3,7 @@
 import { CONTENT_CATEGORIES, LANGS } from '@digisante/shared';
 import { useEffect, useRef, useState } from 'react';
 
-import { Badge, Button, CardPagne } from '@/components/ui';
+import { Badge, Button, CardPagne, ConfirmDialog } from '@/components/ui';
 import { SpaceHeader } from '@/components/ui/SpaceHeader';
 import { ErrorState, SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
@@ -11,6 +11,7 @@ import { educationApi, type AdminContent, type ContentStatus, type Translation }
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
 
+const PAGE_SIZE = 20;
 const STATUSES: ContentStatus[] = ['DRAFT', 'MEDICAL_REVIEW', 'TRANSLATION', 'PUBLISHED'];
 // Langues cibles de traduction (le contenu source est en FR).
 const TARGET_LANGS = LANGS.filter((l) => l !== 'FR');
@@ -31,9 +32,12 @@ export default function AdminEducation() {
   const [err, setErr] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editing, setEditing] = useState<AdminContent | null>(null);
+  const [publishing, setPublishing] = useState<AdminContent | null>(null);
+  const [page, setPage] = useState(1);
 
-  const list = useApi(() => educationApi.manage(filter, 1, 30), [filter, tick]);
+  const list = useApi(() => educationApi.manage(filter, page, PAGE_SIZE), [filter, page, tick]);
   const items = list.data?.data ?? [];
+  const total = list.data?.total ?? 0;
   const refresh = () => setTick((x) => x + 1);
 
   async function create() {
@@ -57,6 +61,7 @@ export default function AdminEducation() {
     setBusyId(id);
     try {
       await fn();
+      setPublishing(null);
       refresh();
     } catch {
       setErr(t('auth.error'));
@@ -80,13 +85,13 @@ export default function AdminEducation() {
               <textarea className={`${inputCls} h-24`} placeholder={t('edu.body_ph')} aria-label={t('edu.body_ph')} value={body} onChange={(e) => setBody(e.target.value)} />
               <select className={inputCls} aria-label={t('admin.col_category')} value={category} onChange={(e) => setCategory(e.target.value)}>
                 {CONTENT_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>{t(`edu.cat.${c}`)}</option>
                 ))}
               </select>
               <Button variant="indigo" full onClick={create} disabled={busyId === 'new' || title.trim().length < 3 || !body.trim()}>
                 {t('edu.create')}
               </Button>
-              {err && <p className="text-[0.75rem] text-sos-600 font-bold">{err}</p>}
+              {err && !publishing && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{err}</p>}
             </CardPagne>
           </div>
 
@@ -94,9 +99,9 @@ export default function AdminEducation() {
           <div className="lg:col-span-2 space-y-3">
             {/* Filtres de statut */}
             <div className="flex flex-wrap gap-2">
-              <FilterChip active={filter === undefined} onClick={() => setFilter(undefined)} label={t('edu.all_status')} />
+              <FilterChip active={filter === undefined} onClick={() => { setFilter(undefined); setPage(1); }} label={t('edu.all_status')} />
               {STATUSES.map((s) => (
-                <FilterChip key={s} active={filter === s} onClick={() => setFilter(s)} label={t(`edu.status_${s}`)} />
+                <FilterChip key={s} active={filter === s} onClick={() => { setFilter(s); setPage(1); }} label={t(`edu.status_${s}`)} />
               ))}
             </div>
 
@@ -110,7 +115,7 @@ export default function AdminEducation() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-display font-bold text-[0.875rem] truncate">{c.title}</p>
-                      <p className="text-[0.6875rem] text-stone-400">{c.category}</p>
+                      <p className="text-[0.6875rem] text-stone-400">{t(`edu.cat.${c.category}`)}</p>
                     </div>
                     <Badge variant={statusVariant(c.status)}>{t(`edu.status_${c.status}`)}</Badge>
                   </div>
@@ -129,7 +134,7 @@ export default function AdminEducation() {
                         <Button variant="outline" className="text-[0.6875rem] px-2.5 py-1" onClick={() => setEditing(c)} disabled={busyId === c.id}>
                           {t('edu.translations')}
                         </Button>
-                        <Button variant="indigo" className="text-[0.6875rem] px-2.5 py-1" onClick={() => act(c.id, () => educationApi.publish(c.id))} disabled={busyId === c.id}>
+                        <Button variant="indigo" className="text-[0.6875rem] px-2.5 py-1" onClick={() => { setErr(null); setPublishing(c); }} disabled={busyId === c.id}>
                           {t('edu.publish')}
                         </Button>
                       </>
@@ -141,9 +146,36 @@ export default function AdminEducation() {
                 </CardPagne>
               ))}
             </div>
+            {total > PAGE_SIZE && (
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[0.6875rem] text-stone-400">
+                  {t('admin.results_range', { from: (page - 1) * PAGE_SIZE + 1, to: Math.min(page * PAGE_SIZE, total), total })}
+                </span>
+                <div className="flex gap-1.5">
+                  <button type="button" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="card-pagne bg-white border border-stone-200 text-stone-600 text-[0.75rem] font-display font-bold px-4 py-2.5 disabled:opacity-40 pagne-focus">
+                    <span aria-hidden="true">‹ </span>{t('admin.prev')}
+                  </button>
+                  <button type="button" onClick={() => setPage((p) => p + 1)} disabled={page * PAGE_SIZE >= total} className="card-pagne bg-white border border-stone-200 text-stone-600 text-[0.75rem] font-display font-bold px-4 py-2.5 disabled:opacity-40 pagne-focus">
+                    {t('admin.next')}<span aria-hidden="true"> ›</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </main>
+
+      <ConfirmDialog
+        open={publishing !== null}
+        busy={busyId !== null}
+        title={t('edu.publish')}
+        confirmLabel={t('edu.publish')}
+        onConfirm={() => publishing && void act(publishing.id, () => educationApi.publish(publishing.id))}
+        onCancel={() => { setPublishing(null); setErr(null); }}
+      >
+        {publishing && <p className="text-[0.875rem] text-stone-700 font-bold">{publishing.title}</p>}
+        {err && <p className="mt-2 text-[0.75rem] text-sos-600 font-bold" role="alert">{err}</p>}
+      </ConfirmDialog>
 
       {editing && (
         <TranslationEditor

@@ -8,6 +8,7 @@ import { SpaceHeader } from '@/components/ui/SpaceHeader';
 import { Empty, ErrorState, SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { adminsApi, type AdminProfileItem } from '@/lib/api/admins';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
 
@@ -27,6 +28,8 @@ export default function AdminAdmins() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<AdminProfileItem | null>(null); // suspend/activate
+  const [confirmAdd, setConfirmAdd] = useState(false);
+  const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null);
 
   const { data, loading, error: loadError } = useApi(() => adminsApi.list(page, PAGE_SIZE), [page, tick]);
   const admins = data?.data ?? [];
@@ -42,21 +45,22 @@ export default function AdminAdmins() {
     try {
       await adminsApi.create(phone.trim(), preset);
       setPhone('+229');
+      setConfirmAdd(false);
       refresh();
-    } catch {
-      setError(t('admin.add_admin_error'));
+    } catch (e) {
+      setError(apiErrorMessage(e, t('admin.add_admin_error')));
     } finally {
       setBusy(false);
     }
   }
 
   async function changePreset(a: AdminProfileItem, next: AdminPreset) {
-    setError(null);
+    setRowError(null);
     try {
       await adminsApi.update(a.id, { preset: next });
       refresh();
-    } catch {
-      setError(t('auth.error'));
+    } catch (e) {
+      setRowError({ id: a.id, message: apiErrorMessage(e, t('auth.error')) });
     }
   }
 
@@ -64,12 +68,13 @@ export default function AdminAdmins() {
     if (!pending) return;
     const suspend = !pending.suspendedAt;
     setBusy(true);
+    setRowError(null);
     try {
       await (suspend ? adminsApi.suspend(pending.id) : adminsApi.activate(pending.id));
       setPending(null);
       refresh();
-    } catch {
-      setError(t('auth.error'));
+    } catch (e) {
+      setRowError({ id: pending.id, message: apiErrorMessage(e, t('auth.error')) });
       setPending(null);
     } finally {
       setBusy(false);
@@ -99,6 +104,9 @@ export default function AdminAdmins() {
     </Button>
   );
 
+  const rowErr = (a: AdminProfileItem) =>
+    rowError?.id === a.id ? <p className="text-[0.75rem] text-sos-600 font-bold mt-1" role="alert">{rowError.message}</p> : null;
+
   return (
     <>
       <SpaceHeader title={t('admin.admins')} subtitle={t('admin.admins_sub')} headerClass="bg-indigo-950" wide />
@@ -125,12 +133,11 @@ export default function AdminAdmins() {
                 <option key={p} value={p}>{p}</option>
               ))}
             </select>
-            <Button variant="indigo" onClick={addAdmin} disabled={busy || phone.trim().length < 6}>
+            <Button variant="indigo" onClick={() => { setError(null); setConfirmAdd(true); }} disabled={busy || phone.trim().length < 6}>
               {t('admin.add')}
             </Button>
           </div>
           <p className="text-[0.6875rem] text-stone-400 mt-1.5">{t('admin.add_admin_hint')}</p>
-          {error && <p className="text-[0.75rem] text-sos-600 font-bold mt-1">{error}</p>}
         </CardPagne>
 
         {loading && <SkeletonCards label={t('common.loading')} />}
@@ -152,6 +159,7 @@ export default function AdminAdmins() {
                 {presetSelect(a)}
                 {toggleBtn(a)}
               </div>
+              {rowErr(a)}
               <p className="text-[0.625rem] text-stone-400">{a.scopes.length} {t('admin.scopes_count')}</p>
             </CardPagne>
           ))}
@@ -203,7 +211,7 @@ export default function AdminAdmins() {
                       </div>
                     </td>
                     <td className="px-3 py-3">{statusBadge(a)}</td>
-                    <td className="px-5 py-3 text-right">{toggleBtn(a)}</td>
+                    <td className="px-5 py-3 text-right">{toggleBtn(a)}{rowErr(a)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -237,6 +245,17 @@ export default function AdminAdmins() {
         onConfirm={confirmToggle}
         onCancel={() => setPending(null)}
       />
+      <ConfirmDialog
+        open={confirmAdd}
+        busy={busy}
+        title={t('admin.add_admin')}
+        confirmLabel={t('admin.add')}
+        onConfirm={() => void addAdmin()}
+        onCancel={() => { setConfirmAdd(false); setError(null); }}
+      >
+        <p className="text-[0.875rem] text-stone-700 font-bold">{phone.trim()} · {preset}</p>
+        {error && <p className="text-[0.75rem] text-sos-600 font-bold mt-2" role="alert">{error}</p>}
+      </ConfirmDialog>
     </>
   );
 }

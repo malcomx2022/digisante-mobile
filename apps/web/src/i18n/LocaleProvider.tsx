@@ -30,7 +30,10 @@ export function LocaleProvider({ children, initialLang = DEFAULT_LANG }: { child
   // Restaure le choix persistant (offline-first).
   useEffect(() => {
     const stored = window.localStorage.getItem(STORAGE_KEY) as Lang | null;
-    if (stored && messages[stored]) setLangState(stored);
+    if (stored && messages[stored]) {
+      setLangState(stored);
+      document.documentElement.lang = stored.toLowerCase();
+    }
   }, []);
 
   // Synchronise les helpers de format (dates/nombres localisés) AVANT le rendu

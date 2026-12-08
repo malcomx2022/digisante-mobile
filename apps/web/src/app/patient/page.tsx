@@ -22,7 +22,8 @@ interface Appointment {
 export default function PatientDashboard() {
   const { t } = useLocale();
   const { user } = useAuth();
-  const { data, loading } = useApi<Appointment[]>(() => get('/appointments?pageSize=5'), []);
+  // La liste arrive du plus lointain au plus proche : il faut la page large pour trouver le prochain.
+  const { data, loading, error } = useApi<Appointment[]>(() => get('/appointments?pageSize=100'), []);
 
   // Prochain RDV : à venir (date future), statut actif, le plus proche d'abord.
   const now = Date.now();
@@ -47,14 +48,15 @@ export default function PatientDashboard() {
     { key: 'reminders.title', href: '/patient/reminders', rotate: '-rotate-2', bg: 'bg-sante-50 text-sante-700' },
     { key: 'results.title', href: '/patient/results', rotate: 'rotate-1', bg: 'bg-indigo-50 text-indigo-700' },
     { key: 'insurance.title', href: '/patient/insurance', rotate: '-rotate-1', bg: 'bg-ocre-50 text-ocre-600' },
-    { key: 'teleconsult.title', href: '/patient/teleconsult', rotate: '-rotate-1', bg: 'bg-ocre-50 text-ocre-600' },
+    { key: 'teleconsult.title', href: '/patient/appointments', rotate: '-rotate-1', bg: 'bg-ocre-50 text-ocre-600' },
+    { key: 'chat.title', href: '/patient/chat', rotate: 'rotate-1', bg: 'bg-indigo-50 text-indigo-700' },
     { key: 'notifications.title', href: '/patient/notifications', rotate: 'rotate-2', bg: 'bg-sante-50 text-sante-700' },
     { key: 'education.title', href: '/patient/education', rotate: '-rotate-1', bg: 'bg-indigo-50 text-indigo-700' },
   ];
 
   return (
     <>
-      <PatientHeader title={t('home.hello', { name: user?.phone ?? '' })} subtitle={`${t('common.greeting')} 👋`} />
+      <PatientHeader title={t('home.hello', { name: user?.phone ?? '' })} />
 
       <main className="px-6 -mt-10 relative z-20 space-y-5 pb-6 lg:max-w-2xl lg:mx-auto lg:w-full">
         <CardPagne stitch className="p-5">
@@ -69,6 +71,8 @@ export default function PatientDashboard() {
           <Nkyinkyim className="my-3" />
           {loading ? (
             <Loading label={t('common.loading')} />
+          ) : error ? (
+            <p className="text-sm text-sos-600 font-bold" role="alert">{t('auth.error')}</p>
           ) : next ? (
             <>
               <p className="text-[0.8125rem] text-stone-500">
@@ -77,7 +81,7 @@ export default function PatientDashboard() {
               </p>
               <Link
                 href="/patient/appointments"
-                className="mt-4 block w-full text-center bg-sante-600 text-white font-display font-extrabold card-pagne py-3"
+                className="mt-4 block w-full text-center bg-sante-600 text-white font-display font-extrabold card-pagne pagne-focus py-3"
               >
                 {t('home.details')}
               </Link>

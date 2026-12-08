@@ -14,7 +14,7 @@ export function HeaderProfileLink({ href, dark = true }: { href: string; dark?: 
       aria-label={t('profile.title')}
       title={t('profile.title')}
       className={cn(
-        'card-pagne px-2 py-1 border',
+        'card-pagne pagne-focus px-2 py-1 border',
         dark ? 'bg-white/15 border-white/20 text-white' : 'bg-stone-900/5 border-stone-300 text-nuit',
       )}
     >

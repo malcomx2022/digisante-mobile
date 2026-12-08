@@ -19,7 +19,10 @@ const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 // maladies chroniques, contact d'urgence). Vitale en cas de SOS.
 export default function EmergencyCardPage() {
   const { t } = useLocale();
-  const { data, loading, error } = useApi<MedicalInfo>(() => usersApi.medical(), []);
+  const { data: loaded, loading, error } = useApi<MedicalInfo>(() => usersApi.medical(), []);
+  // Fiche renvoyée par le dernier enregistrement : la vue ne doit pas réafficher l'ancienne.
+  const [savedData, setSavedData] = useState<MedicalInfo | null>(null);
+  const data = savedData ?? loaded;
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -45,12 +48,13 @@ export default function EmergencyCardPage() {
     setSaved(false);
     setSaveError(false);
     try {
-      await usersApi.updateMedical({
+      const updated = await usersApi.updateMedical({
         ...(bloodGroup ? { bloodGroup } : {}),
         allergies: toList(allergies),
         chronicDiseases: toList(chronic),
         emergencyContact: normalizeBeninPhone(contact.trim()),
       });
+      setSavedData(updated);
       setSaved(true);
       setEditing(false);
     } catch {
@@ -148,8 +152,9 @@ export default function EmergencyCardPage() {
                     key={g}
                     type="button"
                     onClick={() => setBloodGroup(g === bloodGroup ? '' : g)}
+                    aria-pressed={g === bloodGroup}
                     className={cn(
-                      'card-pagne py-2 font-display font-bold text-[0.8125rem] border',
+                      'card-pagne pagne-focus py-2 font-display font-bold text-[0.8125rem] border',
                       g === bloodGroup ? 'bg-sos-600 text-white border-sos-700' : 'bg-white text-stone-700 border-stone-200',
                     )}
                   >

@@ -6,6 +6,7 @@ import { PatientHeader } from '@/components/patient/PatientHeader';
 import { Badge, Button, CardPagne, ConfirmDialog, Nkyinkyim } from '@/components/ui';
 import { Empty, ErrorState , SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { insuranceApi, type Coverage, type InsuranceProvider } from '@/lib/api/insurance';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
@@ -35,7 +36,7 @@ export default function InsurancePage() {
   const [pendingRemove, setPendingRemove] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
 
-  const { data: providers } = useApi<InsuranceProvider[]>(() => insuranceApi.providers(), []);
+  const { data: providers, loading: providersLoading, error: providersError } = useApi<InsuranceProvider[]>(() => insuranceApi.providers(), []);
   const { data: coverages, loading, error } = useApi<Coverage[]>(() => insuranceApi.mine(), [tick]);
 
   async function add() {
@@ -53,7 +54,7 @@ export default function InsurancePage() {
       setExpiresAt('');
       setTick((n) => n + 1);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : t('auth.error'));
+      setErr(apiErrorMessage(e, t('auth.error')));
     } finally {
       setSubmitting(false);
     }
@@ -74,7 +75,7 @@ export default function InsurancePage() {
       setPendingRemove(null);
       setTick((n) => n + 1);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : t('auth.error'));
+      setErr(apiErrorMessage(e, t('auth.error')));
       setPendingRemove(null);
     } finally {
       setRemoving(false);
@@ -89,7 +90,7 @@ export default function InsurancePage() {
         {loading && <SkeletonCards label={t('common.loading')} />}
         {error && <ErrorState label={t('auth.error')} />}
         {!loading && !error && (coverages?.length ?? 0) === 0 && <Empty label={t('insurance.none')} />}
-        {err && <p className="text-terre-600 font-bold text-[0.8125rem]">{err}</p>}
+        {err && <p className="text-terre-600 font-bold text-[0.8125rem]" role="alert">{err}</p>}
 
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2">
           {(coverages ?? []).map((c) => (
@@ -97,7 +98,7 @@ export default function InsurancePage() {
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1">
                   <p className="font-display font-extrabold text-[0.875rem] text-stone-800">{c.insurance.name}</p>
-                  <p className="text-[0.8125rem] text-stone-500">N° {c.memberNumber}</p>
+                  <p className="text-[0.8125rem] text-stone-500">{t('insurance.member_number')}: {c.memberNumber}</p>
                   {c.insurance.coverageTypes.length > 0 && (
                     <p className="text-[0.75rem] text-stone-400 mt-1">
                       {c.insurance.coverageTypes.map((ct) => t(`insurance.cov.${ct}`)).join(' · ')}
@@ -129,14 +130,20 @@ export default function InsurancePage() {
           <p className="font-display font-extrabold text-[0.8125rem] text-stone-700">{t('insurance.add')}</p>
           <Nkyinkyim className="my-3" />
 
+          {providersLoading && <p className="text-[0.75rem] text-stone-400">{t('common.loading')}</p>}
+          {providersError && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{t('auth.error')}</p>}
+          {!providersLoading && !providersError && (providers?.length ?? 0) === 0 && (
+            <p className="text-[0.75rem] text-stone-400">{t('common.empty')}</p>
+          )}
           <div className="space-y-2">
             {(providers ?? []).map((p) => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => setProviderId(p.id === providerId ? '' : p.id)}
+                aria-pressed={p.id === providerId}
                 className={cn(
-                  'w-full text-left card-pagne px-3 py-2 border-2 text-[0.8125rem] font-display font-bold',
+                  'w-full text-left card-pagne pagne-focus px-3 py-2 border-2 text-[0.8125rem] font-display font-bold',
                   p.id === providerId ? 'bg-sante-600 text-white border-stone-900' : 'bg-white text-stone-700 border-stone-200',
                 )}
               >
@@ -161,7 +168,6 @@ export default function InsurancePage() {
             className="mt-1 w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-sante-600"
           />
 
-          {err && <p className="text-terre-600 text-[0.8125rem] mt-2">{err}</p>}
           <Button variant="sante" full className="mt-3" onClick={add} disabled={submitting || !providerId || !memberNumber.trim()}>
             {t('insurance.add')}
           </Button>

@@ -7,6 +7,8 @@ export interface PatientAppointment {
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
   scheduledAt: string;
   doctorName: string;
+  /** Identifiant d'annuaire du médecin (ouvre le fil de chat depuis un RDV). */
+  doctorId?: string;
   speciality: string;
   patientName: string;
   consultationId: string | null;

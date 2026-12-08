@@ -7,6 +7,7 @@ import { Button, CardPagne, ConfirmDialog } from '@/components/ui';
 import { SpaceHeader } from '@/components/ui/SpaceHeader';
 import { ErrorState, SkeletonCards } from '@/components/ui/States';
 import { formatDateTime } from '@/i18n/format';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { campaignsApi, type Campaign, type CampaignChannel } from '@/lib/api/campaigns';
 import { useApi } from '@/lib/api/useApi';
@@ -72,6 +73,7 @@ export default function AdminCampaigns() {
 function CampaignCard({ campaign, onChanged }: { campaign: Campaign; onChanged: () => void }) {
   const { t } = useLocale();
   const [confirmSend, setConfirmSend] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const sent = campaign.status === 'SENT';
@@ -87,6 +89,20 @@ function CampaignCard({ campaign, onChanged }: { campaign: Campaign; onChanged: 
     } finally {
       setBusy(false);
       setConfirmSend(false);
+    }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await campaignsApi.remove(campaign.id);
+      setConfirmRemove(false);
+      onChanged();
+    } catch (e) {
+      setErr(apiErrorMessage(e, t('auth.error')));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -119,18 +135,34 @@ function CampaignCard({ campaign, onChanged }: { campaign: Campaign; onChanged: 
           <Button variant="indigo" className="text-[0.75rem] px-3 py-1.5" disabled={busy} onClick={() => setConfirmSend(true)}>
             {t('campaigns.send')}
           </Button>
+          <Button variant="outline" className="text-[0.75rem] px-3 py-1.5" disabled={busy} onClick={() => { setErr(null); setConfirmRemove(true); }}>
+            {t('common.delete')}
+          </Button>
         </div>
       )}
-      {err && <p className="text-[0.6875rem] text-sos-500 mt-1">{err}</p>}
+      {err && !confirmRemove && <p className="text-[0.6875rem] text-sos-500 mt-1" role="alert">{err}</p>}
       <ConfirmDialog
         open={confirmSend}
         title={t('campaigns.confirm_title')}
         message={t('campaigns.confirm_msg')}
         confirmLabel={t('campaigns.send')}
         cancelLabel={t('campaigns.cancel')}
+        busy={busy}
         onConfirm={send}
         onCancel={() => setConfirmSend(false)}
       />
+      <ConfirmDialog
+        open={confirmRemove}
+        danger
+        busy={busy}
+        title={t('common.delete')}
+        message={t('common.delete_confirm')}
+        confirmLabel={t('common.delete')}
+        onConfirm={() => void remove()}
+        onCancel={() => { setConfirmRemove(false); setErr(null); }}
+      >
+        {err && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{err}</p>}
+      </ConfirmDialog>
     </CardPagne>
   );
 }
@@ -245,14 +277,14 @@ function CampaignForm({ onDone, onCancel }: { onDone: () => void; onCancel: () =
 
       <div className="border-t border-stone-100 pt-2">
         <span className="text-[0.6875rem] font-bold text-stone-500">{t('campaigns.fr_content')} *</span>
-        <input value={frTitle} onChange={(e) => setFrTitle(e.target.value)} placeholder={t('campaigns.title_ph')} className={inputClass} />
-        <textarea value={frBody} onChange={(e) => setFrBody(e.target.value)} placeholder={t('campaigns.body_ph')} rows={3} className={`${inputClass} mt-1`} />
+        <input value={frTitle} onChange={(e) => setFrTitle(e.target.value)} maxLength={120} placeholder={t('campaigns.title_ph')} aria-label={`FR ${t('campaigns.title_ph')}`} className={inputClass} />
+        <textarea value={frBody} onChange={(e) => setFrBody(e.target.value)} maxLength={2000} placeholder={t('campaigns.body_ph')} aria-label={`FR ${t('campaigns.body_ph')}`} rows={3} className={`${inputClass} mt-1`} />
       </div>
 
       <div className="border-t border-stone-100 pt-2">
         <span className="text-[0.6875rem] font-bold text-stone-500">{t('campaigns.en_content')}</span>
-        <input value={enTitle} onChange={(e) => setEnTitle(e.target.value)} placeholder={t('campaigns.title_ph')} className={inputClass} />
-        <textarea value={enBody} onChange={(e) => setEnBody(e.target.value)} placeholder={t('campaigns.body_ph')} rows={3} className={`${inputClass} mt-1`} />
+        <input value={enTitle} onChange={(e) => setEnTitle(e.target.value)} maxLength={120} placeholder={t('campaigns.title_ph')} aria-label={`EN ${t('campaigns.title_ph')}`} className={inputClass} />
+        <textarea value={enBody} onChange={(e) => setEnBody(e.target.value)} maxLength={2000} placeholder={t('campaigns.body_ph')} aria-label={`EN ${t('campaigns.body_ph')}`} rows={3} className={`${inputClass} mt-1`} />
         <p className="text-[0.625rem] text-stone-400 mt-1">{t('campaigns.lang_fallback')}</p>
       </div>
 

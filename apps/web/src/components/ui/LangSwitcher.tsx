@@ -4,13 +4,16 @@ import { useState } from 'react';
 
 import { LANGUAGE_LIST } from '@digisante/shared';
 
+import { useAuth } from '@/auth/AuthProvider';
 import { useLocale } from '@/i18n/LocaleProvider';
+import { usersApi } from '@/lib/api/users';
 import { cn } from '@/lib/cn';
 import { LangPill } from './LangPill';
 
 /** Sélecteur de langue (pill FR ▾ + menu). Présent sur chaque écran. */
 export function LangSwitcher({ dark = false }: { dark?: boolean }) {
   const { lang, setLang, t } = useLocale();
+  const { status } = useAuth();
   const [open, setOpen] = useState(false);
 
   return (
@@ -48,6 +51,9 @@ export function LangSwitcher({ dark = false }: { dark?: boolean }) {
                   onClick={() => {
                     setLang(l.code);
                     setOpen(false);
+                    // Session ouverte : la langue des SMS et notifications suit (sans bloquer,
+                    // échec silencieux). Hors session (connexion, onboarding) : aucun appel.
+                    if (status === 'authed' && l.code !== lang) void usersApi.update({ lang: l.code }).catch(() => undefined);
                   }}
                   className={cn(
                     'w-full text-left px-3 py-2 text-[0.8125rem] font-body flex items-center justify-between gap-2',

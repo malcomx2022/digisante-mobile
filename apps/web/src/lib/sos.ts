@@ -4,8 +4,12 @@
 // ─────────────────────────────────────────────────────────────
 import { isOnline } from '@/lib/offline/online';
 
-/** Numéro d'urgence (à configurer via NEXT_PUBLIC_SOS_NUMBER). */
-export const SOS_NUMBER = process.env.NEXT_PUBLIC_SOS_NUMBER ?? '+2290100000000';
+/**
+ * Numéro d'urgence (à configurer via NEXT_PUBLIC_SOS_NUMBER). Vide si non configuré
+ * (variable absente OU vide) : jamais de numéro factice, l'écran masque alors la ligne
+ * d'appel et le SMS de secours part sans destinataire prérempli (`sms:?body=`).
+ */
+export const SOS_NUMBER = (process.env.NEXT_PUBLIC_SOS_NUMBER || '').trim();
 
 /**
  * Construit un lien SMS pré-rempli (repli hors-ligne).
