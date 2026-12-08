@@ -116,19 +116,25 @@ function KycDetailPanel({ id, onBack, onDone }: { id: string; onBack: () => void
   // Aperçu de la pièce (déchiffrée côté serveur, blob authentifié — §4).
   async function viewDoc(docId: string) {
     setActionError(null);
+    // Onglet ouvert AVANT l'attente : après un `await`, Safari iOS bloque `window.open` sans erreur.
+    // Aperçu plutôt que téléchargement : une pièce d'identité ne doit pas rester dans les téléchargements du poste.
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
     try {
       const blob = await getBlob(`/kyc/documents/${docId}/file`);
       const url = URL.createObjectURL(blob);
-      // Lien créé puis cliqué : un `window.open` après un `await` est bloqué par
-      // Safari iOS (hors geste utilisateur), sans aucune erreur.
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `piece-${docId}.${EXT[blob.type] ?? 'bin'}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      if (tab) tab.location.href = url;
+      else {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `piece-${docId}.${EXT[blob.type] ?? 'bin'}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (e) {
+      tab?.close();
       setActionError(apiErrorMessage(e, t('auth.error')));
     }
   }

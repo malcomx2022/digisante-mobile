@@ -1216,6 +1216,18 @@ const fr: Messages = {
   'results.interpretation': "Avis de votre médecin",
   'dmp.requires_new_share': "Aucune entrée n’est rattachée à cet accès. Partagez de nouveau l’entrée concernée avec ce soignant.",
   'doctors.more': "Voir plus de médecins",
+  'teleconsult.audio_mode': "Mode audio : la caméra est coupée",
+  'prescribe.incomplete_line': "Complétez chaque ligne : médicament, posologie, fréquence et durée.",
+  'pharmacie.location_title': "Position de l’officine",
+  'pharmacie.location_hint': "Elle permet aux patients de trouver la pharmacie la plus proche. Relevez-la depuis l’officine.",
+  'pharmacie.location_use': "Utiliser ma position",
+  'pharmacie.location_missing': "Aucune position enregistrée.",
+  'pharmacie.location_set': "Une position est enregistrée.",
+  'pharmacie.location_saved': "Position enregistrée.",
+  'pharmacie.location_unavailable': "Position indisponible. Autorisez la localisation dans votre navigateur, puis réessayez.",
+  'pharmacie.location_confirm_title': "Enregistrer cette position ?",
+  'pharmacie.location_confirm': "Elle sera utilisée pour indiquer aux patients la distance jusqu’à votre officine. Confirmez seulement si vous êtes sur place.",
+  'pharmacie.location_save': "Enregistrer",
 };
 
 const en: Messages = {
@@ -2418,6 +2430,18 @@ const en: Messages = {
   'results.interpretation': "Your doctor’s comment",
   'dmp.requires_new_share': "No entry is linked to this access. Share the entry again with this caregiver.",
   'doctors.more': "Show more doctors",
+  'teleconsult.audio_mode': "Audio mode: the camera is off",
+  'prescribe.incomplete_line': "Complete every line: medication, dosage, frequency and duration.",
+  'pharmacie.location_title': "Pharmacy location",
+  'pharmacie.location_hint': "It lets patients find the nearest pharmacy. Record it from the pharmacy itself.",
+  'pharmacie.location_use': "Use my location",
+  'pharmacie.location_missing': "No location saved.",
+  'pharmacie.location_set': "A location is saved.",
+  'pharmacie.location_saved': "Location saved.",
+  'pharmacie.location_unavailable': "Location unavailable. Allow location access in your browser, then try again.",
+  'pharmacie.location_confirm_title': "Save this location?",
+  'pharmacie.location_confirm': "It will be used to show patients the distance to your pharmacy. Confirm only if you are on site.",
+  'pharmacie.location_save': "Save",
 };
 
 // Fɔ̀ngbè — couverture PARTIELLE (mesure à jour : pnpm i18n:check). Les textes

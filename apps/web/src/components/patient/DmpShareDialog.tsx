@@ -98,9 +98,9 @@ export function DmpShareDialog({
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const shareLink =
     result && patientId
-      ? `${origin}/pro/patient?patientId=${encodeURIComponent(patientId)}&token=${encodeURIComponent(result.shareToken)}`
+      ? `${origin}/pro/patient?patientId=${encodeURIComponent(patientId)}#token=${encodeURIComponent(result.shareToken)}`
       : result
-        ? `${origin}/pro/patient?token=${encodeURIComponent(result.shareToken)}`
+        ? `${origin}/pro/patient#token=${encodeURIComponent(result.shareToken)}`
         : '';
 
   return (
