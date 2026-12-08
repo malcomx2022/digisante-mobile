@@ -5,10 +5,11 @@ import Link from 'next/link';
 
 import { PatientHeader } from '@/components/patient/PatientHeader';
 import { Badge, Button, CardPagne } from '@/components/ui';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Empty, ErrorState, SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { appointmentsApi, type PatientAppointment } from '@/lib/api/appointments';
-import { post } from '@/lib/api/client';
+import { post, postNow } from '@/lib/api/client';
 import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/useApi';
 import { paymentOutcome, paymentStatusView, type PaymentTone } from '@/lib/payments';
@@ -50,6 +51,10 @@ export default function AppointmentsPage() {
   const [queuedLocal, setQueuedLocal] = useState<Set<string>>(new Set());
   const [payError, setPayError] = useState<Set<string>>(new Set());
   const [payErrorMsg, setPayErrorMsg] = useState<Record<string, string>>({});
+  // Abandon d'un paiement resté en attente (page de paiement fermée sans payer).
+  const [abandoning, setAbandoning] = useState<string | null>(null);
+  const [abandonBusy, setAbandonBusy] = useState(false);
+  const [abandonError, setAbandonError] = useState<string | null>(null);
   const { data, loading, error } = useApi<PatientAppointment[]>(() => appointmentsApi.listMine(), [tick]);
 
   // Le montant N'EST PAS envoyé : le serveur impose le tarif du médecin du RDV (§5).
@@ -89,6 +94,23 @@ export default function AppointmentsPage() {
       setPayError((s) => new Set(s).add(id));
     } finally {
       setPayBusy(null);
+    }
+  }
+
+  // Le serveur interroge FedaPay avant d'abandonner : un paiement déjà réglé est confirmé,
+  // jamais abandonné. Dans tous les cas la liste est relue pour afficher l'état réel.
+  async function confirmAbandon(paymentId: string) {
+    if (abandonBusy) return;
+    setAbandonBusy(true);
+    setAbandonError(null);
+    try {
+      await postNow<{ status: string; abandoned: boolean }>(`/payments/${paymentId}/abandon`);
+      setAbandoning(null);
+      setTick((n) => n + 1);
+    } catch (e) {
+      setAbandonError(apiErrorMessage(e, t('auth.error')));
+    } finally {
+      setAbandonBusy(false);
     }
   }
 
@@ -191,6 +213,15 @@ export default function AppointmentsPage() {
             <span aria-hidden="true">{PAYMENT_TONE[payment.tone].icon}</span> {t(payment.key)}
           </p>
         )}
+        {a.paymentId && !paidLocal.has(a.id) && ['PENDING', 'PROCESSING'].includes(a.paymentStatus ?? '') && (
+          <button
+            type="button"
+            onClick={() => { setAbandoning(a.paymentId); setAbandonError(null); }}
+            className="mt-2 card-pagne pagne-focus bg-white border border-stone-300 text-stone-700 font-display font-extrabold text-[0.75rem] px-3 py-1.5"
+          >
+            {t('appt.pay_abandon')}
+          </button>
+        )}
         {payment && !retryable ? null : queuedLocal.has(a.id) ? (
           <p className="mt-3 text-[0.75rem] text-ocre-600 font-bold"><span aria-hidden="true">⏳</span> {t('prescriptions.payment_queued')}</p>
         ) : payable ? (
@@ -231,6 +262,17 @@ export default function AppointmentsPage() {
 
   return (
     <>
+      <ConfirmDialog
+        open={abandoning !== null}
+        title={t('appt.pay_abandon')}
+        message={t('appt.pay_abandon_confirm')}
+        confirmLabel={t('appt.pay_abandon')}
+        busy={abandonBusy}
+        onConfirm={() => { if (abandoning) void confirmAbandon(abandoning); }}
+        onCancel={() => { if (!abandonBusy) { setAbandoning(null); setAbandonError(null); } }}
+      >
+        {abandonError && <p className="text-sos-600 font-bold text-[0.75rem]" role="alert">{abandonError}</p>}
+      </ConfirmDialog>
       <PatientHeader title={t('appt.title')} wide />
       <main className="px-6 -mt-10 relative z-20 space-y-3 pb-6">
         {loading && <SkeletonCards label={t('common.loading')} />}

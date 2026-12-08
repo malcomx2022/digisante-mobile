@@ -1228,6 +1228,8 @@ const fr: Messages = {
   'pharmacie.location_confirm_title': "Enregistrer cette position ?",
   'pharmacie.location_confirm': "Elle sera utilisée pour indiquer aux patients la distance jusqu’à votre officine. Confirmez seulement si vous êtes sur place.",
   'pharmacie.location_save': "Enregistrer",
+  'appt.pay_abandon': "Abandonner ce paiement en attente",
+  'appt.pay_abandon_confirm': "Abandonnez ce paiement seulement si vous ne l’avez pas réglé. Le rendez-vous redeviendra payable. Si vous l’avez déjà réglé, ne payez pas une seconde fois : contactez le support.",
 };
 
 const en: Messages = {
@@ -2442,6 +2444,8 @@ const en: Messages = {
   'pharmacie.location_confirm_title': "Save this location?",
   'pharmacie.location_confirm': "It will be used to show patients the distance to your pharmacy. Confirm only if you are on site.",
   'pharmacie.location_save': "Save",
+  'appt.pay_abandon': "Abandon this pending payment",
+  'appt.pay_abandon_confirm': "Abandon this payment only if you have not paid it. The appointment will become payable again. If you have already paid, do not pay a second time: contact support.",
 };
 
 // Fɔ̀ngbè — couverture PARTIELLE (mesure à jour : pnpm i18n:check). Les textes
