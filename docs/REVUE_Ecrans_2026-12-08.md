@@ -232,3 +232,24 @@ réussis, 103 fichiers. FedaPay est simulé dans ces tests.
 **Campagne L9** : les deux textes ajoutés (`appt.pay_abandon`, `appt.pay_abandon_confirm`) sont des clés critiques ;
 `L9-2026-12-08` est archivée et `L9-2026-12-08B` lui succède (`docs/suivi/CAMPAGNE_L9_2026-12-08.md`). Compteurs :
 196 endpoints, 960 tests déclarés.
+
+## 8. CI et e2e (8 décembre 2026, après déblocage de la facturation GitHub)
+
+La CI a démarré après le troisième lot. Sur la tête `2aa27cd` : `build-and-test` et `e2e` réussis (39 scénarios).
+Les limites « e2e non lancés » et « CI bloquée » des §3 et §6.4 ne valent plus pour cette tête.
+
+Les e2e ont révélé cinq écarts dus à la revue des écrans :
+
+| Scénario | Cause | Traitement |
+|---|---|---|
+| `laboratory-kyc` | l'approbation KYC passe par une confirmation | scénario adapté |
+| `post-l10-fixes` C1 | bouton de paiement en « FCFA » au lieu de « XOF » | scénario adapté |
+| `private-teleconsultation` | bandeau « Mode audio » au lieu de « (AUDIO) » | scénario adapté |
+| `conversation-privacy` | le bouton « Retour » nomme la conversation | scénario adapté |
+| `private-teleconsultation` | en mode messagerie, le bandeau répétait le texte de la carte | **défaut corrigé** dans `ConsultationRoom` : pas de bandeau dans ce mode |
+
+Les échecs de CI sur les commits intermédiaires de la branche (instantané L9 pas encore régénéré, scénarios pas
+encore adaptés) sont sans objet. En local, le scénario `idempotent-sync` à deux onglets échoue de façon répétée
+alors qu'il réussit en CI : cause locale non identifiée.
+
+Reste non fait : aucun écran ouvert sur appareil ; abandon d'un paiement non rejoué en bac à sable FedaPay.
