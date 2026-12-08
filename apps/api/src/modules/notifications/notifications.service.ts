@@ -160,9 +160,17 @@ export async function listMine(app: FastifyInstance, userId: string) {
   });
 }
 
-/** Marque une notification comme lue (destinataire). */
+/**
+ * Marque une notification comme lue (destinataire). Une notification encore
+ * PENDING garde son statut : le dispatch ne prend que les PENDING, la passer à
+ * READ annulait son envoi (push/SMS jamais émis). `readAt` porte alors la lecture.
+ */
 export async function markRead(app: FastifyInstance, userId: string, id: string, db: PrismaClient | Prisma.TransactionClient = app.prisma) {
   const n = await db.notification.findFirst({ where: { id, recipientId: userId }, select: { id: true } });
   if (!n) throw notFound('Notification introuvable');
-  return db.notification.update({ where: { id }, data: { status: 'READ', readAt: new Date() } });
+  const readAt = new Date();
+  // Conditionnel : si le dispatch la prend entre-temps, la seconde écriture s'applique.
+  const pending = await db.notification.updateMany({ where: { id, status: 'PENDING' }, data: { readAt } });
+  if (pending.count !== 1) await db.notification.update({ where: { id }, data: { status: 'READ', readAt } });
+  return db.notification.findUniqueOrThrow({ where: { id } });
 }

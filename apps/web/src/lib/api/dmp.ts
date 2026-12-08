@@ -62,6 +62,19 @@ function online<T>(result: T | { queued: true }): T {
   return result as T;
 }
 
+// Jetons de partage présentés par ce médecin depuis le chargement de la page :
+// mémoire du module seulement (§4), jamais l'URL, le DOM ni un stockage. Un
+// rechargement les perd (nouveau scan). Rangés par compte : un autre médecin
+// sur le même onglet n'en hérite pas.
+const shareTokens = new Map<string, string>();
+const shareKey = (ownerId: string, patientId: string) => `${ownerId}\n${patientId}`;
+export const shareTokenMemory = {
+  remember: (ownerId: string, patientId: string, token: string) => {
+    if (ownerId && patientId && token) shareTokens.set(shareKey(ownerId, patientId), token);
+  },
+  recall: (ownerId: string, patientId: string) => shareTokens.get(shareKey(ownerId, patientId)) ?? '',
+};
+
 export const dmpApi = {
   /** Dossier de l'utilisateur courant (patient propriétaire). */
   myRecords: () => get<DmpRecord[]>('/dmp/records'),

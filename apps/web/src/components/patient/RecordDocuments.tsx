@@ -76,7 +76,14 @@ export function RecordDocuments({ recordId, initialCount }: { recordId: string; 
     try {
       const blob = await dmpApi.documentBlob(doc.id);
       const url = URL.createObjectURL(blob);
-      window.open(url, '_blank', 'noopener');
+      // Lien créé puis cliqué : un `window.open` après un `await` est bloqué par
+      // Safari iOS (hors geste utilisateur), sans aucune erreur.
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = doc.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
       setError(t('auth.error'));

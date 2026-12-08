@@ -11,6 +11,9 @@ import { getBlob } from '@/lib/api/client';
 import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/useApi';
 
+// Extension d'après le type servi : le nom d'origine n'est pas toujours connu.
+const EXT: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
 // D-25b — Admin : file KYC enrichie (pièces justificatives + checklist + décision).
 export default function AdminKycPage() {
   const { t } = useLocale();
@@ -116,7 +119,14 @@ function KycDetailPanel({ id, onBack, onDone }: { id: string; onBack: () => void
     try {
       const blob = await getBlob(`/kyc/documents/${docId}/file`);
       const url = URL.createObjectURL(blob);
-      window.open(url, '_blank', 'noopener');
+      // Lien créé puis cliqué : un `window.open` après un `await` est bloqué par
+      // Safari iOS (hors geste utilisateur), sans aucune erreur.
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `piece-${docId}.${EXT[blob.type] ?? 'bin'}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (e) {
       setActionError(apiErrorMessage(e, t('auth.error')));

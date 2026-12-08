@@ -1,15 +1,16 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 
+import { useAuth } from '@/auth/AuthProvider';
 import { ProHeader } from '@/components/pro/ProHeader';
 import { Badge, Button, CardPagne, Nkyinkyim } from '@/components/ui';
 import { QrScanner } from '@/components/ui/QrScanner';
 import { Empty , SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
-import { dmpApi, type DmpDocument, type DmpRecord } from '@/lib/api/dmp';
+import { dmpApi, shareTokenMemory, type DmpDocument, type DmpRecord } from '@/lib/api/dmp';
 import { apiErrorMessage } from '@/lib/api/errors';
 import { labApi } from '@/lib/api/laboratory';
 import { useApi } from '@/lib/api/useApi';
@@ -27,8 +28,9 @@ const BAR: Record<string, string> = {
 // D-16 — Vue 360° patient (espace MÉDECIN PRO). L'accès au DMP passe par un
 // partage consenti actif (CLAUDE.md §4) : le médecin présente le jeton du patient
 // dans l'en-tête x-share-token. patientId + token sont fournis par le lien/QR de
-// partage (/pro/patient?patientId=...&token=...). AUCUNE donnée codée en dur.
-function Patient360Inner({ patientId, initialToken }: { patientId: string | null; initialToken: string }) {
+// partage, scanné ou collé. Le jeton reste en mémoire (`shareTokenMemory`) : l'URL
+// de la page ne porte que le patientId. AUCUNE donnée codée en dur.
+function Patient360Inner({ patientId, initialToken, ownerId }: { patientId: string | null; initialToken: string; ownerId: string }) {
   const { t } = useLocale();
   const router = useRouter();
 
@@ -52,9 +54,12 @@ function Patient360Inner({ patientId, initialToken }: { patientId: string | null
     try {
       const url = new URL(value, window.location.origin);
       const pid = url.searchParams.get('patientId');
-      const tok = url.searchParams.get('token');
+      const tok = url.searchParams.get('token') ?? new URLSearchParams(url.hash.slice(1)).get('token');
       if (pid && tok) {
-        router.push(`/pro/patient?patientId=${encodeURIComponent(pid)}&token=${encodeURIComponent(tok)}`);
+        // Le jeton passe par la mémoire, jamais par l'URL (historique, journaux, Referer).
+        shareTokenMemory.remember(ownerId, pid, tok);
+        setLinkInput('');
+        router.push(`/pro/patient?patientId=${encodeURIComponent(pid)}`);
         return;
       }
     } catch {
@@ -82,6 +87,7 @@ function Patient360Inner({ patientId, initialToken }: { patientId: string | null
               onChange={(e) => setLinkInput(e.target.value)}
               placeholder={t('pro.paste_link')}
               aria-label={t('pro.paste_link')}
+              autoComplete="off"
               className="w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-indigo-600"
             />
             {parseError && <p className="text-sos-600 font-bold text-[0.75rem] mt-2">{parseError}</p>}
@@ -172,9 +178,21 @@ function Patient360Inner({ patientId, initialToken }: { patientId: string | null
               onChange={(e) => setTokenInput(e.target.value)}
               placeholder={t('pro.paste_token')}
               aria-label={t('pro.paste_token')}
+              autoComplete="off"
               className="w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base font-mono pagne-focus focus:outline-none focus:border-indigo-600"
             />
-            <Button variant="indigo" full className="mt-3" onClick={() => tokenInput.trim() && setToken(tokenInput.trim())}>
+            <Button
+              variant="indigo"
+              full
+              className="mt-3"
+              onClick={() => {
+                const value = tokenInput.trim();
+                if (!value) return;
+                shareTokenMemory.remember(ownerId, patientId, value);
+                setToken(value);
+                setTokenInput('');
+              }}
+            >
               {t('pro.apply_token')}
             </Button>
           </CardPagne>
@@ -405,12 +423,33 @@ function ConsentNote() {
 
 function Patient360Route() {
   const params = useSearchParams();
+  const router = useRouter();
+  const ownerId = useAuth().user?.id ?? '';
   const patientId = params.get('patientId');
-  const initialToken = params.get('token') ?? '';
+  const urlToken = params.get('token');
+  const [, setAbsorbed] = useState(0);
+  // Lien de partage ouvert directement (appareil photo, ancien lien) : le jeton
+  // est repris en mémoire puis retiré de l'URL, sans entrée d'historique.
+  useEffect(() => {
+    if (!ownerId) return;
+    const target = patientId ? `/pro/patient?patientId=${encodeURIComponent(patientId)}` : '/pro/patient';
+    if (urlToken) {
+      if (patientId) shareTokenMemory.remember(ownerId, patientId, urlToken);
+      router.replace(target);
+      return;
+    }
+    const hashToken = new URLSearchParams(window.location.hash.slice(1)).get('token');
+    if (hashToken) {
+      if (patientId) shareTokenMemory.remember(ownerId, patientId, hashToken);
+      window.history.replaceState(window.history.state, '', target);
+      setAbsorbed((n) => n + 1);
+    }
+  }, [ownerId, patientId, urlToken, router]);
+  const initialToken = urlToken ?? (patientId ? shareTokenMemory.recall(ownerId, patientId) : '');
   // Next conserve la page lors d'une navigation entre deux liens de partage.
   // Repartir de la paire courante évite de présenter le jeton ou les saisies du
   // patient précédent, y compris au retour arrière ou à la suppression du lien.
-  return <Patient360Inner key={JSON.stringify([patientId, initialToken])} patientId={patientId} initialToken={initialToken} />;
+  return <Patient360Inner key={JSON.stringify([patientId, initialToken])} patientId={patientId} initialToken={initialToken} ownerId={ownerId} />;
 }
 
 export default function Patient360Page() {

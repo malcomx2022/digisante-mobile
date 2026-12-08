@@ -90,6 +90,25 @@ describe.skipIf(!HAS_INFRA)('Rappels horaires d’observance (intégration)', ()
     expect(gen2.json().generated).toBe(0);
   });
 
+  it('GET /reminders ne renvoie que les rappels de traitement, pas les autres notifications programmées', async () => {
+    const now = new Date();
+    const others = await app.prisma.notification.createManyAndReturn({
+      data: [
+        { recipientId: patientUserId, type: 'APPOINTMENT_REMINDER', channel: 'IN_APP', title: 'Rappel de rendez-vous', body: 'demain', status: 'PENDING', scheduledAt: now },
+        { recipientId: patientUserId, type: 'SYSTEM', channel: 'IN_APP', title: 'Vaccination', body: 'dose à prévoir', status: 'PENDING', scheduledAt: now },
+        { recipientId: patientUserId, type: 'SYSTEM', channel: 'IN_APP', title: 'Campagne', body: 'santé publique', status: 'PENDING', scheduledAt: now },
+      ],
+      select: { id: true },
+    });
+    const res = await app.inject({ method: 'GET', url: '/api/v1/reminders', headers: auth(patientToken) });
+    expect(res.statusCode).toBe(200);
+    const list = res.json() as { id: string; title: string; body: string }[];
+    expect(list.some((r) => r.body.includes('Metformine'))).toBe(true);
+    expect(list.every((r) => r.title === 'Rappel de traitement')).toBe(true);
+    expect(list.some((r) => others.some((o) => o.id === r.id))).toBe(false);
+    await app.prisma.notification.deleteMany({ where: { id: { in: others.map((o) => o.id) } } });
+  });
+
   it('rattrape après minuit un rappel de 23:58, sans masquer l’occurrence du soir (revue 06/12)', async () => {
     const patientId = (await app.prisma.patient.findUniqueOrThrow({ where: { userId: patientUserId }, select: { id: true } })).id;
     const late = await app.prisma.medicationReminder.create({ data: { patientId, medicationName: 'Tardif', time: '23:58' } });

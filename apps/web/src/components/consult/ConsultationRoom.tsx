@@ -228,8 +228,9 @@ export function ConsultationRoom({
 
 
         {(!online || mode !== 'VIDEO') && (
-          <div className="absolute top-3 left-3 right-3 bg-ocre-400 text-stone-900 text-[0.75rem] font-display font-bold card-pagne px-3 py-1 text-center">
-            {t(mode === 'CHAT' ? 'teleconsult.chat_mode' : 'teleconsult.low_network')}
+          <div role="status" className="absolute top-3 left-3 right-3 bg-ocre-400 text-stone-900 text-[0.75rem] font-display font-bold card-pagne px-3 py-1 text-center">
+            {/* Trois états distincts : messagerie seule, audio seul, vidéo sur réseau coupé. */}
+            {t(mode === 'CHAT' ? 'teleconsult.chat_mode' : mode === 'AUDIO' ? 'teleconsult.audio_mode' : 'teleconsult.low_network')}
           </div>
         )}
       </div>

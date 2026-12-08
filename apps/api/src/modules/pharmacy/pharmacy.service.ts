@@ -6,6 +6,7 @@ import type { PrescriptionItemStatus } from '@digisante/shared';
 import type { FastifyInstance } from 'fastify';
 
 import { badRequest, forbidden, notFound } from '@/lib/errors.js';
+import { dispenseNotice } from '@/modules/notifications/notifications.templates.js';
 import { verifySignature } from '@/modules/prescriptions/prescriptions.service.js';
 import { suggestGeneric } from './generics.js';
 import { computeDispenseStatus } from './pharmacy.rules.js';
@@ -31,9 +32,20 @@ export async function verifiedPharmacyIdOf(app: FastifyInstance, userId: string)
 
 /** État d'habilitation de la pharmacie courante (aucune donnée tierce). */
 export async function myPharmacy(app: FastifyInstance, userId: string) {
-  const p = await app.prisma.pharmacy.findUnique({ where: { userId }, select: { name: true, verifiedAt: true } });
+  const p = await app.prisma.pharmacy.findUnique({ where: { userId }, select: { name: true, verifiedAt: true, geolat: true, geolong: true } });
   if (!p) throw forbidden('Profil pharmacie requis');
-  return { name: p.name, verified: p.verifiedAt !== null, verifiedAt: p.verifiedAt };
+  return { name: p.name, verified: p.verifiedAt !== null, verifiedAt: p.verifiedAt, hasLocation: p.geolat !== null && p.geolong !== null };
+}
+
+/**
+ * Position de l'officine courante (tri « près de moi » côté patient). Adresse
+ * publique d'un commerce, pas une donnée de santé ; écrite par la seule pharmacie
+ * propriétaire (résolue par le compte, jamais par un identifiant client).
+ */
+export async function setLocation(app: FastifyInstance, userId: string, pos: { lat: number; lng: number }) {
+  const { count } = await app.prisma.pharmacy.updateMany({ where: { userId }, data: { geolat: pos.lat, geolong: pos.lng } });
+  if (count !== 1) throw forbidden('Profil pharmacie requis');
+  return { hasLocation: true };
 }
 
 /** Scanne un QR d'ordonnance : vérifie l'authenticité et renvoie le contenu. */
@@ -90,8 +102,8 @@ export async function dispense(
       where: { id: prescriptionId },
       include: {
         items: { select: { id: true, medicationName: true, status: true } },
-        patient: { select: { userId: true } },
-        doctor: { select: { userId: true, licenseNumber: true } },
+        patient: { select: { userId: true, user: { select: { lang: true } } } },
+        doctor: { select: { userId: true, licenseNumber: true, user: { select: { lang: true } } } },
       },
     });
     if (!presc) throw notFound('Ordonnance introuvable');
@@ -122,12 +134,12 @@ export async function dispense(
       data: { prescriptionId, pharmacyId, status, lines: lines.map((line) => ({ medicationName: byId.get(line.itemId)!.medicationName, status: line.status })) },
     });
     await tx.notification.createMany({
-      data: [presc.patient.userId, presc.doctor.userId].map((recipientId) => ({
-        recipientId,
+      // §4 : chaque destinataire reçoit le texte dans SA langue (repli FR), statut lisible.
+      data: [presc.patient, presc.doctor].map((recipient) => ({
+        recipientId: recipient.userId,
         type: 'PRESCRIPTION_READY' as const,
         channel: 'IN_APP' as const,
-        title: 'Ordonnance délivrée',
-        body: `Statut de délivrance : ${status}`,
+        ...dispenseNotice(recipient.user.lang, status),
         status: 'PENDING' as const,
       })),
     });

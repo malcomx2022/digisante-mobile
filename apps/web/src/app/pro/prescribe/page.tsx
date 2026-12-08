@@ -6,7 +6,8 @@ import { useSearchParams } from 'next/navigation';
 import { ProHeader } from '@/components/pro/ProHeader';
 import { Button, CardPagne } from '@/components/ui';
 import { useLocale } from '@/i18n/LocaleProvider';
-import { ApiRequestError, get, post } from '@/lib/api/client';
+import { ApiRequestError, OfflineError, get, post } from '@/lib/api/client';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
 
@@ -22,6 +23,23 @@ interface ApptLite {
 }
 
 const empty = (): Line => ({ medicationName: '', dosage: '', frequency: '', duration: '' });
+const FIELDS = ['medicationName', 'dosage', 'frequency', 'duration'] as const;
+const isBlank = (l: Line) => FIELDS.every((k) => !l[k].trim());
+const isComplete = (l: Line) => FIELDS.every((k) => l[k].trim());
+
+// L'API pagine les RDV (100 au plus par page, sans recherche) : on lit les pages
+// jusqu'à la dernière, sinon un patient ancien n'apparaît jamais dans le sélecteur.
+const PAGE_SIZE = 100;
+const MAX_PAGES = 20;
+async function allMyAppointments(): Promise<ApptLite[]> {
+  const all: ApptLite[] = [];
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const rows = await get<ApptLite[]>(`/appointments?pageSize=${PAGE_SIZE}&page=${page}`);
+    all.push(...rows);
+    if (rows.length < PAGE_SIZE) break;
+  }
+  return all;
+}
 
 // D-17 — Prescription assistée (DCI, contrôle d'allergie, signature).
 function PrescribeInner() {
@@ -34,7 +52,7 @@ function PrescribeInner() {
 
   // MES patients (dérivés de mes RDV — §4 : le médecin ne voit que les siens),
   // dédupliqués par patientId, filtrables par nom. Remplace la saisie de cuid.
-  const appts = useApi<ApptLite[]>(() => get('/appointments?pageSize=100'), []);
+  const appts = useApi<ApptLite[]>(allMyAppointments, []);
   const myPatients = useMemo(() => {
     const seen = new Map<string, string>();
     for (const a of appts.data ?? []) {
@@ -53,33 +71,46 @@ function PrescribeInner() {
   const [conflicts, setConflicts] = useState<string[]>([]);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [submitError, setSubmitError] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [incomplete, setIncomplete] = useState(false);
 
   function setLine(i: number, key: keyof Line, val: string) {
     setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, [key]: val } : l)));
   }
 
   async function submit(override = false) {
+    if (busy) return;
+    // Une ligne entièrement vide est ignorée ; une ligne commencée doit être complète
+    // (le serveur exige les quatre champs et refuserait toute l'ordonnance).
+    const items = lines.filter((l) => !isBlank(l));
+    if (items.length === 0 || !items.every(isComplete)) {
+      setIncomplete(true);
+      return;
+    }
+    setIncomplete(false);
     setBusy(true);
     setConflicts([]);
-    setSubmitError(false);
+    setSubmitError(null);
     const validUntil = new Date(Date.now() + 30 * 24 * 3600_000).toISOString();
     try {
-      await post('/prescriptions', { patientId, validUntil, items: lines, overrideAllergyWarning: override });
+      await post('/prescriptions', { patientId, validUntil, items, overrideAllergyWarning: override });
       setDone(true);
     } catch (e) {
       if (e instanceof ApiRequestError && Array.isArray((e.error.details as { allergyConflicts?: string[] })?.allergyConflicts)) {
         setConflicts((e.error.details as { allergyConflicts: string[] }).allergyConflicts);
       } else {
         // Autres erreurs (403/422/réseau) → message visible plutôt qu'avalé.
-        setSubmitError(true);
+        setSubmitError(e instanceof OfflineError ? t('offline.needs_network') : apiErrorMessage(e, t('auth.error')));
       }
     } finally {
       setBusy(false);
     }
   }
 
-  const inputCls = 'bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-indigo-600';
+  // Champ manquant d'une ligne commencée, signalé seulement après une tentative d'envoi.
+  const bad = (l: Line, key: keyof Line) => (incomplete && !l[key].trim() && (!isBlank(l) || lines.every(isBlank))) || undefined;
+
+  const inputCls = 'bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-indigo-600 aria-[invalid=true]:border-sos-500';
 
   return (
     <>
@@ -133,15 +164,15 @@ function PrescribeInner() {
           </CardPagne>
         )}
 
-        {submitError && <p className="text-sos-600 font-bold text-[0.75rem]">{t('auth.error')}</p>}
+        {submitError && <p className="text-sos-600 font-bold text-[0.75rem]" role="alert">{submitError}</p>}
 
         {lines.map((l, i) => (
           <CardPagne key={i} className="p-3 space-y-2">
-            <input className={`${inputCls} w-full`} placeholder={t('pro.add_med')} aria-label={t('pro.add_med')} value={l.medicationName} onChange={(e) => setLine(i, 'medicationName', e.target.value)} />
+            <input className={`${inputCls} w-full`} placeholder={t('pro.add_med')} aria-label={t('pro.add_med')} aria-invalid={bad(l, 'medicationName')} value={l.medicationName} onChange={(e) => setLine(i, 'medicationName', e.target.value)} />
             <div className="grid grid-cols-3 gap-2">
-              <input className={inputCls} placeholder={t('prescribe.dosage')} aria-label={t('prescribe.dosage')} value={l.dosage} onChange={(e) => setLine(i, 'dosage', e.target.value)} />
-              <input className={inputCls} placeholder={t('prescribe.frequency')} aria-label={t('prescribe.frequency')} value={l.frequency} onChange={(e) => setLine(i, 'frequency', e.target.value)} />
-              <input className={inputCls} placeholder={t('prescribe.duration')} aria-label={t('prescribe.duration')} value={l.duration} onChange={(e) => setLine(i, 'duration', e.target.value)} />
+              <input className={inputCls} placeholder={t('prescribe.dosage')} aria-label={t('prescribe.dosage')} aria-invalid={bad(l, 'dosage')} value={l.dosage} onChange={(e) => setLine(i, 'dosage', e.target.value)} />
+              <input className={inputCls} placeholder={t('prescribe.frequency')} aria-label={t('prescribe.frequency')} aria-invalid={bad(l, 'frequency')} value={l.frequency} onChange={(e) => setLine(i, 'frequency', e.target.value)} />
+              <input className={inputCls} placeholder={t('prescribe.duration')} aria-label={t('prescribe.duration')} aria-invalid={bad(l, 'duration')} value={l.duration} onChange={(e) => setLine(i, 'duration', e.target.value)} />
             </div>
           </CardPagne>
         ))}
@@ -150,10 +181,12 @@ function PrescribeInner() {
           + {t('pro.add_med')}
         </button>
 
+        {incomplete && <p className="text-sos-600 font-bold text-[0.75rem]" role="alert">{t('prescribe.incomplete_line')}</p>}
+
         {done ? (
           <p className="text-center text-sante-700 font-display font-bold"><span aria-hidden="true">✓</span> {t('prescribe.issued')}</p>
         ) : (
-          <Button variant="indigo" full onClick={() => submit(false)} disabled={busy || !patientId || !lines[0]?.medicationName}>
+          <Button variant="indigo" full onClick={() => submit(false)} disabled={busy || !patientId}>
             {t('pro.sign')}
           </Button>
         )}

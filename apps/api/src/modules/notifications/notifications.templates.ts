@@ -5,7 +5,7 @@
 // Les traductions FON/YOR seront fournies par les traducteurs (P5.2) ;
 // en attendant, repli FR pour éviter des messages médicaux erronés.
 // ─────────────────────────────────────────────────────────────
-import type { Lang, NotificationType } from '@digisante/shared';
+import type { Lang, NotificationType, PrescriptionStatus } from '@digisante/shared';
 
 type Template = { title: string; body: string };
 
@@ -47,6 +47,29 @@ export function localize(
 ): Template {
   const byLang = TEMPLATES[type];
   return byLang?.[lang] ?? byLang?.FR ?? fallback;
+}
+
+/**
+ * Notification de délivrance, écrite dans la langue du destinataire (§4) avec un
+ * statut lisible. Le texte est STOCKÉ (centre de notifications) : il ne peut pas
+ * dépendre du seul gabarit appliqué à l'envoi. FON/YOR : repli FR.
+ */
+const DISPENSE: Record<'FR' | 'EN', Record<'FULL' | 'PARTIAL' | 'NONE', Template>> = {
+  FR: {
+    FULL: { title: 'Ordonnance délivrée', body: 'L’ordonnance a été délivrée en totalité.' },
+    PARTIAL: { title: 'Ordonnance délivrée en partie', body: 'L’ordonnance a été délivrée en partie.' },
+    NONE: { title: 'Ordonnance non délivrée', body: 'La pharmacie n’a pas pu délivrer les médicaments de l’ordonnance.' },
+  },
+  EN: {
+    FULL: { title: 'Prescription dispensed', body: 'The prescription has been fully dispensed.' },
+    PARTIAL: { title: 'Prescription partly dispensed', body: 'The prescription has been partly dispensed.' },
+    NONE: { title: 'Prescription not dispensed', body: 'The pharmacy could not dispense the medicines on the prescription.' },
+  },
+};
+
+export function dispenseNotice(lang: Lang, status: PrescriptionStatus): Template {
+  const outcome = status === 'FULLY_DISPENSED' ? 'FULL' : status === 'PARTIALLY_DISPENSED' ? 'PARTIAL' : 'NONE';
+  return DISPENSE[lang === 'EN' ? 'EN' : 'FR'][outcome];
 }
 
 /**
