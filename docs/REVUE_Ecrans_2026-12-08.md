@@ -253,3 +253,50 @@ encore adaptés) sont sans objet. En local, le scénario `idempotent-sync` à de
 alors qu'il réussit en CI : cause locale non identifiée.
 
 Reste non fait : aucun écran ouvert sur appareil ; abandon d'un paiement non rejoué en bac à sable FedaPay.
+
+## 9. Troisième lot — points restants (9 décembre 2026)
+
+Demande du porteur du 09/12 : corriger les points restants. Ce lot ne touche aucune source figée par la campagne
+`L9-2026-12-08B` (aucune clé i18n ajoutée), n'ajoute ni migration ni dépendance et ne modifie pas la logique de
+paiement §5. Un endpoint de lecture est ajouté.
+
+### 9.1 Corrigés
+
+| Point | Correction |
+|---|---|
+| Opérations financières : identifiant interne du médecin à saisir (§6.2) | `GET /admin/finance/doctors?q=` (scope `finance:read`, 2 caractères au moins, 10 résultats au plus) : recherche par nom ou téléphone parmi les comptes médecin non effacés ; réponse limitée à l'identifiant, au nom, à la spécialité, à l'habilitation et au statut du compte (ni téléphone ni e-mail). L'écran propose une recherche et remplit l'identifiant ; le champ d'identifiant reste utilisable |
+| Notifications sans lien vers l'écran concerné (§6.2) | la carte ouvre l'écran déduit du type et du rôle (`lib/notification-target.ts`) : patient → RDV, ordonnances, résultats, SOS ; médecin → résultats de laboratoire. Aucun champ ajouté au modèle, donc aucune migration. `SYSTEM` et les couples non listés gardent le seul marquage « lue » |
+| Position d'une pharmacie non auditée (§6.3) | écriture et audit `PHARMACY_LOCATION_SET` dans une même transaction ; l'audit ne porte que l'identifiant de l'officine, jamais les coordonnées |
+
+### 9.2 Constat levé
+
+- « Ordonnance émise hors ligne annoncée comme signée » (§6.3) : **infondé**. `POST /prescriptions` n'est pas une route
+  rejouable ; hors ligne, le client lève une erreur avant tout envoi et l'écran n'affiche pas le succès.
+
+### 9.3 Restent ouverts, avec ce qu'il faut pour les fermer
+
+| Point | Ce qui manque |
+|---|---|
+| `/pro/patient` ouvert sans jeton ne charge rien, même avec un consentement actif | le serveur sait répondre sans jeton, mais chaque lecture sans consentement écrit un refus `DMP_DENIED` : charger d'office polluerait le journal à chaque visite de la fiche. Il faut soit un bouton explicite (nouvelle clé i18n, donc nouvelle campagne L9), soit une lecture « ai-je un partage actif ? » non auditée (`dmp.routes.ts` est une source figée) |
+| Rappel créé par `POST /reminders` avec un titre libre absent de `GET /reminders` | une colonne distinguant l'origine du rappel, donc une migration |
+| Modifier le corps d'un article | aucun endpoint de mise à jour ; `education.service.ts` est une source figée et la règle de retour en relecture médicale après modification est à spécifier |
+| Catalogue d'assureurs seulement dans le seed | écran et API d'administration à spécifier (qui peut créer, que devient une couverture déclarée chez un assureur retiré) |
+| `NEXT_PUBLIC_SOS_NUMBER` vide en préproduction et production | valeur à fournir par le porteur |
+
+Relevé en passant, non traité : les notifications de résultat de laboratoire et d'alerte SOS ont un titre et un texte
+en français en dur dans `laboratory.service.ts` et `sos.service.ts`, quelle que soit la langue du destinataire (§4).
+Les passer par un gabarit, comme l'avis de délivrance, demande des textes FON/YOR relus.
+
+### 9.4 Preuves
+
+| Contrôle | Résultat |
+|---|---|
+| Typecheck et lint, API et web | 0 erreur |
+| Tests API (PostgreSQL 16 et Redis locaux) | 852 réussis, 103 fichiers |
+| Tests web | 170 réussis, 22 fichiers |
+| `validation:campaign:check` | vert, campagne `L9-2026-12-08B` inchangée |
+| `pnpm metrics:check` | vert (197 endpoints, 965 tests déclarés) |
+
+Limites : aucun écran ouvert dans un navigateur ni sur appareil ; e2e non lancés en local (la CI les exécute). La
+candidate `c52526a`, déclarée le 09/12, sera périmée par la fusion de ce lot.
+

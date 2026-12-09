@@ -25,6 +25,8 @@ const paymentsQuery = paginationSchema.extend({ status: z.enum(PAYMENT_STATUSES)
 // Remboursement admin : motif libre optionnel.
 // Revue de code du 06/12/2026 : plus de motif libre (§4). Un ancien client qui l'envoie
 // n'est pas refusé (clé ignorée), il n'est simplement plus enregistré.
+// Recherche d'un médecin : 2 caractères au moins (pas de liste complète par une requête vide).
+const doctorSearchQuery = z.object({ q: z.string().trim().min(2).max(120) });
 const refundBody = z.object({ allowNegativeBalance: z.boolean().optional() });
 
 export default async function adminFinanceRoutes(app: FastifyInstance) {
@@ -40,6 +42,33 @@ export default async function adminFinanceRoutes(app: FastifyInstance) {
   app.get('/finance/eligible', withScope('finance:read'), async (request) => {
     const q = zParse(paginationSchema.extend({ doctorId: z.string().cuid() }), request.query);
     return finance.eligible(app, q.doctorId, q.page, q.pageSize);
+  });
+  // Recherche d'un médecin pour un reversement (revue des écrans du 08/12/2026) :
+  // l'opérateur devait connaître l'identifiant interne. Lecture seule, 10 résultats au
+  // plus ; identité professionnelle seulement (nom, spécialité, habilitation), ni
+  // téléphone ni e-mail en réponse, aucune donnée de santé (§4).
+  app.get('/finance/doctors', withScope('finance:read'), async (request) => {
+    const { q } = zParse(doctorSearchQuery, request.query);
+    const rows = await app.prisma.doctor.findMany({
+      where: {
+        user: {
+          role: 'MEDECIN', deletedAt: null,
+          OR: [
+            { phone: { contains: q, mode: 'insensitive' } },
+            { profile: { is: { firstName: { contains: q, mode: 'insensitive' } } } },
+            { profile: { is: { lastName: { contains: q, mode: 'insensitive' } } } },
+          ],
+        },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 10,
+      select: { id: true, speciality: true, verifiedAt: true, user: { select: { status: true, profile: { select: { firstName: true, lastName: true } } } } },
+    });
+    return {
+      data: rows.map((d) => ({
+        doctorId: d.id, firstName: d.user.profile?.firstName ?? null, lastName: d.user.profile?.lastName ?? null,
+        speciality: d.speciality, verified: d.verifiedAt !== null, status: d.user.status,
+      })),
+    };
   });
   app.post('/finance/payments/:id/external-refund', withScope('finance:write'), async (request) => finance.requestExternalRefund(app, request.user.sub, zParse(idParams, request.params).id));
   app.post('/finance/payouts', withScope('finance:write'), async (request) => finance.requestPayout(app, request.user.sub, zParse(finance.payoutSchema, request.body)));

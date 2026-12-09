@@ -4,11 +4,11 @@
 > Base main `a3f80a159683a217eeac6b961249b31df97e8aee`, PR #189 fusionnée à 09:32:49 UTC /10:32:49 Africa/Lagos. CI main [37757404974](https://github.com/malcomx2022/digisante-mobile/actions/runs/37757404974) réussie sur ce SHA exact, build-and-test/e2e réussis et deploy ignoré.
 > Statut : **OUTILLAGE CANDIDAT VALIDÉ LOCALEMENT — L10 réel ouvert**. Porteur : préparer l’outillage, accès à fournir ultérieurement. Aucun VPS/domaine/compte fournisseur ou réception/crons/sauvegarde cible attestés. PR/CI finale à vérifier ; aucun merge/deploy automatique.
 
-> **État courant (06/12/2026) — lire d'abord.** L'en-tête ci-dessus date du 8 octobre et n'est plus à jour ; les
+> **État courant (09/12/2026) — lire d'abord.** L'en-tête ci-dessus date du 8 octobre et n'est plus à jour ; les
 > sections suivent l'ordre chronologique et chacune décrit l'état **à sa date**. Aujourd'hui : candidate déclarée
-> **`e00f73437409057279a9b0e60540f7e399a8afa1`** (CI `main` 47634363549), **déployée en préproduction le 06/12**
-> (run 47638860201, 39/39 migrations), maintenance conservée ; registre L10 vide (**0/100 cas**), les 6 PASS de
-> `bf828cf` étant archivés. Production toujours en `ec6b0dc` sous maintenance. Détail : section « Candidate `e00f734` déclarée ».
+> **`c52526a1720968412f3135a15b2d57332f428796`** (CI `main` 48169799877), **non déployée** ; la préproduction sert
+> toujours `e00f734` (déployée le 06/12, run 47638860201, 39/39 migrations), maintenance conservée ; registre L10 vide
+> (**0/100 cas**). Production toujours en `ec6b0dc` sous maintenance. Détail : section « Candidate `c52526a` déclarée ».
 
 ## Reprise Claude Code
 
@@ -552,3 +552,40 @@ ni de workflow ne change : instantané L10 `fa6875c4…` inchangé.
 - **08/12/2026 — candidate périmée** : la revue des écrans (`docs/REVUE_Ecrans_2026-12-08.md`, PR #279, non fusionnée)
   modifie le web et l'API (un endpoint ajouté, aucune migration) et ouvre la campagne `L9-2026-12-08`, remplacée le jour même par `L9-2026-12-08B` (abandon d'un paiement en attente, §5 autorisé, second endpoint ajouté). Après fusion :
   nouvelle candidate à déclarer et à redéployer ; les preuves relevées sur `e00f734` ne valent pas pour elle.
+
+## Candidate `c52526a` déclarée (9 décembre 2026)
+
+`e00f734` (déployée le 06/12, aucun cas consigné) est **périmée** par la fusion de **#279** le 08/12 (revue des écrans,
+`docs/REVUE_Ecrans_2026-12-08.md`) : code web et API, **2 endpoints ajoutés** (`PUT /pharmacy/location`,
+`POST /payments/:id/abandon`, ce dernier en zone §5 sur autorisation du porteur), **aucune migration** (39 inchangées),
+campagne L9-2026-12-08B ouverte (instantané `8f162397…`). Aucun fichier sous `infra/`, `scripts/infra/`,
+`scripts/deploy/`, `scripts/preproduction/`, `.github/` ni `apps/api/prisma/`, ni `ecosystem.config.cjs`, ni aucun
+`.env*.example` ne change entre `e00f734` et `c52526a` (contrôlé par `git diff --stat`) : instantané L10 `fa6875c4…`
+inchangé.
+
+| Candidate | Déploiement préprod | Registre | Gate |
+|---|---|---|---|
+| `c52526a1720968412f3135a15b2d57332f428796` | **Non déployée.** Procédure : `PLAN_Deploiement_Preprod_2026-11-08.md` §3 quinquies (aucune migration ; sauvegarde avant conservée, copie root préprod recommandée, workflow, `verify_deploy.sh` ligne migrations 39/39) | `evidence.json` : bloc candidat + CI 48169799877, `records: []`. Le registre de `e00f734` était vide : rien à archiver | `CANDIDATE_SHA=c52526a… pnpm preprod:qualify` code 0 (run 48169799877, `build-and-test` + `e2e`) ; `preprod:check` vert, instantané L10 `fa6875c4…` ; `preprod:gate --expected-sha c52526a…` code 1 : bloc candidat accepté, **100 points ouverts** |
+
+- **À rejouer après redéploiement** : I3 à I9 (infrastructure inchangée : mêmes constats attendus, migrations 39/39,
+  trio de sauvegarde sur `c52526a`) ; I6 avec la fixture créée le 06/12.
+- **Gestes de recette induits** (hors registre, sans l'élargir) :
+  - abandon d'un paiement en attente : sur `/patient/appointments`, « abandonner » un paiement Mobile Money non terminé
+    ⇒ le RDV redevient payable ; un paiement déjà approuvé chez FedaPay est confirmé, jamais abandonné ; FedaPay
+    injoignable ⇒ refus, rien ne change. À rejouer en bac à sable réel (seul un fournisseur simulé l'a exercé) ;
+  - position d'une pharmacie : l'enregistrer depuis l'espace pharmacie, puis vérifier le tri par distance côté patient ;
+  - SOS : aucun numéro factice affiché si `NEXT_PUBLIC_SOS_NUMBER` est vide (valeur à décider pour la préproduction,
+    variable lue **au build**) ;
+  - triage : aucun résultat tant qu'une question reste sans réponse, sauf signe rouge coché ;
+  - partage DMP : le jeton n'apparaît plus dans l'URL de `/pro/patient` après ouverture du lien ;
+  - messagerie : un fil long s'ouvre sur les messages les plus récents ;
+  - gestes du 06/12 (tarif figé, remboursement d'une recharge dépensée, envoi à un proche, anomalies) : toujours à faire.
+- **Restent ouverts** : I6 ; SUBSCRIPTION-A1 ; précisions de l'opérateur sur la couverture AAB et l'isolement OTP par IP ;
+  relecture native de la campagne L9-2026-12-08B (80 clés FON, 63 clés YOR, 3 critiques par langue) ; les deux défauts
+  d'outillage du 05/12.
+
+- **09/12/2026 — candidate `c52526a` périmée à la fusion du troisième lot de la revue des écrans**
+  (`docs/REVUE_Ecrans_2026-12-08.md` §9) : code API et web modifié (un endpoint de lecture ajouté, audit de la position
+  d'une pharmacie, liens des notifications), **aucune migration**, aucun fichier d'infrastructure. `c52526a` n'a pas été
+  déployée : après fusion, déclarer la nouvelle tête de `main` et suivre le §3 quinquies du plan avec son SHA.
+

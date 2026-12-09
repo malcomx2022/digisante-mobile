@@ -50,7 +50,7 @@ export default async function pharmacyRoutes(app: FastifyInstance) {
   // Position de l'officine (pharmacie propriétaire seulement).
   app.put('/location', pharmacist, async (request) => {
     const pos = zParse(locationSchema, request.body);
-    return pharmacy.setLocation(app, request.user.sub, pos);
+    return pharmacy.setLocation(app, request.user.sub, pos, request.ip);
   });
 
   app.post('/scan', pharmacist, async (request) => {

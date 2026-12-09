@@ -78,6 +78,13 @@ describe.skipIf(!HAS_INFRA)('Pharmacie — stock & disponibilité (intégration)
     const put = await app.inject({ method: 'PUT', url: '/api/v1/pharmacy/location', headers: auth(pharma2), payload: { lat: 6.3701, lng: 2.3901 } });
     expect(put.statusCode).toBe(200);
     expect(put.json()).toEqual({ hasLocation: true });
+    // Audité une fois, sans coordonnées ; les refus (403, 422) n'écrivent rien.
+    // Le journal est en ajout seul : on ne lit que les lignes de CETTE officine (identifiant neuf à chaque exécution).
+    const own = await app.prisma.pharmacy.findFirstOrThrow({ where: { user: { phone: PHONES[1]! } }, select: { id: true, userId: true } });
+    const audits = await app.prisma.auditLog.findMany({ where: { action: 'PHARMACY_LOCATION_SET', targetId: own.id }, select: { actorId: true, targetId: true, meta: true } });
+    expect(audits).toHaveLength(1);
+    expect(audits[0]!.actorId).toBe(own.userId);
+    expect(JSON.stringify(audits)).not.toContain('6.3701');
     const rows = await app.prisma.pharmacy.findMany({ where: { user: { phone: { in: [PHONES[0]!, PHONES[1]!] } } }, select: { name: true, geolat: true, geolong: true } });
     expect(rows.find((r) => r.name === 'Pharmacie Bohicon')).toMatchObject({ geolat: 6.3701, geolong: 2.3901 });
     expect(rows.find((r) => r.name === 'Pharmacie Cotonou')).toMatchObject({ geolat: 6.3703, geolong: 2.3912 });

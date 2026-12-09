@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, CardPagne, ConfirmDialog } from '@/components/ui';
 import { ErrorState, SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
@@ -9,6 +9,9 @@ import { apiErrorMessage } from '@/lib/api/errors';
 import { type EligiblePayments, type FinanceOperation, type Paginated } from '@/lib/api/finance';
 import { useApi } from '@/lib/api/useApi';
 
+// Résultat de GET /admin/finance/doctors : identité professionnelle seulement.
+type DoctorHit = { doctorId: string; firstName: string | null; lastName: string | null; speciality: string; verified: boolean; status: string };
+const doctorName = (d: DoctorHit) => [d.firstName, d.lastName].filter(Boolean).join(' ') || d.doctorId;
 type Action = { kind: 'payout' } | { kind: 'legacy' } | { kind: 'start' | 'cancel' | 'complete'; operation: FinanceOperation };
 export default function FinanceOperations({ canWrite, tick, refresh }: { canWrite: boolean; tick: number; refresh: () => void }) {
   const { t } = useLocale(); const [page, setPage] = useState(1); const [candidatePage, setCandidatePage] = useState(1);
@@ -16,6 +19,12 @@ export default function FinanceOperations({ canWrite, tick, refresh }: { canWrit
   const [doctorInput, setDoctorInput] = useState(''); const [doctorId, setDoctorId] = useState(''); const [paymentId, setPaymentId] = useState('');
   const [selected, setSelected] = useState<string[]>([]); const [proofRef, setProofRef] = useState('');
   const [action, setAction] = useState<Action | null>(null); const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
+  // Recherche d'un médecin par nom ou téléphone : l'opérateur n'a plus à connaître l'identifiant
+  // interne. La saisie est temporisée ; le champ d'identifiant reste utilisable tel quel.
+  const [search, setSearch] = useState(''); const [query, setQuery] = useState(''); const [picked, setPicked] = useState<DoctorHit | null>(null);
+  useEffect(() => { const id = setTimeout(() => setQuery(search.trim()), 300); return () => clearTimeout(id); }, [search]);
+  const hits = useApi(() => query.length >= 2 ? get<{ data: DoctorHit[] }>(`/admin/finance/doctors?q=${encodeURIComponent(query)}`) : Promise.resolve(null), [query]);
+  function pick(d: DoctorHit) { setPicked(d); setDoctorInput(d.doctorId); setDoctorId(d.doctorId); setCandidatePage(1); setSelected([]); setSearch(''); setQuery(''); }
   const running = useRef(false); const identity = useRef<{ fingerprint: string; requestId: string } | null>(null);
   const ops = useApi(() => get<Paginated<FinanceOperation>>(`/admin/finance/operations?page=${page}&pageSize=10`), [page, tick]);
   const anomalies = useApi(() => get<{ data: { id: string; doctorId: string | null; status: string; amount: string; providerReference: string | null }[]; hasMore: boolean }>(`/admin/finance/anomalies?page=${anomalyPage}&pageSize=10`), [anomalyPage, tick]);
@@ -42,7 +51,15 @@ export default function FinanceOperations({ canWrite, tick, refresh }: { canWrit
     <h2 className="font-display font-extrabold text-indigo-900">{t('finance_ops.title')}</h2>
     <p className="text-[0.875rem] text-stone-600">{t('finance_ops.manual')}</p>
     {canWrite && <>
-      <label className="block font-bold">{t('finance_ops.doctor')}<input value={doctorInput} onChange={(e) => setDoctorInput(e.target.value)} className="block w-full p-2 text-base border border-indigo-200 pagne-focus" /></label>
+      <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('referrals.search_doctor')} aria-label={t('referrals.search_doctor')} autoComplete="off" className="block w-full p-2 text-base border border-indigo-200 pagne-focus" />
+      {query.length >= 2 && hits.loading && <SkeletonCards count={1} />}
+      {query.length >= 2 && hits.error && <ErrorState label={t('revenue.error')} />}
+      {query.length >= 2 && !hits.loading && !hits.error && hits.data && <ul className="space-y-1">
+        {hits.data.data.length === 0 && <li className="text-[0.875rem] text-stone-600">{t('common.empty')}</li>}
+        {hits.data.data.map((d) => <li key={d.doctorId}><button type="button" disabled={busy} onClick={() => pick(d)} className="pagne-focus w-full text-left p-2 border border-indigo-200 bg-white text-[0.875rem] break-words"><span className="font-bold">{doctorName(d)}</span> · {d.speciality}{d.status !== 'ACTIVE' && <> · {t(`admin.user_status.${d.status}`)}</>}</button></li>)}
+      </ul>}
+      {picked && picked.doctorId === doctorId && <p className="text-[0.875rem] font-bold text-indigo-900 break-words">{doctorName(picked)} · {picked.speciality}</p>}
+      <label className="block font-bold">{t('finance_ops.doctor')}<input value={doctorInput} onChange={(e) => { setDoctorInput(e.target.value); setPicked(null); }} className="block w-full p-2 text-base border border-indigo-200 pagne-focus" /></label>
       <Button variant="outline" disabled={busy || !doctorInput.trim()} onClick={() => { setDoctorId(doctorInput.trim()); setCandidatePage(1); setSelected([]); }}>{t('finance_ops.eligible')}</Button>
       {eligible.loading && doctorId && <SkeletonCards count={1} />}
       {eligible.error && <ErrorState label={t('revenue.error')} />}

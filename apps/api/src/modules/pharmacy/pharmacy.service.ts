@@ -5,6 +5,7 @@
 import type { PrescriptionItemStatus } from '@digisante/shared';
 import type { FastifyInstance } from 'fastify';
 
+import { writeAuditWithin } from '@/lib/audit.js';
 import { badRequest, forbidden, notFound } from '@/lib/errors.js';
 import { dispenseNotice } from '@/modules/notifications/notifications.templates.js';
 import { verifySignature } from '@/modules/prescriptions/prescriptions.service.js';
@@ -42,9 +43,15 @@ export async function myPharmacy(app: FastifyInstance, userId: string) {
  * publique d'un commerce, pas une donnée de santé ; écrite par la seule pharmacie
  * propriétaire (résolue par le compte, jamais par un identifiant client).
  */
-export async function setLocation(app: FastifyInstance, userId: string, pos: { lat: number; lng: number }) {
-  const { count } = await app.prisma.pharmacy.updateMany({ where: { userId }, data: { geolat: pos.lat, geolong: pos.lng } });
-  if (count !== 1) throw forbidden('Profil pharmacie requis');
+export async function setLocation(app: FastifyInstance, userId: string, pos: { lat: number; lng: number }, ip?: string | null) {
+  // Écriture et audit dans la même transaction. L'audit ne porte que l'identifiant de
+  // l'officine : jamais les coordonnées (méta d'audit = identifiants et compteurs).
+  await app.prisma.$transaction(async (tx) => {
+    const pharmacy = await tx.pharmacy.findUnique({ where: { userId }, select: { id: true } });
+    if (!pharmacy) throw forbidden('Profil pharmacie requis');
+    await tx.pharmacy.update({ where: { id: pharmacy.id }, data: { geolat: pos.lat, geolong: pos.lng } });
+    await writeAuditWithin(tx, { action: 'PHARMACY_LOCATION_SET', actorId: userId, targetId: pharmacy.id, ip });
+  });
   return { hasLocation: true };
 }
 
