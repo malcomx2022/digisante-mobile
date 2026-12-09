@@ -246,4 +246,19 @@ describe.skipIf(!HAS_INFRA)('L7 — revenus et opérations intégrées', () => {
     const first = await app.inject({ method: 'GET', url, headers: auth(adminId, 'ADMIN') }); expect(first.json().data).toHaveLength(1); expect(first.json().hasMore).toBe(true);
     await payout([id]); await payments.refund(app, a, { actorId: adminId }); const next = await app.inject({ method: 'GET', url, headers: auth(adminId, 'ADMIN') }); expect(next.json().data).toEqual([]); expect(next.body).not.toMatch(/phone|patientId|notes|triage/);
   });
+  it('recherche d’un médecin pour un reversement : nom ou téléphone, identité professionnelle seule, scope finance:read', async () => {
+    await app.prisma.profile.create({ data: { userId: doctorUser, firstName: 'Zinsou', lastName: 'Recherchefinance' } });
+    const search = (q: string, actor = readAdmin, role: Role = 'ADMIN') => app.inject({ method: 'GET', url: `/api/v1/admin/finance/doctors?q=${encodeURIComponent(q)}`, headers: auth(actor, role) });
+    const byName = await search('recherchefin');
+    expect(byName.statusCode).toBe(200);
+    expect(byName.json().data).toEqual([{ doctorId, firstName: 'Zinsou', lastName: 'Recherchefinance', speciality: 'G', verified: true, status: 'ACTIVE' }]);
+    expect((await search(PHONES[0]!)).json().data.map((d: { doctorId: string }) => d.doctorId)).toEqual([doctorId]);
+    // Un patient ne ressort jamais, même par son téléphone ; ni téléphone ni e-mail en réponse.
+    expect((await search(PHONES[2]!)).json().data).toEqual([]);
+    expect(byName.body).not.toMatch(/phone|email|licenseNumber|consultFee/);
+    // Requête trop courte, médecin et patient refusés.
+    expect((await search('z')).statusCode).toBe(422);
+    expect((await search('recherchefin', doctorUser, 'MEDECIN')).statusCode).toBe(403);
+    expect((await search('recherchefin', patientUser, 'PATIENT')).statusCode).toBe(403);
+  });
 });

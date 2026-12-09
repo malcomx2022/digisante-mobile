@@ -583,3 +583,9 @@ inchangé.
 - **Restent ouverts** : I6 ; SUBSCRIPTION-A1 ; précisions de l'opérateur sur la couverture AAB et l'isolement OTP par IP ;
   relecture native de la campagne L9-2026-12-08B (80 clés FON, 63 clés YOR, 3 critiques par langue) ; les deux défauts
   d'outillage du 05/12.
+
+- **09/12/2026 — candidate `c52526a` périmée à la fusion du troisième lot de la revue des écrans**
+  (`docs/REVUE_Ecrans_2026-12-08.md` §9) : code API et web modifié (un endpoint de lecture ajouté, audit de la position
+  d'une pharmacie, liens des notifications), **aucune migration**, aucun fichier d'infrastructure. `c52526a` n'a pas été
+  déployée : après fusion, déclarer la nouvelle tête de `main` et suivre le §3 quinquies du plan avec son SHA.
+

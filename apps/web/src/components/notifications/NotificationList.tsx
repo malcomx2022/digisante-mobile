@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { Empty, ErrorState, SkeletonCards } from '@/components/ui/States';
@@ -7,6 +8,8 @@ import { useLocale } from '@/i18n/LocaleProvider';
 import { notificationsApi, type AppNotification } from '@/lib/api/notifications';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
+import { notificationTarget } from '@/lib/notification-target';
+import { useAuth } from '@/auth/AuthProvider';
 import { formatDateTime } from '@/i18n/format';
 
 // Centre de notifications de l'utilisateur courant, partagé par les espaces
@@ -20,6 +23,8 @@ const ACCENT = {
 
 export function NotificationList({ accent = 'sante' }: { accent?: keyof typeof ACCENT }) {
   const { t } = useLocale();
+  const router = useRouter();
+  const { user } = useAuth();
   const { data, loading, error } = useApi<AppNotification[]>(() => notificationsApi.list(), []);
   // Copie locale pour mise à jour optimiste du « lu » (pas de re-fetch complet).
   const [items, setItems] = useState<AppNotification[]>([]);
@@ -27,6 +32,14 @@ export function NotificationList({ accent = 'sante' }: { accent?: keyof typeof A
     setItems(data ?? []);
   }, [data]);
   const theme = ACCENT[accent];
+
+  // Ouvre l'écran concerné quand le type en désigne un ; le marquage « lue » part en
+  // parallèle et ne retarde pas la navigation.
+  function open(n: AppNotification) {
+    void read(n);
+    const target = notificationTarget(n.type, user?.role);
+    if (target) router.push(target);
+  }
 
   async function read(n: AppNotification) {
     if (n.readAt || n.status === 'READ') return;
@@ -54,7 +67,7 @@ export function NotificationList({ accent = 'sante' }: { accent?: keyof typeof A
             <button
               key={n.id}
               type="button"
-              onClick={() => read(n)}
+              onClick={() => open(n)}
               className={cn(
                 'pagne-focus w-full text-left card-pagne border px-4 py-3 flex gap-3 items-start',
                 unread ? cn('bg-white', theme.border) : 'bg-creme-deep border-stone-200',
