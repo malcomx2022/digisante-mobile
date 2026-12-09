@@ -8,7 +8,7 @@
 | Point | Décision / état |
 |---|---|
 | Version à déployer | **`main` après fusion de la PR #228** (décision du porteur du 08/11/2026) : la recette L10 se fait une seule fois sur la configuration visée pour la production. **Mise à jour du 17/11/2026** : la candidate devient la tête de `main` après #260 (voir ligne suivante). |
-| SHA candidat | **`c52526a1720968412f3135a15b2d57332f428796`** = `main` après #279 (08/12/2026, revue des écrans) ; CI `main` run 48169799877, qualifiée par `preprod:qualify` le 09/12/2026 (code 0). Elle remplace `e00f734` (déployée le 06/12, registre vide), **périmée** par #279 (code web et API, §5, aucune migration). Historique : `e00f734` remplaçait `bf828cf` (6 PASS archivés), périmée par #276 ; `bf828cf` remplaçait `0c2a401`, périmée par #271 ; `0c2a401` remplaçait `e959db1`, périmée par #262 et #264 ; `e959db1` remplaçait `8ed7e540` (fusion de #228), périmée par `5e697e2` et `395a849`. |
+| SHA candidat | **`913706ee36e1bbedcac299583becf6d37a0f2207`** = `main` après #280 (09/12/2026, troisième lot de la revue des écrans) ; CI `main` run 48240651041, qualifiée par `preprod:qualify` le 09/12/2026 (code 0). Elle remplace `c52526a` (`main` après #279, déclarée le 09/12, jamais déployée), **périmée** par #280 (code web et API, aucune migration). La version en service, `e00f734`, est périmée depuis #279 (§5, aucune migration). Historique : `e00f734` remplaçait `bf828cf` (6 PASS archivés), périmée par #276 ; `bf828cf` remplaçait `0c2a401`, périmée par #271 ; `0c2a401` remplaçait `e959db1`, périmée par #262 et #264 ; `e959db1` remplaçait `8ed7e540` (fusion de #228), périmée par `5e697e2` et `395a849`. |
 | Qualification | CI `main` réussie sur ce SHA exact, jobs `build-and-test` **et** `e2e` (`pnpm preprod:qualify` avec `CANDIDATE_SHA`, ou étape de garde du workflow `preproduction.yml`). |
 | Version en service | `e00f734` (déployée le 06/12/2026, run 47638860201, SUCCESS), **sous maintenance**, registre vide. Avant elle, `bf828cf` (04/12, 6 PASS archivés), `0c2a401` (19/11), `e959db1` (17/11) et `ace0c689` (recette abandonnée le 08/11). Aucune preuve ne se transfère (§6). |
 | Prérequis bloquant | CI de la PR #228 verte, puis fusion par le porteur. |
@@ -273,14 +273,17 @@ Retour arrière : la colonne est facultative et ignorée par `bf828cf` ; un reto
 possible même après des réservations (le tarif figé serait simplement ignoré). Restaurer le trio d'avant reste la voie
 sûre en cas de doute.
 
-## 3 quinquies. Redéploiement de `c52526a` sur la préproduction en `e00f734` (09/12/2026)
+## 3 quinquies. Redéploiement de `913706e` sur la préproduction en `e00f734` (09/12/2026)
+
+**Mise à jour du 09/12** : écrite pour `c52526a`, cette section vaut pour `913706e` (`main` après #280), qui la remplace
+sans changement d'infrastructure ni de schéma. Les SHA ci-dessous sont ceux de `913706e`.
 
 Même procédure que le §3 quater, **sans migration**. Aucun fichier sous `infra/`, `scripts/infra/`, `scripts/deploy/`,
-`scripts/preproduction/`, `.github/` ni `apps/api/prisma/` ne change entre `e00f734` et `c52526a` (contrôlé par
+`scripts/preproduction/`, `.github/` ni `apps/api/prisma/` ne change entre `e00f734` et `913706e` (contrôlé par
 `git diff --stat`) : rôle PG, ACL Valkey, Nginx, crontab, `.env` et copies root restent ceux du 06/12. Instantané L10
 `fa6875c4…` inchangé. Aucune commande Redis nouvelle dans l'API.
 
-| §3 | Pour `c52526a` |
+| §3 | Pour `913706e` |
 |---|---|
 | 1. Maintenance | Revérifier (403 depuis une IP hors liste). |
 | 2. Crons suspendus | **Oui**, copie horodatée, heure consignée. |
@@ -289,7 +292,7 @@ Même procédure que le §3 quater, **sans migration**. Aucun fichier sous `infr
 | 4 b. Copie root prod | **Pas nécessaire.** |
 | 5. Provisioning | **Rien à appliquer.** Constat au point 8 par `--verify`. |
 | 6. `.env` | Inchangé côté API. Côté web : décider la valeur de `NEXT_PUBLIC_SOS_NUMBER` **avant** le build (vide ⇒ aucun numéro affiché sur l'écran SOS). |
-| 7. Déploiement | Workflow « Préproduction L10 (manuelle) », `sha=c52526a1720968412f3135a15b2d57332f428796`, `maintenance_confirmed=true`, `PREPROD_DEPLOY_ENABLED=true` le temps de la fenêtre. Attendu : `e00f7343… -> c52526a1… status=SUCCESS stage=complete` ; stade `migrate` sans migration à appliquer, `grants` passé. |
+| 7. Déploiement | Workflow « Préproduction L10 (manuelle) », `sha=913706ee36e1bbedcac299583becf6d37a0f2207`, `maintenance_confirmed=true`, `PREPROD_DEPLOY_ENABLED=true` le temps de la fenêtre. Attendu : `e00f7343… -> 913706ee… status=SUCCESS stage=complete` ; stade `migrate` sans migration à appliquer, `grants` passé. |
 | 8. Vérifications | `--verify` 0 FAIL ; `verify_deploy.sh` sans `--run-jobs` : ligne migrations **39 terminées**, 0 en attente / en échec / inconnue. `/showcase` 404, nonce CSP renouvelé. |
 | 9. Sauvegarde après | **Oui**, trio + `check-backup.mjs` (39 migrations) + copie R2. |
 | 10. Reprise des crons | **Oui**, `install -o root -g root -m 0644`, puis observation d'une exécution de chaque tâche. |
