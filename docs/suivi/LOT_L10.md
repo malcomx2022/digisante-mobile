@@ -6,9 +6,9 @@
 
 > **État courant (09/12/2026) — lire d'abord.** L'en-tête ci-dessus date du 8 octobre et n'est plus à jour ; les
 > sections suivent l'ordre chronologique et chacune décrit l'état **à sa date**. Aujourd'hui : candidate déclarée
-> **`c52526a1720968412f3135a15b2d57332f428796`** (CI `main` 48169799877), **non déployée** ; la préproduction sert
+> **`913706ee36e1bbedcac299583becf6d37a0f2207`** (CI `main` 48240651041), **non déployée** ; la préproduction sert
 > toujours `e00f734` (déployée le 06/12, run 47638860201, 39/39 migrations), maintenance conservée ; registre L10 vide
-> (**0/100 cas**). Production toujours en `ec6b0dc` sous maintenance. Détail : section « Candidate `c52526a` déclarée ».
+> (**0/100 cas**). Production toujours en `ec6b0dc` sous maintenance. Détail : section « Candidate `913706e` déclarée ».
 
 ## Reprise Claude Code
 
@@ -588,4 +588,27 @@ inchangé.
   (`docs/REVUE_Ecrans_2026-12-08.md` §9) : code API et web modifié (un endpoint de lecture ajouté, audit de la position
   d'une pharmacie, liens des notifications), **aucune migration**, aucun fichier d'infrastructure. `c52526a` n'a pas été
   déployée : après fusion, déclarer la nouvelle tête de `main` et suivre le §3 quinquies du plan avec son SHA.
+
+## Candidate `913706e` déclarée (9 décembre 2026)
+
+`c52526a` (déclarée le 09/12, **jamais déployée**, aucun cas consigné) est **périmée** par la fusion de **#280** le même
+jour (troisième lot de la revue des écrans, `docs/REVUE_Ecrans_2026-12-08.md` §9) : code API et web, **1 endpoint de
+lecture ajouté** (`GET /admin/finance/doctors`), audit `PHARMACY_LOCATION_SET`, liens des notifications ; **aucune
+migration** (39 inchangées), logique de paiement §5 inchangée, campagne L9-2026-12-08B inchangée. Aucun fichier sous
+`infra/`, `scripts/infra/`, `scripts/deploy/`, `scripts/preproduction/`, `.github/` ni `apps/api/prisma/`, ni
+`ecosystem.config.cjs`, ni aucun `.env*.example` ne change entre `c52526a` et `913706e`, ni depuis `e00f734` en service
+(contrôlé par `git diff --stat`) : instantané L10 `fa6875c4…` inchangé.
+
+| Candidate | Déploiement préprod | Registre | Gate |
+|---|---|---|---|
+| `913706ee36e1bbedcac299583becf6d37a0f2207` | **Non déployée.** Procédure : `PLAN_Deploiement_Preprod_2026-11-08.md` §3 quinquies, depuis `e00f734` (aucune migration) | `evidence.json` : bloc candidat + CI 48240651041, `records: []`. Le registre de `c52526a` était vide : rien à archiver | `CANDIDATE_SHA=913706e… pnpm preprod:qualify` code 0 (run 48240651041, `build-and-test` + `e2e`) ; `preprod:check` vert, instantané L10 `fa6875c4…` ; `preprod:gate --expected-sha 913706e…` code 1 : bloc candidat accepté, **100 points ouverts** |
+
+- **À rejouer après redéploiement** et **gestes de recette induits** : ceux de la section « Candidate `c52526a` déclarée »
+  restent valables. S'y ajoutent, pour ce lot :
+  - reversement : chercher un médecin par son nom dans les opérations financières, le sélectionner, lister ses
+    paiements éligibles ;
+  - notifications : toucher un rappel de RDV, un avis de délivrance et un résultat d'analyse ouvre l'écran concerné ;
+  - position d'une pharmacie : une ligne `PHARMACY_LOCATION_SET` apparaît au journal d'audit, sans coordonnées.
+- **Restent ouverts** : inchangés (I6, SUBSCRIPTION-A1, précisions de l'opérateur, relecture native de la campagne
+  L9-2026-12-08B, défauts d'outillage du 05/12).
 
