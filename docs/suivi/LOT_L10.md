@@ -6,8 +6,8 @@
 
 > **État courant (09/12/2026) — lire d'abord.** L'en-tête ci-dessus date du 8 octobre et n'est plus à jour ; les
 > sections suivent l'ordre chronologique et chacune décrit l'état **à sa date**. Aujourd'hui : candidate déclarée
-> **`913706ee36e1bbedcac299583becf6d37a0f2207`** (CI `main` 48240651041), **non déployée** ; la préproduction sert
-> toujours `e00f734` (déployée le 06/12, run 47638860201, 39/39 migrations), maintenance conservée ; registre L10 vide
+> **`913706ee36e1bbedcac299583becf6d37a0f2207`** (CI `main` 48240651041), **déployée en préproduction le 09/12**
+> (run 48254646678, 39/39 migrations, vérifications conformes), maintenance conservée ; registre L10 vide
 > (**0/100 cas**). Production toujours en `ec6b0dc` sous maintenance. Détail : section « Candidate `913706e` déclarée ».
 
 ## Reprise Claude Code
@@ -601,7 +601,7 @@ migration** (39 inchangées), logique de paiement §5 inchangée, campagne L9-20
 
 | Candidate | Déploiement préprod | Registre | Gate |
 |---|---|---|---|
-| `913706ee36e1bbedcac299583becf6d37a0f2207` | **Non déployée.** Procédure : `PLAN_Deploiement_Preprod_2026-11-08.md` §3 quinquies, depuis `e00f734` (aucune migration) | `evidence.json` : bloc candidat + CI 48240651041, `records: []`. Le registre de `c52526a` était vide : rien à archiver | `CANDIDATE_SHA=913706e… pnpm preprod:qualify` code 0 (run 48240651041, `build-and-test` + `e2e`) ; `preprod:check` vert, instantané L10 `fa6875c4…` ; `preprod:gate --expected-sha 913706e…` code 1 : bloc candidat accepté, **100 points ouverts** |
+| `913706ee36e1bbedcac299583becf6d37a0f2207` | **Non déployée à la déclaration** ; déployée le 09/12 (ci-dessous). Procédure : `PLAN_Deploiement_Preprod_2026-11-08.md` §3 quinquies, depuis `e00f734` (aucune migration) | `evidence.json` : bloc candidat + CI 48240651041, `records: []`. Le registre de `c52526a` était vide : rien à archiver | `CANDIDATE_SHA=913706e… pnpm preprod:qualify` code 0 (run 48240651041, `build-and-test` + `e2e`) ; `preprod:check` vert, instantané L10 `fa6875c4…` ; `preprod:gate --expected-sha 913706e…` code 1 : bloc candidat accepté, **100 points ouverts** |
 
 - **À rejouer après redéploiement** et **gestes de recette induits** : ceux de la section « Candidate `c52526a` déclarée »
   restent valables. S'y ajoutent, pour ce lot :
@@ -612,3 +612,28 @@ migration** (39 inchangées), logique de paiement §5 inchangée, campagne L9-20
 - **Restent ouverts** : inchangés (I6, SUBSCRIPTION-A1, précisions de l'opérateur, relecture native de la campagne
   L9-2026-12-08B, défauts d'outillage du 05/12).
 
+- **09/12/2026 — `913706e` déployée en préproduction** (plan §3 quinquies ; maintenance conservée ; étapes lancées par
+  l'opérateur depuis le VPS, heures de Porto-Novo). Constats tirés des sorties transmises par l'opérateur et de l'API
+  GitHub ; ce qui n'a pas été transmis est marqué « non consigné » et reste à compléter :
+
+  | Étape | Constat |
+  |---|---|
+  | Maintenance | active (NOTE de `--verify` : `snippets/digisante-preprod-maintenance.conf` présent). Contrôle 403 depuis une adresse hors liste : non consigné |
+  | Crons préprod suspendus | 08:34:48, copie `/root/cron.digisante-preprod.20261209_083448` (0600, 7439 octets) |
+  | Sauvegarde avant | **non consignée** (manifeste, `check-backup.mjs`, copie R2 à indiquer par l'opérateur) |
+  | Copie root préprod | `913706ee…` : 20 fichiers `root:root` conformes au manifeste, même SHA que le déploiement (`verify_deploy.sh`). Copie root prod non refaite (non nécessaire) |
+  | Provisioning | aucun |
+  | `.env` | API inchangée. Valeur de `NEXT_PUBLIC_SOS_NUMBER` au build : **non consignée** |
+  | Déploiement | deux lancements refusés à la qualification (runs 48253952460 et 48254129353, 08:40 et 08:41) : champ `sha` saisi avec le préfixe `sha=`, arrêt avant toute connexion à l'hôte. Relance avec le SHA seul : run 48254646678, 08:45:04 → 08:48:39, **succès**. Un doublon lancé à 08:45:26 (run 48254706448) a été annulé, sans effet. Arrêt de PM2 production pendant le build : non consigné |
+  | `verify_deploy.sh` | crons suspendus : migrations PASS (**39/39**), PM2 2 API + 1 web, `ready` DB + Redis, WebSocket 101, 0 `token=` au journal WS, ports 3100/3101 tenus par `digisante-preprod` seul ; seuls échecs = les 13 contrôles cron (attendus). Rejoué après reprise : **0 FAIL, 0 avertissement** |
+  | `provision-ionos.sh --verify` | premier passage, crons suspendus et mot de passe Valkey saisi vide : 3 FAIL (2 sur la crontab absente, 1 « `VALKEY_PASSWORD` absent »). Rejoué après reprise avec le mot de passe : **« tout est conforme »**, dont index 5 marqué préproduction, `noeviction`, utilisateur ACL `digisante-preprod` limité à son préfixe (`ACL DRYRUN`), rôle `digisante_preprod_app` non propriétaire, crontab = modèle de la copie root, B3, B4 (1 référence, aucun fichier manquant) |
+  | Contrôles web | `/showcase` 404 et nonce CSP : non consignés |
+  | Sauvegarde après | trio `20261209_102309` publié à 10:23:10 (base 52K, fichiers 180K, manifeste `digisante_manifest_20261209_102309.txt`). `check-backup.mjs` et copie R2 : **non consignés** |
+  | Reprise | crons réinstallés 10:25:28 (`install -o root -g root -m 0644` depuis la copie de 08:34:48 ; suspension ≈ 1 h 51). Relance de PM2 production : non consignée |
+  | Fermeture | `PREPROD_DEPLOY_ENABLED=false` : **non consignée** |
+
+  - **Écart de procédure** : la procédure remise à l'opérateur écrivait `sha=913706ee…` pour le champ du workflow ; le
+    champ attend le SHA seul. Le contrôle de qualification a refusé la saisie sans effet sur l'hôte.
+  - **Suite** : compléter les lignes « non consigné » ; observer une exécution réelle de chaque tâche cron sur `913706e`
+    (tâches quotidiennes le 10/12 au matin) ; jouer les gestes de recette listés ci-dessus ; rejouer l'abandon d'un
+    paiement en attente en bac à sable FedaPay réel. Aucun cas du registre n'est consigné par ce déploiement.
