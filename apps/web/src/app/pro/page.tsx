@@ -11,6 +11,8 @@ import { get, post } from '@/lib/api/client';
 import { educationApi } from '@/lib/api/education';
 import { notificationsApi, type AppNotification } from '@/lib/api/notifications';
 import { useApi } from '@/lib/api/useApi';
+import { usersApi } from '@/lib/api/users';
+import { doctorTitle } from '@/lib/greeting';
 import { formatDateTime } from '@/i18n/format';
 
 interface Appointment {
@@ -23,6 +25,8 @@ interface Appointment {
 // D-14 — Dashboard médecin (file du jour + stats).
 export default function ProDashboard() {
   const { t } = useLocale();
+  // Nom du médecin pour le sous-titre (« Dr » seul auparavant).
+  const me = useApi(() => usersApi.me(), []);
   const { data, loading, error } = useApi<Appointment[]>(() => get('/appointments?pageSize=100'), []);
   // File de relecture médicale : modèle « pool », rien n'est assigné — la tuile
   // est le seul signal que du travail attend (cf. lot 9 / écart D3).
@@ -67,7 +71,7 @@ export default function ProDashboard() {
 
   return (
     <>
-      <ProHeader title={t('pro.dashboard')} subtitle={t('pro.dr')} wide />
+      <ProHeader title={t('pro.dashboard')} subtitle={doctorTitle(t('pro.dr'), me.data?.profile)} wide />
       <main className="px-6 -mt-10 relative z-20 space-y-5 pb-6 lg:max-w-5xl lg:mx-auto">
         <CardPagne stitch className="p-4 grid grid-cols-3 text-center divide-x divide-stone-200">
           {[

@@ -47,6 +47,11 @@ async function installAuthFixture(context: BrowserContext, mode: 'refresh-succes
   await context.route('**/api/v1/appointments?*', (route) => route.request().headers().authorization
     ? route.fulfill({ json: [] })
     : route.fulfill({ status: 401, json: { code: 'UNAUTHORIZED', message: 'Jeton expiré' } }));
+  // L'accueil lit aussi le profil (prénom) : même règle que les RDV, sans profil
+  // pour ces comptes fictifs (l'accueil retombe alors sur le numéro).
+  await context.route('**/api/v1/users/me', (route) => route.request().headers().authorization
+    ? route.fulfill({ json: { profile: null } })
+    : route.fulfill({ status: 401, json: { code: 'UNAUTHORIZED', message: 'Jeton expiré' } }));
   await context.route('**/api/v1/auth/logout', async (route) => {
     markStarted(); await gate; order.push('logout-A-complete');
     await route.fulfill({ status: 204, headers: { 'set-cookie': `${cookie('')}; Max-Age=0` } });

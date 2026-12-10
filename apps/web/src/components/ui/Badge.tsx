@@ -16,11 +16,14 @@ interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: Variant;
 }
 
-/** Badge « card-pagne » (statuts, niveaux, PRO…). */
+/** Badge « card-pagne » (statuts, niveaux, PRO…).
+ *  Marge droite élargie : sur un badge d'environ 16 px de haut, le coin coupé de
+ *  18 px du motif traverse tout le bord droit et rognait la dernière lettre
+ *  (« PRO » lu « PRC »). Le motif lui-même reste intact (patterns.css). */
 export function Badge({ variant = 'normal', className, children, ...props }: BadgeProps) {
   return (
     <span
-      className={cn('inline-block card-pagne font-display font-extrabold text-[0.59375rem] px-2 py-0.5 leading-tight', VARIANTS[variant], className)}
+      className={cn('inline-block card-pagne font-display font-extrabold text-[0.59375rem] pl-2 pr-[18px] py-0.5 leading-tight', VARIANTS[variant], className)}
       {...props}
     >
       {children}
