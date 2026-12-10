@@ -70,3 +70,38 @@ retombe alors sur le numéro, comme le test l'attend déjà.
 - Relecture médicale d'un contenu éducatif (`education.service.ts`) : même motif « lire puis écrire » ; fichier figé par la
   campagne L9 active, non modifié. À traiter à l'ouverture d'une nouvelle campagne.
 - Limites : aucun écran ouvert sur appareil réel ; la candidate déclarée en L10 sera périmée par la fusion de ce lot.
+
+## 6. Second passage (10 décembre 2026) : espaces ASC et administration, doubles envois
+
+Méthode : comptes ASC et administrateur créés en base e2e (FR et EN), chaque écran ouvert en mobile (390 px) et
+desktop (1 366 px), puis contrôle des erreurs API, des clés i18n brutes et des débordements. Revue de code des services
+à formulaires (assurance, avis, observance, messagerie) pour les doubles envois.
+
+| # | Défaut | Conséquence | Correction | Test |
+|---|---|---|---|---|
+| 12 | Double envoi simultané d'un formulaire (déclaration d'assurance, retrait) : contrainte d'unicité Prisma (P2002) ou ligne déjà retirée (P2025) renvoyées en **500** | l'écran affichait une erreur serveur générique pour un double appui ; bruit d'alerte côté exploitation | `mapError` (`lib/http.ts`) traduit P2002 en **409 `CONFLICT`** et P2025 en **404 `NOT_FOUND`**, message générique sans nom de champ ; autres codes Prisma inchangés (500) | `http.test.ts` (4 cas), `insurance.test.ts` (4 POST simultanés ⇒ 201 + 3×409 ; 3 DELETE ⇒ 200 + 2×404, 500 avant correction) |
+| 13 | Champ « Téléphone » de l'ajout d'une personne (`/asc`) sans `min-w-0` | le champ sortait de sa carte en mobile et élargissait la page | `min-w-0` sur les deux champs de la ligne | e2e `screen-defects` « ASC mobile » |
+| 14 | Lien « Retour » de la fiche bénéficiaire ASC en vert foncé sur l'en-tête vert foncé | lien illisible | même pastille claire que l'historique pharmacie | capture |
+| 15 | Langue du compte ignorée à la connexion sur un nouvel appareil | un compte EN (ou FON/YOR) voyait toute l'interface en français tant qu'il ne changeait pas la langue à la main | `accountLangToAdopt` (`i18n/account-lang.ts`) : après vérification de l'OTP, la langue du compte est adoptée **si l'appareil n'a pas déjà un choix enregistré** (le choix de l'appareil prime) | `account-lang.test.ts` (3 tests), e2e `screen-defects` « nouvel appareil » |
+
+Captures (`docs/revue/defauts-2026-12-10/`) :
+
+| Fichier | Contenu |
+|---|---|
+| `avant-asc-telephone-FR.png` / `apres-asc-telephone-FR.png` | champ téléphone hors de la carte, puis contenu |
+| `avant-langue-compte-asc-EN.png` / `apres-langue-compte-asc-EN.png` | compte ASC anglophone : interface française et « Retour » illisible, puis interface anglaise et « Back » lisible |
+| `avant-langue-compte-admin-EN.png` / `apres-langue-compte-admin-EN.png` | administrateur anglophone : back-office français, puis anglais |
+
+Preuves :
+
+| Contrôle | Résultat |
+|---|---|
+| Tests API | 870 réussis, 106 fichiers |
+| Tests web | 181 réussis |
+| e2e `screen-defects` (pile réelle, Chromium) | 4 réussis, dont les 2 nouveaux ; suite e2e complète rejouée par la CI |
+| Typecheck et lint, API et web | 0 erreur ; 2 avertissements préexistants |
+| `validation:campaign:check` | vert, aucune source figée touchée, aucune clé i18n ajoutée |
+| `metrics:check` | vert (991 tests déclarés : 821 API + 170 web, 40 e2e) |
+
+Relevés non corrigés : double appui sur « pris » dans l'observance (deux prises enregistrées, effet mineur) ; les deux
+nouveaux e2e n'ont pas été rejoués sur l'ancien code (l'écart est visible sur les captures « avant »).

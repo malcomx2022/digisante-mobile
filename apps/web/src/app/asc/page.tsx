@@ -75,8 +75,8 @@ export default function AscRosterPage() {
           <div className="space-y-2">
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('asc.name_ph')} aria-label={t('asc.name_ph')} className="w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-sante-600" />
             <div className="flex gap-2">
-              <input value={village} onChange={(e) => setVillage(e.target.value)} placeholder={t('asc.village_ph')} aria-label={t('asc.village_ph')} className="flex-1 bg-white card-pagne border border-stone-300 px-3 py-2 text-base focus:outline-none focus:border-sante-600" />
-              <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder={t('asc.phone_ph')} aria-label={t('asc.phone_ph')} className="flex-1 bg-white card-pagne border border-stone-300 px-3 py-2 text-base focus:outline-none focus:border-sante-600" />
+              <input value={village} onChange={(e) => setVillage(e.target.value)} placeholder={t('asc.village_ph')} aria-label={t('asc.village_ph')} className="flex-1 min-w-0 bg-white card-pagne border border-stone-300 px-3 py-2 text-base focus:outline-none focus:border-sante-600" />
+              <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder={t('asc.phone_ph')} aria-label={t('asc.phone_ph')} className="flex-1 min-w-0 bg-white card-pagne border border-stone-300 px-3 py-2 text-base focus:outline-none focus:border-sante-600" />
             </div>
             <label className="block">
               <span className="text-[0.6875rem] text-stone-500">{t('asc.birthdate')}</span>

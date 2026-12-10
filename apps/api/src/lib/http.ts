@@ -16,6 +16,11 @@ export interface MappedError {
   body: ApiError;
 }
 
+/** Erreur connue du client Prisma (sans importer Prisma : `mapError` reste pur). */
+function isPrismaKnownError(err: unknown): boolean {
+  return (err as { name?: unknown })?.name === 'PrismaClientKnownRequestError';
+}
+
 /** Transforme n'importe quelle erreur en couple { statusCode, body normalisé }. */
 export function mapError(err: unknown): MappedError {
   if (isAppError(err)) {
@@ -44,6 +49,18 @@ export function mapError(err: unknown): MappedError {
       statusCode: typeof e.statusCode === 'number' ? e.statusCode : 400,
       body: { code: 'VALIDATION_ERROR', message: e.message ?? 'Requête invalide', details: e.validation },
     };
+  }
+
+  // Erreurs Prisma « attendues » d'une requête concurrente (revue de défauts du 10/12/2026) :
+  // deux envois simultanés passent tous deux la vérification préalable, puis la base tranche.
+  // P2002 = contrainte d'unicité ⇒ 409 ; P2025 = ligne déjà supprimée/modifiée ⇒ 404.
+  // Avant : 500 « Erreur interne » et une alerte d'erreur pour un simple double appui.
+  // Message générique : jamais les noms de champs ou de contraintes du message Prisma.
+  if (e?.code === 'P2002' && isPrismaKnownError(err)) {
+    return { statusCode: 409, body: { code: 'CONFLICT', message: 'Cette ressource existe déjà' } };
+  }
+  if (e?.code === 'P2025' && isPrismaKnownError(err)) {
+    return { statusCode: 404, body: { code: 'NOT_FOUND', message: 'Ressource introuvable' } };
   }
 
   // Autres erreurs client connues (4xx) — ex. JWT, rate-limit.

@@ -96,6 +96,22 @@ describe.skipIf(!HAS_INFRA)('Assurance patient (intégration)', () => {
     expect(after.json()).toHaveLength(0);
   });
 
+  it('double envoi simultané : une déclaration créée, les autres 409 (jamais 500)', async () => {
+    // Revue de défauts du 10/12/2026 : la vérification « déjà déclarée » passait pour tous les
+    // envois simultanés, la contrainte unique rejetait les suivants et l'API répondait 500.
+    const results = await Promise.all([1, 2, 3, 4].map((i) => app.inject({
+      method: 'POST', url: '/api/v1/insurance/me', headers: auth(patientToken),
+      payload: { insuranceId, memberNumber: `ARCH-RACE-${i}` },
+    })));
+    const codes = results.map((r) => r.statusCode).sort();
+    expect(codes).toEqual([201, 409, 409, 409]);
+    const id = results.find((r) => r.statusCode === 201)!.json().id as string;
+
+    // Suppressions simultanées : une réussit, les autres 404 (jamais 500).
+    const dels = await Promise.all([1, 2, 3].map(() => app.inject({ method: 'DELETE', url: `/api/v1/insurance/me/${id}`, headers: auth(patientToken) })));
+    expect(dels.map((r) => r.statusCode).sort()).toEqual([200, 404, 404]);
+  });
+
   it('statut EXPIRED calculé quand la date d’expiration est dépassée', async () => {
     const add = await app.inject({
       method: 'POST', url: '/api/v1/insurance/me', headers: auth(patientToken),

@@ -106,7 +106,7 @@ export default function AscBeneficiaryPage() {
     <>
       <SpaceHeader title={data?.name ?? t('asc.beneficiary')} subtitle={data?.village ?? undefined} headerClass="bg-sante-900" />
       <main className="px-6 -mt-10 relative z-20 space-y-4 pb-6 lg:max-w-2xl lg:mx-auto lg:w-full">
-        <Link href="/asc" className="inline-block text-[0.75rem] font-display font-bold text-sante-700">‹ {t('common.back')}</Link>
+        <Link href="/asc" className="inline-block card-pagne pagne-focus bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold text-white">‹ {t('common.back')}</Link>
         {loading && !data && <SkeletonCards label={t('common.loading')} />}
         {error && <ErrorState label={t('common.load_error')} />}
 
