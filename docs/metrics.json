@@ -7,12 +7,12 @@
   "models": 54,
   "enums": 32,
   "migrations": 39,
-  "apiTestFiles": 103,
-  "webTestFiles": 22,
-  "e2eSpecFiles": 13,
+  "apiTestFiles": 105,
+  "webTestFiles": 23,
+  "e2eSpecFiles": 14,
   "smokeTestFiles": 6,
-  "apiTests": 806,
-  "webTests": 159,
-  "e2eTests": 36,
-  "unitTests": 965
+  "apiTests": 814,
+  "webTests": 167,
+  "e2eTests": 38,
+  "unitTests": 981
 }
