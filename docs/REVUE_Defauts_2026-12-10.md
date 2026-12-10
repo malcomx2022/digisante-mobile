@@ -144,10 +144,41 @@ Preuves :
 
 Relevés non corrigés :
 
-- Double envoi de « Commencer le suivi » (santé maternelle) : la lecture « une grossesse active ? » puis la création ne
+- *(Relevé infirmé au §8 : le démarrage est déjà sérialisé.)* Double envoi de « Commencer le suivi » (santé maternelle) : la lecture « une grossesse active ? » puis la création ne
   sont pas sérialisées, deux suivis actifs peuvent être créés. Le service maternité est une **source figée** de la
   campagne L9 en cours : correction à faire à l'ouverture de la campagne suivante, sur décision du porteur.
 - Le verrou de clôture d'une téléconsultation expire après 60 s ; une clôture plus longue (fournisseur Daily lent)
   pourrait être rejouée, la relecture du statut sous le verrou limite ce cas sans l'exclure.
 - Les deux nouveaux e2e d'écran n'ont pas été rejoués sur l'ancien code (l'écart est visible sur les captures « avant »).
 - Le relevé « double appui sur pris » du second passage est corrigé ici (n° 17).
+
+## 8. Quatrième passage (10 décembre 2026) : services figés par la campagne L9
+
+Décision du porteur : « ouvre une nouvelle campagne et continuer dans le sens des corrections ». Les services de
+maternité, d'éducation et d'ordonnances sont des sources de l'instantané L9 : `L9-2026-12-08B` est archivée et
+`L9-2026-12-10` ouverte (fiche `docs/suivi/CAMPAGNE_L9_2026-12-10.md`). Aucun contenu clinique n'est modifié.
+
+**Correction du relevé du §7** : le double envoi de « Commencer le suivi » **n'était pas un défaut**. La route passe par
+`mutateOnce`, qui verrouille la ligne de l'utilisateur (`FOR UPDATE`) avant la lecture « grossesse active ? » ; trois
+envois simultanés créent une seule grossesse. Un test le fixe désormais. Le défaut réel était sur la fin de suivi.
+
+| # | Défaut | Conséquence | Correction | Test |
+|---|---|---|---|---|
+| 23 | Fin de suivi de grossesse par lecture puis `update`, hors `mutateOnce` | trois appuis simultanés réussissaient tous et réécrivaient la date de fin | transition conditionnelle `updateMany` sur `endedAt: null` ; 404 pour les suivants | `maternity.test.ts` : barrière sur la lecture ⇒ `[200, 404, 404]` (`[200, 200, 200]` avant) ; envoi triple du démarrage ⇒ une grossesse |
+| 24 | Transitions du CMS éducation par lecture puis `update` | « valider » et « renvoyer » simultanés sur un même article réussissaient tous les deux ; l'état final dépendait de l'ordre d'écriture, le relecteur enregistré aussi | transition gardée par l'état lu (`updateMany` sur `status`), refus de transition sinon ; même règle pour soumission et publication | `education.test.ts` : `[200, 400]` et état final = celui du gagnant (`[200, 200]` avant) |
+| 25 | Ordonnance créée puis signée (QR) en deux écritures séparées | un échec entre les deux laissait une ordonnance **ACTIVE sans QR**, visible du patient et impossible à délivrer | création et signature dans une transaction | `journeys.test.ts` : échec forcé de la signature ⇒ 500, aucune ordonnance créée (une ordonnance sans QR avant) |
+| 26 | `consultationId` d'une ordonnance jamais vérifié | un médecin pouvait rattacher son ordonnance à la consultation d'un autre médecin ou d'un autre patient | la consultation doit être celle du médecin avec ce patient (rendez-vous), 404 sinon | `journeys.test.ts` : consultation d'un autre patient ⇒ 404, rien créé (201 avant) |
+
+Les écrans concernés (maternité, vaccination, prescription, constantes) bloquent déjà le double envoi côté navigateur ;
+les corrections portent sur le serveur, seul arbitre entre deux onglets ou deux appareils.
+
+Preuves :
+
+| Contrôle | Résultat |
+|---|---|
+| Tests API | 879 réussis (5 nouveaux, dont 4 rouges sur l'ancien code ; le 5ᵉ fixe un comportement déjà correct) |
+| Tests web | 184 réussis |
+| Typecheck et lint, API et web | 0 erreur ; 2 avertissements préexistants |
+| `validation:check`, `validation:campaign:check` | verts sur `L9-2026-12-10` ; kit archivé `L9-2026-12-08B` intègre |
+| Portées L9 | maternité, prescriptions et éducation changent d'empreinte ; triage, PEV, phrasier, constantes et UI native inchangés |
+| `metrics:check` | vert |

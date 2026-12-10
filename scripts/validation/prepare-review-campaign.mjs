@@ -30,6 +30,8 @@ import { REFERENCES, CONSULTED_ON } from './review-references.mjs';
 // de la revue des écrans du 08/12, décision du porteur). Retours liés à fb9da2d1….
 // L9-2026-12-08 : kit archivé le 8 décembre 2026, le jour de son ouverture (abandon d'un paiement
 // en attente, §5 autorisé par le porteur : deux clés de paiement ajoutées). Retours liés à 52e9bafa….
+// L9-2026-12-08B : kit archivé le 10 décembre 2026 avec son instantané (recherche de défauts : doubles
+// appuis sur des services figés, décision du porteur). Retours liés à 8f162397….
 export const ARCHIVE_ROOT = resolve(ROOT, 'docs/validation/archive/L9-3e061d52-2026-11-07');
 export const ARCHIVE_ROOT_2026_11_15 = resolve(ROOT, 'docs/validation/archive/L9-8d0fd9c3-2026-11-16');
 export const ARCHIVE_ROOT_2026_11_16 = resolve(ROOT, 'docs/validation/archive/L9-470492e2-2026-11-17');
@@ -38,6 +40,7 @@ export const ARCHIVE_ROOT_2026_11_19 = resolve(ROOT, 'docs/validation/archive/L9
 export const ARCHIVE_ROOT_2026_11_29 = resolve(ROOT, 'docs/validation/archive/L9-a6bd7a2f-2026-12-06');
 export const ARCHIVE_ROOT_2026_12_06 = resolve(ROOT, 'docs/validation/archive/L9-fb9da2d1-2026-12-08');
 export const ARCHIVE_ROOT_2026_12_08 = resolve(ROOT, 'docs/validation/archive/L9-52e9bafa-2026-12-08');
+export const ARCHIVE_ROOT_2026_12_08B = resolve(ROOT, 'docs/validation/archive/L9-8f162397-2026-12-10');
 export const CAMPAIGNS = [
   {
     id: 'L9-2026-10-14', status: 'archived',
@@ -96,10 +99,17 @@ export const CAMPAIGNS = [
   },
   {
     // Décision du porteur du 08/12/2026 (« corrige le paiement PENDING abandonné, j'autorise la revue §5 »).
-    id: 'L9-2026-12-08B', status: 'active',
+    id: 'L9-2026-12-08B', status: 'archived',
     baseCommit: '65f87695be9c1e8d2514145fa824b3ad5f11f7b2', baseLabel: 'abandon d’un paiement en attente, §5 autorisé (branche claude/adoring-mccarthy-66gss3)',
     snapshot: '8f162397be0dd3b8cfcdff7b272d61c9d4ca1e1474ebef6e02f4b12477fc47b6',
-    dir: resolve(ROOT, 'docs/validation/L9/campaign-2026-12-08B'), referenceDossier: resolve(ROOT, 'docs/validation/L9/Dossier_Clinique_L9.docx'),
+    dir: resolve(ARCHIVE_ROOT_2026_12_08B, 'campaign-2026-12-08B'), referenceDossier: resolve(ARCHIVE_ROOT_2026_12_08B, 'Dossier_Clinique_L9.docx'),
+  },
+  {
+    // Décision du porteur du 10/12/2026 (« ouvre une nouvelle campagne et continuer dans le sens des corrections »).
+    id: 'L9-2026-12-10', status: 'active',
+    baseCommit: '8918b1856d5d912b9694ec209122192e5be51563', baseLabel: 'doubles appuis sur des services figés : grossesse, éducation, ordonnances (branche claude/kind-volta-pfhiqt)',
+    snapshot: 'cd0e86fb71229efaef3e897b7b95e3ad1944a8026ef84a965ad51783936b42cf',
+    dir: resolve(ROOT, 'docs/validation/L9/campaign-2026-12-10'), referenceDossier: resolve(ROOT, 'docs/validation/L9/Dossier_Clinique_L9.docx'),
   },
 ];
 export const ACTIVE_CAMPAIGN = CAMPAIGNS.find((campaign) => campaign.status === 'active');
