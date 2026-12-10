@@ -29,6 +29,8 @@ migration et la logique de paiement §5 n'est pas touchée.
 | 7 | Tuile « Téléconsultation » / « Teleconsultation » rognée sur mobile | mot long sans coupure, coupé par le coin découpé de la carte | `hyphens-auto break-words` sur les tuiles | e2e : aucune tuile ne déborde |
 | 8 | En-tête médecin : « Dr » seul | aucun nom affiché | `doctorTitle` : « Dr Prénom Nom » depuis le profil | `greeting.test.ts` ; e2e |
 | 9 | Badge « PRO » lu « PRC » (et tous les badges) | sur un badge d'environ 16 px de haut, le coin coupé de 18 px traversait tout le bord droit et rognait la dernière lettre | marge droite de 18 px dans `Badge` ; le motif `patterns.css` reste intact | e2e : géométrie du texte contrôlée contre la diagonale du coin |
+| 10 | Rappels de **rendez-vous** et de **traitement** : « lire la ligne non rappelée puis écrire » sans condition | deux générations qui se chevauchent (cron relancé, deux workers PM2) envoyaient chacune le rappel : mesuré 4 rappels identiques par RDV et par prise pour 4 générations simultanées | transition conditionnelle (`updateMany` sur `reminderSentAt` / `lastGeneratedOn`) avant la notification, dans une transaction, comme les rappels PEV/CPN ; le RDV doit être encore `CONFIRMED` | `reminders.concurrency.test.ts` (2 tests rouges avant correction) ; captures `avant/apres-rappels-doubles-FR.png` |
+| 11 | Signalement ASC vers un médecin **vérifié mais suspendu ou effacé** accepté | la fiche opérationnelle du bénéficiaire (nom, village, message) partait vers un compte fermé | même filtre que l'annuaire et les orientations (compte actif, non effacé), 404 sinon | `asc.test.ts` (1 test rouge avant correction) |
 
 Ajustement de test : `e2e/auth-session-race.spec.ts` simule toute l'API. L'accueil appelle désormais aussi
 `/users/me` ; la route est simulée comme `/appointments`. L'appel est autorisé et renvoie un profil vide ; l'accueil
@@ -44,6 +46,8 @@ retombe alors sur le numéro, comme le test l'attend déjà.
 | `apres-accueil-medecin-FR.png` | après : « Dr Kofi Mensah », badge « PRO » entier |
 | `apres-badge-pro.png` | badge seul, après |
 | `apres-notification-sos-EN.png` | après : accusé SOS stocké en anglais pour un compte anglophone |
+| `avant-rappels-doubles-FR.png` | avant : 4 générations simultanées ⇒ 4 rappels de traitement et 4 rappels de RDV identiques |
+| `apres-rappels-doubles-FR.png` | après : un rappel de chaque |
 
 ## 4. Preuves
 
@@ -63,4 +67,6 @@ retombe alors sur le numéro, comme le test l'attend déjà.
 - `GET /kyc/me` renvoie 404 tant qu'aucun dossier n'existe : c'est l'état attendu d'un compte neuf.
 - Les avis de laboratoire et l'accusé SOS restent en repli FR pour FON/YOR. Les textes FON/YOR demandent une relecture
   native (jamais de traduction automatique).
+- Relecture médicale d'un contenu éducatif (`education.service.ts`) : même motif « lire puis écrire » ; fichier figé par la
+  campagne L9 active, non modifié. À traiter à l'ouverture d'une nouvelle campagne.
 - Limites : aucun écran ouvert sur appareil réel ; la candidate déclarée en L10 sera périmée par la fusion de ce lot.
