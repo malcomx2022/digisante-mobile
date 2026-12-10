@@ -94,6 +94,17 @@ describe.skipIf(!HAS_INFRA)('Observance médicamenteuse (intégration)', () => {
     expect(take.json().alreadyTaken).toBe(true);
   });
 
+  it('double appui simultané sur « pris » : une seule prise enregistrée', async () => {
+    const patient = await app.prisma.prescriptionItem.findUniqueOrThrow({ where: { id: itemId }, select: { prescription: { select: { patientId: true } } } });
+    const where = { patientId: patient.prescription.patientId, itemId };
+    await app.prisma.medicationIntake.deleteMany({ where });
+    const take = () => app.inject({ method: 'POST', url: '/api/v1/adherence/intake', headers: auth(patientToken), payload: { itemId, medicationName: 'Amlodipine' } });
+    const res = await Promise.all([take(), take(), take(), take()]);
+    expect(res.every((r) => r.statusCode === 201)).toBe(true);
+    expect(res.filter((r) => r.json().alreadyTaken === false)).toHaveLength(1);
+    expect(await app.prisma.medicationIntake.count({ where })).toBe(1);
+  });
+
   it('réservé au patient : un médecin est refusé (403)', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/v1/adherence/today', headers: auth(doctorToken) });
     expect(res.statusCode).toBe(403);

@@ -5,7 +5,7 @@
 // champ mort. Ces tests verrouillent la clôture par le patient et son
 // cloisonnement (§4 : on ne clôt que SA propre alerte).
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const HAS_INFRA = Boolean(process.env.DATABASE_URL && process.env.REDIS_URL);
 const PHONES = ['+2290196200001', '+2290196200002'];
@@ -84,6 +84,35 @@ describe.skipIf(!HAS_INFRA)('SOS — clôture d’alerte (intégration)', () => 
 
     // La clôture d'une urgence est un événement de traçabilité (§4).
     expect(await app.prisma.auditLog.count({ where: { action: 'SOS_RESOLVED' } })).toBe(before + 1);
+  });
+
+  it('double appui « je vais bien » + « fausse alerte » : une seule clôture, un seul audit', async () => {
+    const id = await trigger(tokenA);
+    const before = await app.prisma.auditLog.count({ where: { action: 'SOS_RESOLVED', targetId: id } });
+    // Barrière : les trois requêtes lisent l'alerte (encore ACTIVE) avant qu'aucune n'écrive,
+    // ce que deux workers PM2 peuvent produire en production.
+    const original = app.prisma.sos.findFirst.bind(app.prisma.sos);
+    let waiting = 0; let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const spy = vi.spyOn(app.prisma.sos, 'findFirst').mockImplementation((async (args: Parameters<typeof original>[0]) => {
+      const row = await original(args);
+      if (++waiting === 3) release();
+      await gate;
+      return row;
+    }) as unknown as typeof original);
+    const res = await Promise.all([
+      app.inject({ method: 'POST', url: `/api/v1/sos/${id}/resolve`, headers: auth(tokenA), payload: {} }),
+      app.inject({ method: 'POST', url: `/api/v1/sos/${id}/resolve`, headers: auth(tokenA), payload: { falseAlarm: true } }),
+      app.inject({ method: 'POST', url: `/api/v1/sos/${id}/resolve`, headers: auth(tokenA), payload: {} }),
+    ]);
+    spy.mockRestore();
+    const ok = res.filter((r) => r.statusCode === 200);
+    expect(ok).toHaveLength(1);
+    expect(res.filter((r) => r.statusCode === 400)).toHaveLength(2);
+    // Le statut stocké est celui de la seule clôture acceptée, jamais écrasé ensuite.
+    const stored = await app.prisma.sos.findUniqueOrThrow({ where: { id }, select: { status: true } });
+    expect(stored.status).toBe(ok[0]!.json().status);
+    expect(await app.prisma.auditLog.count({ where: { action: 'SOS_RESOLVED', targetId: id } })).toBe(before + 1);
   });
 
   it('§4 — on ne clôt pas l’alerte d’un autre patient (404, sans confirmer son existence)', async () => {

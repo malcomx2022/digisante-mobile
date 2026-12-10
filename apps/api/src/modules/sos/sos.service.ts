@@ -179,10 +179,15 @@ export async function resolveSos(
   if (alert.status !== 'ACTIVE') throw badRequest('Alerte déjà clôturée');
 
   const status = falseAlarm ? 'FALSE_ALARM' : 'RESOLVED';
-  const updated = await app.prisma.sos.update({
-    where: { id: sosId },
+  // Transition conditionnelle : un double appui (« Je vais bien » puis « Fausse
+  // alerte ») ne clôt l'alerte qu'une fois — le second reçoit 400, sans écraser
+  // le statut ni dupliquer l'audit.
+  const closed = await app.prisma.sos.updateMany({
+    where: { id: sosId, status: 'ACTIVE' },
     data: { status, resolvedAt: new Date() },
   });
+  if (closed.count !== 1) throw badRequest('Alerte déjà clôturée');
+  const updated = await app.prisma.sos.findUniqueOrThrow({ where: { id: sosId } });
 
   try {
     await writeAudit(app.prisma, {

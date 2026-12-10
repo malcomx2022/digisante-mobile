@@ -1,6 +1,19 @@
 // Test d'intégration de la boucle prescrire → résultat → interprétation médecin. CI uniquement.
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+// Permet de faire échouer l'avis au patient pour vérifier l'atomicité.
+const failNotice = vi.hoisted(() => ({ on: false }));
+vi.mock('@/modules/notifications/notifications.templates.js', async (original) => {
+  const mod = await original<typeof import('@/modules/notifications/notifications.templates.js')>();
+  return {
+    ...mod,
+    labNotice: (...args: Parameters<typeof mod.labNotice>) => {
+      if (failNotice.on) throw new Error('avis indisponible (test)');
+      return mod.labNotice(...args);
+    },
+  };
+});
 
 import { linkCare } from '@/test/care-fixture.js';
 
@@ -93,5 +106,18 @@ describe.skipIf(!HAS_INFRA)('Interprétation des résultats (médecin, intégrat
     const list = await app.inject({ method: 'GET', url: '/api/v1/lab/results', headers: auth(doctorToken) });
     const row = list.json().find((r: { id: string }) => r.id === orderId);
     expect(row.interpretation).toContain('Hyperkaliémie');
+  });
+
+  it('avis au patient impossible : l’interprétation n’est pas enregistrée non plus', async () => {
+    const before = await app.prisma.labResult.findFirstOrThrow({ where: { labOrderId: orderId }, select: { interpretedAt: true, encryptedInterpretation: true, interpretation: true } });
+    failNotice.on = true;
+    try {
+      const res = await app.inject({ method: 'POST', url: `/api/v1/lab/orders/${orderId}/interpret`, headers: auth(doctorToken), payload: { interpretation: 'Texte jamais notifié.' } });
+      expect(res.statusCode).toBe(500);
+    } finally {
+      failNotice.on = false;
+    }
+    const after = await app.prisma.labResult.findFirstOrThrow({ where: { labOrderId: orderId }, select: { interpretedAt: true, encryptedInterpretation: true, interpretation: true } });
+    expect(after).toEqual(before);
   });
 });

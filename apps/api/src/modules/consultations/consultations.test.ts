@@ -130,6 +130,20 @@ describe.skipIf(!HAS_INFRA)('L5 — accès consultation courant', () => {
     expect(ejection.userIds).toEqual([doctor, patient]);
     expect(daily.deleteRoom).toHaveBeenCalledOnce(); expect((await req(doctor, 'end')).statusCode).toBe(400);
   });
+  it('double clôture simultanée avec compte rendu : une seule entrée DMP, une seule réussite', async () => {
+    const shared = await app.prisma.medicalRecord.create({ data: { patientId, type: 'OTHER', title: 'Entrée partagée synthétique' } });
+    const expiresAt = new Date(Date.now() + 3600_000);
+    await app.prisma.consent.create({ data: { patientId, granteeId: doctor, expiresAt, grantedVia: 'share-token', records: { create: { recordId: shared.id, expiresAt } } } });
+    const before = await app.prisma.medicalRecord.count({ where: { patientId, title: 'Compte rendu de téléconsultation' } });
+    const end = () => app.inject({ method: 'POST', url: `/api/v1/consultations/${consultationId}/end`, headers: auth(doctor), payload: { report: 'Synthétique : contrôle dans 7 jours.' } });
+    const codes = (await Promise.all([end(), end(), end()])).map((r) => r.statusCode).sort();
+    expect(codes.filter((c) => c === 200)).toHaveLength(1);
+    expect(codes.every((c) => c === 200 || c === 400 || c === 409)).toBe(true);
+    expect(await app.prisma.medicalRecord.count({ where: { patientId, title: 'Compte rendu de téléconsultation' } })).toBe(before + 1);
+    // Une clôture tardive, verrou libéré, reste refusée sans nouvelle écriture.
+    expect((await end()).statusCode).toBe(400);
+    expect(await app.prisma.medicalRecord.count({ where: { patientId, title: 'Compte rendu de téléconsultation' } })).toBe(before + 1);
+  });
   it('panne fournisseur au démarrage : aucune consultation ni notification créée', async () => {
     await app.prisma.consultation.delete({ where: { id: consultationId } });
     vi.mocked(daily.createRoom).mockRejectedValueOnce(new Error('test-only-provider-failure'));

@@ -105,3 +105,49 @@ Preuves :
 
 Relevés non corrigés : double appui sur « pris » dans l'observance (deux prises enregistrées, effet mineur) ; les deux
 nouveaux e2e n'ont pas été rejoués sur l'ancien code (l'écart est visible sur les captures « avant »).
+
+## 7. Troisième passage (10 décembre 2026) : espaces diaspora, pharmacie et laboratoire, doubles appuis
+
+Méthode : même exploration (inscription réelle FR, captures mobile 390 px des écrans de chaque espace), puis
+recherche des actions à effet unique qui pouvaient être rejouées par deux appuis ou deux onglets simultanés.
+Chaque correctif API a été vérifié **rouge sur l'ancien code** (services remis à l'état de `main`), vert ensuite.
+
+| # | Défaut | Conséquence | Correction | Test |
+|---|---|---|---|---|
+| 16 | Clôture d'une alerte SOS par `update` après une lecture : « Je vais bien » et « Fausse alerte » simultanés passaient tous deux | deux clôtures, deux audits `SOS_RESOLVED`, le statut final dépendait de l'ordre d'arrivée | transition conditionnelle `updateMany` sur `ACTIVE` (400 « déjà clôturée » pour les suivants) | `sos.test.ts` : 3 clôtures simultanées ⇒ 1 succès, 2 refus, un seul audit (3 succès avant correction) |
+| 17 | Double appui sur « pris » (observance) : lecture puis création non sérialisées | deux prises enregistrées pour la même dose, pourcentage et série faussés | verrou transactionnel PostgreSQL par patient et ligne d'ordonnance avant la lecture | `adherence.test.ts` : 4 POST simultanés ⇒ une seule prise, les autres `alreadyTaken` |
+| 18 | Interprétation d'un résultat de laboratoire enregistrée **avant** l'avis au patient, hors transaction | un échec de l'avis laissait une interprétation enregistrée sans que le patient soit prévenu | interprétation et notification dans une même transaction | `laboratory.interpret.test.ts` : avis impossible ⇒ 500 et résultat inchangé |
+| 19 | Double clôture simultanée d'une téléconsultation avec compte rendu | **deux comptes rendus** écrits dans le DMP du patient | verrou Redis `SET NX` (60 s) par consultation, relecture du statut sous le verrou avant l'écriture DMP ; 409 « clôture déjà en cours » | `consultations.test.ts` : 3 clôtures simultanées ⇒ 1 succès, une seule entrée DMP |
+| 20 | `CardPagne` ajoutait toujours `bg-white`, qui l'emportait sur le fond demandé | **solde diaspora invisible** (texte blanc sur fond blanc) sur `/diaspora` et `/diaspora/wallet` | `bg-white` seulement si l'appelant ne pose aucun fond (`hasBackgroundColor`, `lib/cn.ts`) | `cn.test.ts` (3 tests), e2e `screen-defects` « diaspora » |
+| 21 | Barre du bas alignée en bas : un libellé sur deux lignes (« Mon portefeuille », « File des demandes ») remontait son icône | icônes décalées en diaspora et laboratoire | grille alignée en haut, libellé centré ; le bouton central garde sa position | e2e `screen-defects` « diaspora » (icônes à la même hauteur) |
+| 22 | En-tête de l'accueil pharmacie sans retour à la ligne | « Profil & paramètres » sortait de l'écran en mobile | rangée `flex-wrap`, liens sans césure | e2e `screen-defects` « pharmacie mobile » |
+
+Captures (`docs/revue/defauts-2026-12-10/`) :
+
+| Fichier | Contenu |
+|---|---|
+| `avant-solde-diaspora-FR.png` / `apres-solde-diaspora-FR.png` | carte du solde blanche et vide, puis solde lisible |
+| `avant-portefeuille-diaspora-FR.png` / `apres-portefeuille-diaspora-FR.png` | même défaut sur le portefeuille, icône « Mon portefeuille » décalée, puis corrigés |
+| `avant-entete-pharmacie-FR.png` / `apres-entete-pharmacie-FR.png` | bouton « Profil & paramètres » coupé, puis rangée repliée |
+| `avant-barre-labo-FR.png` / `apres-barre-labo-FR.png` | icône « File des demandes » décalée, puis alignée |
+
+Preuves :
+
+| Contrôle | Résultat |
+|---|---|
+| Tests API | 874 réussis, 106 fichiers |
+| Tests web | 184 réussis, 25 fichiers |
+| e2e `screen-defects` (pile réelle, Chromium) | 6 réussis, dont les 2 nouveaux ; suite complète rejouée par la CI |
+| Typecheck et lint, API et web | 0 erreur ; 2 avertissements préexistants |
+| `validation:campaign:check` | vert, aucune source figée touchée, aucune clé i18n ajoutée |
+| `metrics:check` | vert (998 tests déclarés : 825 API + 173 web, 42 e2e) |
+
+Relevés non corrigés :
+
+- Double envoi de « Commencer le suivi » (santé maternelle) : la lecture « une grossesse active ? » puis la création ne
+  sont pas sérialisées, deux suivis actifs peuvent être créés. Le service maternité est une **source figée** de la
+  campagne L9 en cours : correction à faire à l'ouverture de la campagne suivante, sur décision du porteur.
+- Le verrou de clôture d'une téléconsultation expire après 60 s ; une clôture plus longue (fournisseur Daily lent)
+  pourrait être rejouée, la relecture du statut sous le verrou limite ce cas sans l'exclure.
+- Les deux nouveaux e2e d'écran n'ont pas été rejoués sur l'ancien code (l'écart est visible sur les captures « avant »).
+- Le relevé « double appui sur pris » du second passage est corrigé ici (n° 17).

@@ -80,11 +80,11 @@ export function BottomNav({
   return (
     <nav className="relative bg-white border-t border-stone-200">
       <Nkyinkyim className="absolute -top-3 left-0 right-0" />
-      <div className="grid grid-cols-5 items-end pt-2 pb-safe">
+      <div className="grid grid-cols-5 items-start pt-2 pb-safe">
         {left.map((it) => (
           <NavLink key={it.href} item={it} label={t(it.labelKey)} active={pathname === it.href} accent={accent} wide={left.length === 1} />
         ))}
-        <div className="flex justify-center">
+        <div className="flex justify-center self-end">
           <Link
             href={fabHref}
             aria-label={t(fabLabelKey)}
@@ -123,7 +123,8 @@ function NavLink({ item, label, active, accent, wide = false }: { item: NavItem;
       )}
     >
       <Icon name={item.icon} />
-      {label}
+      {/* Libellé long (« Mon portefeuille ») : centré sur deux lignes, icônes alignées. */}
+      <span className="text-center leading-tight">{label}</span>
     </Link>
   );
 }
