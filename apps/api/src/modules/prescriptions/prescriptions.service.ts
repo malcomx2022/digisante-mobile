@@ -73,24 +73,36 @@ export async function create(app: FastifyInstance, doctorUserId: string, input: 
     throw badRequest('Conflit d’allergie détecté', { allergyConflicts: conflicts });
   }
 
-  const created = await app.prisma.prescription.create({
-    data: {
-      doctorId: doctor.id,
-      patientId: patient.id,
-      consultationId: input.consultationId,
-      status: 'ACTIVE',
-      validUntil: input.validUntil,
-      items: { create: input.items },
-    },
-    include: { items: true },
-  });
+  // Une consultation rattachée doit être celle de CE médecin avec CE patient (sinon
+  // l'ordonnance pouvait être reliée à la consultation de n'importe qui).
+  if (input.consultationId) {
+    const consultation = await app.prisma.consultation.findFirst({
+      where: { id: input.consultationId, appointment: { doctorId: doctor.id, patientId: patient.id } },
+      select: { id: true },
+    });
+    if (!consultation) throw notFound('Consultation introuvable');
+  }
 
-  // Signature + QR (token de vérification, scanné par la pharmacie en P3.4).
-  const qrCode = signPrescription(created.id, doctor.licenseNumber);
-  const signed = await app.prisma.prescription.update({
-    where: { id: created.id },
-    data: { qrCode },
-    include: { items: true },
+  // Création et signature dans une même transaction : jamais d'ordonnance ACTIVE sans QR.
+  const signed = await app.prisma.$transaction(async (tx) => {
+    const created = await tx.prescription.create({
+      data: {
+        doctorId: doctor.id,
+        patientId: patient.id,
+        consultationId: input.consultationId,
+        status: 'ACTIVE',
+        validUntil: input.validUntil,
+        items: { create: input.items },
+      },
+      select: { id: true },
+    });
+    // Signature + QR (token de vérification, scanné par la pharmacie en P3.4).
+    const qrCode = signPrescription(created.id, doctor.licenseNumber);
+    return tx.prescription.update({
+      where: { id: created.id },
+      data: { qrCode },
+      include: { items: true },
+    });
   });
 
   return { ...signed, allergyWarnings: conflicts };

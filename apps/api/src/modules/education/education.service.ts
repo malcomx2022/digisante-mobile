@@ -32,11 +32,31 @@ function move(current: string, to: ContentStatus) {
   }
 }
 
+/**
+ * Transition conditionnelle : l'écriture n'a lieu que si le contenu est toujours dans
+ * l'état lu. Deux relectures simultanées (valider ∥ renvoyer) ou une double publication
+ * ne passent donc qu'une fois ; la suivante reçoit le refus de transition.
+ */
+async function transition(
+  app: FastifyInstance,
+  id: string,
+  to: ContentStatus,
+  data: Prisma.HealthContentUpdateManyMutationInput = {},
+) {
+  const c = await load(app, id);
+  move(c.status, to);
+  const moved = await app.prisma.healthContent.updateMany({ where: { id, status: c.status }, data: { ...data, status: to } });
+  if (moved.count !== 1) {
+    const current = await load(app, id);
+    move(current.status, to);
+    throw badRequest(`Transition ${current.status} → ${to} non autorisée`);
+  }
+  return load(app, id);
+}
+
 /** Soumet un brouillon à la relecture médicale (admin). */
 export async function submitForReview(app: FastifyInstance, id: string) {
-  const c = await load(app, id);
-  move(c.status, 'MEDICAL_REVIEW');
-  return app.prisma.healthContent.update({ where: { id }, data: { status: 'MEDICAL_REVIEW' } });
+  return transition(app, id, 'MEDICAL_REVIEW');
 }
 
 /**
@@ -72,10 +92,8 @@ export async function listForReview(
 export async function medicalReview(app: FastifyInstance, reviewerUserId: string, id: string, approve: boolean) {
   const doctor = await assertVerifiedDoctor(app, reviewerUserId);
 
-  const c = await load(app, id);
   const to: ContentStatus = approve ? 'TRANSLATION' : 'DRAFT';
-  move(c.status, to);
-  return app.prisma.healthContent.update({ where: { id }, data: { status: to, reviewedById: doctor.id } });
+  return transition(app, id, to, { reviewedById: doctor.id });
 }
 
 /** Renseigne/MAJ les traductions par langue (admin). */
@@ -89,9 +107,7 @@ export async function setTranslations(app: FastifyInstance, id: string, translat
 
 /** Publication (admin) : exige l'état TRANSLATION. */
 export async function publish(app: FastifyInstance, id: string) {
-  const c = await load(app, id);
-  move(c.status, 'PUBLISHED');
-  return app.prisma.healthContent.update({ where: { id }, data: { status: 'PUBLISHED', isPublished: true } });
+  return transition(app, id, 'PUBLISHED', { isPublished: true });
 }
 
 /** Liste de gestion (admin) : TOUS les contenus, filtre statut/catégorie, paginé. */

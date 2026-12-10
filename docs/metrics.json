@@ -11,8 +11,8 @@
   "webTestFiles": 25,
   "e2eSpecFiles": 14,
   "smokeTestFiles": 6,
-  "apiTests": 825,
+  "apiTests": 830,
   "webTests": 173,
   "e2eTests": 42,
-  "unitTests": 998
+  "unitTests": 1003
 }

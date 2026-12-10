@@ -72,7 +72,9 @@ export async function endPregnancy(app: FastifyInstance, userId: string) {
   const patientId = await patientIdOf(app, userId);
   const active = await app.prisma.pregnancy.findFirst({ where: { patientId, endedAt: null }, select: { id: true } });
   if (!active) throw notFound('Aucune grossesse en cours');
-  await app.prisma.pregnancy.update({ where: { id: active.id }, data: { endedAt: new Date() } });
+  // Transition conditionnelle : un double appui ne réécrit pas la date de fin.
+  const closed = await app.prisma.pregnancy.updateMany({ where: { id: active.id, endedAt: null }, data: { endedAt: new Date() } });
+  if (closed.count !== 1) throw notFound('Aucune grossesse en cours');
   return { ended: true };
 }
 
