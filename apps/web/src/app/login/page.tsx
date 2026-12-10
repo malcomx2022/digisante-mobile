@@ -19,7 +19,7 @@ const SELF_REGISTER_ROLES: Role[] = ['PATIENT', 'MEDECIN', 'PHARMACIE', 'LABORAT
 
 // D-02 — Connexion / inscription par téléphone + OTP (multi-rôles).
 export default function LoginPage() {
-  const { lang, t } = useLocale();
+  const { lang, t, adoptAccountLang } = useLocale();
   const { register, requestOtp, verifyOtp } = useAuth();
   const router = useRouter();
 
@@ -123,6 +123,7 @@ export default function LoginPage() {
     setError(null);
     try {
       const user = await verifyOtp(normalizeBeninPhone(phone), code);
+      adoptAccountLang(user.lang);
       router.replace(spaceFor(user.role));
     } catch (err) {
       setError(apiErrorMessage(err, 'verify'));

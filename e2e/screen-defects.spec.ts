@@ -52,3 +52,44 @@ test('accueil médecin : « Dr » suivi du nom, badge PRO non rogné', async ({ 
   await expect(badge).toBeVisible();
   expect(await clearsCutCorner(badge)).toBe(true);
 });
+
+test('connexion sur un nouvel appareil : l’interface prend la langue du compte', async ({ browser }) => {
+  // Compte créé en anglais sur un premier appareil.
+  const first = await browser.newContext();
+  const page1 = await first.newPage();
+  await page1.addInitScript(() => localStorage.setItem('digisante.lang', 'EN'));
+  const phone = await registerAndLogin(page1, { firstName: 'Ama', lastName: 'Device' });
+  await first.close();
+
+  // Nouvel appareil, aucune langue enregistrée : l'écran de connexion est en français.
+  const second = await browser.newContext();
+  const page = await second.newPage();
+  await page.goto('/login');
+  await page.getByLabel(/téléphone/i).fill(phone);
+  await page.getByRole('button', { name: /recevoir le code/i }).click();
+  const hint = page.getByText(/dev:\s*\d{6}/);
+  await expect(hint).toBeVisible();
+  const code = (await hint.textContent())?.match(/dev:\s*(\d{6})/)?.[1];
+  await page.getByLabel(/code/i).fill(code!);
+  await page.getByRole('button', { name: /vérifier/i }).click();
+  await page.waitForURL(/\/patient(\/|$)/);
+
+  // Après connexion, la langue du compte s'applique et reste choisie.
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  expect(await page.evaluate(() => localStorage.getItem('digisante.lang'))).toBe('EN');
+  await second.close();
+});
+
+test('ASC mobile : le champ téléphone ne déborde pas de sa carte', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await registerAndLogin(page, { role: 'Agent de santé', firstName: 'Relais', lastName: 'Mobile' });
+  await page.goto('/asc');
+  const phone = page.getByPlaceholder(/téléphone/i);
+  await expect(phone).toBeVisible();
+  const overflow = await phone.evaluate((input) => {
+    const card = input.closest('.card-pagne') ?? input.parentElement!;
+    return input.getBoundingClientRect().right - card.getBoundingClientRect().right;
+  });
+  expect(overflow).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

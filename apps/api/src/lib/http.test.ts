@@ -1,10 +1,31 @@
 import { describe, expect, it } from 'vitest';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 
 import { badRequest, forbidden, validationError } from './errors.js';
 import { mapError, paginate } from './http.js';
 
 describe('mapError', () => {
+  const prismaError = (code: string) =>
+    new Prisma.PrismaClientKnownRequestError('Unique constraint failed on the fields: (`patientId`,`insuranceId`)', { code, clientVersion: 'test' });
+
+  it('contrainte d’unicité Prisma (double envoi) ⇒ 409, sans nom de champ', () => {
+    const { statusCode, body } = mapError(prismaError('P2002'));
+    expect(statusCode).toBe(409);
+    expect(body).toEqual({ code: 'CONFLICT', message: 'Cette ressource existe déjà' });
+  });
+
+  it('ligne déjà supprimée Prisma ⇒ 404', () => {
+    const { statusCode, body } = mapError(prismaError('P2025'));
+    expect(statusCode).toBe(404);
+    expect(body.code).toBe('NOT_FOUND');
+  });
+
+  it('autre erreur Prisma ou objet portant un code P2002 non Prisma ⇒ 500', () => {
+    expect(mapError(prismaError('P2003')).statusCode).toBe(500);
+    expect(mapError({ code: 'P2002' }).statusCode).toBe(500);
+  });
+
   it('mappe une AppError sur son code/statut', () => {
     const { statusCode, body } = mapError(forbidden('Pas de consentement'));
     expect(statusCode).toBe(403);

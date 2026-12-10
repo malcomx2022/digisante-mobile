@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { DEFAULT_LANG, type Lang } from '@digisante/shared';
 
+import { accountLangToAdopt } from './account-lang';
 import { setFormatLang } from './format';
 import { messages } from './messages';
 
@@ -14,6 +15,8 @@ type TFn = (key: string, vars?: Record<string, string | number>) => string;
 interface LocaleContextValue {
   lang: Lang;
   setLang: (lang: Lang) => void;
+  /** À la connexion : adopte la langue du compte si l'appareil n'a aucun choix enregistré. */
+  adoptAccountLang: (accountLang: string | null | undefined) => void;
   t: TFn;
 }
 
@@ -46,6 +49,11 @@ export function LocaleProvider({ children, initialLang = DEFAULT_LANG }: { child
     document.documentElement.lang = next.toLowerCase();
   }, []);
 
+  const adoptAccountLang = useCallback((accountLang: string | null | undefined) => {
+    const next = accountLangToAdopt(window.localStorage.getItem(STORAGE_KEY), accountLang);
+    if (next) setLang(next);
+  }, [setLang]);
+
   // Repli : langue courante → FR → clé brute.
   const t = useCallback<TFn>(
     (key, vars) => {
@@ -55,7 +63,7 @@ export function LocaleProvider({ children, initialLang = DEFAULT_LANG }: { child
     [lang],
   );
 
-  const value = useMemo<LocaleContextValue>(() => ({ lang, setLang, t }), [lang, setLang, t]);
+  const value = useMemo<LocaleContextValue>(() => ({ lang, setLang, adoptAccountLang, t }), [lang, setLang, adoptAccountLang, t]);
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 
