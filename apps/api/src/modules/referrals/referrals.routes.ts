@@ -15,7 +15,7 @@ import { z } from 'zod';
 
 import type { Lang } from '@digisante/shared';
 
-import { writeAudit } from '@/lib/audit.js';
+import { writeAuditWithin } from '@/lib/audit.js';
 import { badRequest, forbidden, notFound } from '@/lib/errors.js';
 import { requireRole } from '@/lib/rbac.js';
 import { zParse } from '@/lib/validation.js';
@@ -90,8 +90,11 @@ export default async function referralsRoutes(app: FastifyInstance) {
     await assertCareRelationship(app, request.user.sub, input.patientId);
 
     const [toDoctor, patient, fromDoctor] = await Promise.all([
-      app.prisma.doctor.findUnique({
-        where: { id: input.toDoctorId },
+      // Même filtre que l'annuaire (§4) : le destinataire voit le nom du patient
+      // et le motif clinique. Un compte médecin non vérifié, suspendu ou effacé
+      // ne doit rien recevoir ; 404 pour ne pas confirmer son existence.
+      app.prisma.doctor.findFirst({
+        where: { id: input.toDoctorId, verifiedAt: { not: null }, user: { status: 'ACTIVE', deletedAt: null } },
         select: { id: true, user: { select: { id: true, lang: true } } },
       }),
       app.prisma.patient.findUnique({
@@ -106,29 +109,32 @@ export default async function referralsRoutes(app: FastifyInstance) {
     if (!toDoctor) throw notFound('Médecin destinataire introuvable');
     if (!patient) throw notFound('Patient introuvable');
 
-    const referral = await app.prisma.referral.create({
-      data: { fromDoctorId, toDoctorId: input.toDoctorId, patientId: input.patientId, reason: input.reason, status: 'PENDING' },
-    });
-
-    // Notification au destinataire — sans elle l'orientation resterait invisible
-    // jusqu'à ce que le confrère pense à ouvrir sa liste.
+    // Orientation, notification et audit dans UNE transaction : jamais une
+    // orientation sans sa trace ni sa notification.
     const { title, body } = referralText(
       toDoctor.user.lang,
       fullName(fromDoctor?.user.profile ?? null, 'Confrère'),
       fullName(patient.user.profile, 'Patient'),
       input.reason,
     );
-    await app.prisma.notification.create({
-      data: { recipientId: toDoctor.user.id, type: 'SYSTEM', channel: 'IN_APP', title, body, status: 'PENDING' },
-    });
-
-    // Audit §4 — identifiants seulement, jamais `reason` (contenu clinique).
-    await writeAudit(app.prisma, {
-      action: 'REFERRAL_CREATE',
-      actorId: request.user.sub,
-      targetId: referral.id,
-      ip: request.ip,
-      meta: { fromDoctorId, toDoctorId: input.toDoctorId, patientId: input.patientId },
+    const referral = await app.prisma.$transaction(async (tx) => {
+      const created = await tx.referral.create({
+        data: { fromDoctorId, toDoctorId: input.toDoctorId, patientId: input.patientId, reason: input.reason, status: 'PENDING' },
+      });
+      // Notification au destinataire — sans elle l'orientation resterait invisible
+      // jusqu'à ce que le confrère pense à ouvrir sa liste.
+      await tx.notification.create({
+        data: { recipientId: toDoctor.user.id, type: 'SYSTEM', channel: 'IN_APP', title, body, status: 'PENDING' },
+      });
+      // Audit §4 — identifiants seulement, jamais `reason` (contenu clinique).
+      await writeAuditWithin(tx, {
+        action: 'REFERRAL_CREATE',
+        actorId: request.user.sub,
+        targetId: created.id,
+        ip: request.ip,
+        meta: { fromDoctorId, toDoctorId: input.toDoctorId, patientId: input.patientId },
+      });
+      return created;
     });
 
     return reply.code(201).send(referral);
@@ -171,6 +177,13 @@ export default async function referralsRoutes(app: FastifyInstance) {
       throw badRequest(`Transition impossible : ${referral.status} → ${ACTION_TO_STATUS[action]}`);
     }
 
-    return app.prisma.referral.update({ where: { id }, data: { status: ACTION_TO_STATUS[action] } });
+    // Transition CONDITIONNELLE : deux réponses concurrentes (terminer / annuler)
+    // ne peuvent pas réécrire un état terminal ; une seule gagne.
+    const changed = await app.prisma.referral.updateMany({
+      where: { id, toDoctorId: doctorId, status: { in: [...ALLOWED_FROM[action]] } },
+      data: { status: ACTION_TO_STATUS[action] },
+    });
+    if (changed.count !== 1) throw badRequest(`Transition impossible : ${ACTION_TO_STATUS[action]}`);
+    return app.prisma.referral.findUniqueOrThrow({ where: { id } });
   });
 }

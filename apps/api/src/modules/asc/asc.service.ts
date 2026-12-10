@@ -109,7 +109,9 @@ export async function relayToDoctor(
   if (!beneficiary) throw notFound('Bénéficiaire introuvable');
 
   const doctor = await app.prisma.doctor.findFirst({
-    where: { id: input.doctorId, verifiedAt: { not: null } },
+    // Revue de défauts du 10/12/2026 : même filtre que l'annuaire. Avant, un médecin suspendu ou
+    // effacé (mais resté « vérifié ») recevait la fiche du bénéficiaire.
+    where: { id: input.doctorId, verifiedAt: { not: null }, user: { status: 'ACTIVE', deletedAt: null } },
     select: { user: { select: { id: true, lang: true } } },
   });
   if (!doctor) throw notFound('Médecin vérifié introuvable');

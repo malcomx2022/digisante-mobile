@@ -89,3 +89,45 @@ export function pushMirrorText(type: NotificationType, lang: Lang): Template {
   const byLang = TEMPLATES[type];
   return byLang?.[lang] ?? byLang?.FR ?? generic;
 }
+
+/**
+ * Avis de laboratoire STOCKÉS (centre de notifications) dans la langue du
+ * destinataire (§4). Seul l'avis CRITIQUE au prescripteur porte le détail
+ * (analyse + sens), comme avant ; le miroir push et le SMS passent par le gabarit
+ * générique `LAB_RESULT`. FON/YOR : repli FR (relecture native à venir).
+ */
+export type LabNoticeKind = 'READY' | 'CRITICAL' | 'INTERPRETED';
+
+const LAB_NOTICE: Record<'FR' | 'EN', Record<LabNoticeKind, Template>> = {
+  FR: {
+    READY: { title: 'Résultat d’analyse disponible', body: 'Votre résultat de laboratoire est prêt.' },
+    CRITICAL: { title: 'Résultat de laboratoire CRITIQUE', body: 'Valeurs critiques :' },
+    INTERPRETED: { title: 'Résultat interprété', body: 'Votre médecin a commenté votre résultat d’analyse.' },
+  },
+  EN: {
+    READY: { title: 'Lab result available', body: 'Your laboratory result is ready.' },
+    CRITICAL: { title: 'CRITICAL lab result', body: 'Critical values:' },
+    INTERPRETED: { title: 'Result interpreted', body: 'Your doctor has commented on your lab result.' },
+  },
+};
+
+export function labNotice(lang: Lang, kind: LabNoticeKind, detail?: string): Template {
+  const t = LAB_NOTICE[lang === 'EN' ? 'EN' : 'FR'][kind];
+  return detail ? { title: t.title, body: `${t.body} ${detail}` } : t;
+}
+
+/** Accusé d'alerte SOS stocké pour le patient, dans sa langue. FON/YOR : repli FR. */
+const SOS_NOTICE: Record<'FR' | 'EN', Record<'NOTIFIED' | 'NOT_NOTIFIED', Template>> = {
+  FR: {
+    NOTIFIED: { title: 'Alerte SOS', body: "Une alerte d'urgence a été déclenchée et un SMS a été transmis à vos contacts." },
+    NOT_NOTIFIED: { title: 'Alerte SOS', body: "Une alerte d'urgence a été déclenchée, mais aucun contact n'a pu être prévenu. Appelez les secours." },
+  },
+  EN: {
+    NOTIFIED: { title: 'SOS alert', body: 'An emergency alert was triggered and a text message was sent to your contacts.' },
+    NOT_NOTIFIED: { title: 'SOS alert', body: 'An emergency alert was triggered, but no contact could be reached. Call emergency services.' },
+  },
+};
+
+export function sosNotice(lang: Lang, notified: boolean): Template {
+  return SOS_NOTICE[lang === 'EN' ? 'EN' : 'FR'][notified ? 'NOTIFIED' : 'NOT_NOTIFIED'];
+}

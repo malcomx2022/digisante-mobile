@@ -119,8 +119,16 @@ export async function generateDueReminders(app: FastifyInstance) {
     if (r.lastGeneratedOn && r.lastGeneratedOn >= startOfDay(due)) continue; // occurrence déjà émise
 
     const { title, body } = reminderText(r.patient.user.lang, r.medicationName);
-    await app.prisma.$transaction([
-      app.prisma.notification.create({
+    // Idempotence ATOMIQUE (revue de défauts du 10/12/2026) : même transition conditionnelle que
+    // les rappels PEV/CPN. Avant, deux générations qui se chevauchaient émettaient chacune la prise.
+    const dueDayStart = startOfDay(due);
+    const created = await app.prisma.$transaction(async (tx) => {
+      const claimed = await tx.medicationReminder.updateMany({
+        where: { id: r.id, OR: [{ lastGeneratedOn: null }, { lastGeneratedOn: { lt: dueDayStart } }] },
+        data: { lastGeneratedOn: due },
+      });
+      if (claimed.count !== 1) return false;
+      await tx.notification.create({
         data: {
           recipientId: r.patient.userId,
           type: 'SYSTEM',
@@ -130,10 +138,10 @@ export async function generateDueReminders(app: FastifyInstance) {
           status: 'PENDING',
           scheduledAt: due,
         },
-      }),
-      app.prisma.medicationReminder.update({ where: { id: r.id }, data: { lastGeneratedOn: due } }),
-    ]);
-    generated += 1;
+      });
+      return true;
+    });
+    if (created) generated += 1;
   }
 
   app.log.info({ job: 'medication-reminders', generated }, 'génération des rappels de traitement dus');

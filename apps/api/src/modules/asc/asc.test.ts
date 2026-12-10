@@ -95,6 +95,21 @@ describe.skipIf(!HAS_INFRA)('Agent de Santé Communautaire (intégration)', () =
     expect(bad.statusCode).toBe(404);
   });
 
+  it('signalement refusé (404) vers un médecin vérifié mais suspendu ou effacé', async () => {
+    // Revue de défauts du 10/12/2026 : la fiche du bénéficiaire partait vers un compte fermé.
+    const list = await app.inject({ method: 'GET', url: '/api/v1/asc/beneficiaries', headers: auth(asc1) });
+    const bId = list.json()[0].id as string;
+    const docUser = await app.prisma.user.findUniqueOrThrow({ where: { phone: PHONES[2] } });
+    for (const data of [{ status: 'SUSPENDED' as const }, { deletedAt: new Date() }]) {
+      await app.prisma.user.update({ where: { id: docUser.id }, data });
+      const before = await app.prisma.notification.count({ where: { recipientId: docUser.id } });
+      const res = await app.inject({ method: 'POST', url: `/api/v1/asc/beneficiaries/${bId}/relay`, headers: auth(asc1), payload: { doctorId, message: 'A voir' } });
+      expect(res.statusCode).toBe(404);
+      expect(await app.prisma.notification.count({ where: { recipientId: docUser.id } })).toBe(before);
+      await app.prisma.user.update({ where: { id: docUser.id }, data: { status: 'ACTIVE', deletedAt: null } });
+    }
+  });
+
   it('RBAC : un patient ne peut pas accéder aux routes ASC (403)', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/v1/asc/beneficiaries', headers: auth(patientTok) });
     expect(res.statusCode).toBe(403);

@@ -158,13 +158,22 @@ export async function generateReminders(app: FastifyInstance) {
     const lang = a.patient.user.lang;
     const whenLabel = a.scheduledAt.toLocaleString(lang === 'EN' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
     const { title, body } = appointmentReminderText(lang, whenLabel);
-    await app.prisma.$transaction([
-      app.prisma.notification.create({
+    // Idempotence ATOMIQUE (revue de défauts du 10/12/2026) : la marque est posée par une
+    // transition conditionnelle ; seule l'exécution qui la gagne crée la notification. Avant,
+    // deux générations qui se chevauchaient envoyaient chacune le rappel. Le statut est
+    // recontrôlé : un RDV annulé entre la lecture et l'écriture n'est plus rappelé.
+    const created = await app.prisma.$transaction(async (tx) => {
+      const claimed = await tx.appointment.updateMany({
+        where: { id: a.id, status: 'CONFIRMED', reminderSentAt: null },
+        data: { reminderSentAt: now },
+      });
+      if (claimed.count !== 1) return false;
+      await tx.notification.create({
         data: { recipientId: a.patient.user.id, type: 'APPOINTMENT_REMINDER', channel: 'IN_APP', title, body, status: 'PENDING', scheduledAt: now },
-      }),
-      app.prisma.appointment.update({ where: { id: a.id }, data: { reminderSentAt: now } }),
-    ]);
-    generated += 1;
+      });
+      return true;
+    });
+    if (created) generated += 1;
   }
 
   app.log.info({ job: 'appointment-reminders', generated }, 'génération des rappels de RDV dus');

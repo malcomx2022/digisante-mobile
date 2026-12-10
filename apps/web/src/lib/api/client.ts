@@ -162,8 +162,23 @@ async function withAuthRetry(path: string, build: () => Promise<Response>, gener
     try { return await build(); }
     finally { assertSession(generation); }
   };
+  // Reprise de session (rechargement de page) : l'app s'affiche sur le profil en
+  // cache pendant que le refresh est en vol. Sans jeton, chaque appel partait
+  // quand même, recevait 401 puis était rejoué : deux allers-retours par écran en
+  // 2G. On attend donc le refresh DÉJÀ lancé (jamais un nouveau) avant d'émettre.
+  let waitedFailed = false;
+  if (!accessToken && !isAuthPath(path) && refreshInFlight && refreshInFlight.generation === generation) {
+    const waited = await refreshInFlight.promise.catch((error) => {
+      if (error instanceof SessionChangedError) throw error;
+      return undefined; // réseau : la requête suit son cours normal
+    });
+    assertSession(generation);
+    waitedFailed = waited === null; // refresh refusé : inutile d'en relancer un
+  }
   let res = await send();
-  if (res.status === 401 && !isAuthPath(path) && refreshHandler) {
+  if (res.status === 401 && waitedFailed) {
+    sessionExpiredHandler?.();
+  } else if (res.status === 401 && !isAuthPath(path) && refreshHandler) {
     const newToken = await refreshOnce(generation);
     assertSession(generation);
     if (newToken) {

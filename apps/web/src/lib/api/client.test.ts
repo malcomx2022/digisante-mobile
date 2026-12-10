@@ -157,6 +157,57 @@ describe('client API — intercepteur de refresh', () => {
   });
 });
 
+describe('client API — reprise de session au rechargement', () => {
+  // Non-régression (10/12/2026) : l'écran s'affiche sur le profil en cache pendant
+  // que le refresh est en vol ; chaque appel partait sans jeton, prenait 401 puis
+  // était rejoué. Deux allers-retours par appel, une rafale de 401 côté serveur.
+  it('attend le refresh déjà en vol : un seul envoi, déjà authentifié', async () => {
+    setAccessToken(null);
+    const pending = deferred<string | null>();
+    const refresh = vi.fn(async () => {
+      const token = await pending.promise;
+      setAccessToken(token);
+      return token;
+    });
+    setRefreshHandler(refresh);
+    fetchMock.mockResolvedValue(res(200, { ok: true }));
+
+    const restore = refreshAccessToken(); // lancé par AuthProvider au montage
+    const call = get('/appointments', { retries: 0 });
+    await Promise.resolve();
+    expect(fetchMock).not.toHaveBeenCalled(); // rien ne part sans jeton
+    pending.resolve('jeton-repris');
+    await restore;
+    await expect(call).resolves.toEqual({ ok: true });
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((fetchMock.mock.calls[0][1].headers as Record<string, string>).authorization).toBe('Bearer jeton-repris');
+  });
+
+  it('refresh de reprise refusé : pas de second refresh, session fermée', async () => {
+    setAccessToken(null);
+    const expired = vi.fn(); setSessionExpiredHandler(expired);
+    const refresh = vi.fn(async () => { throw new ApiRequestError(401, { code: 'UNAUTHORIZED', message: 'revoked' }); });
+    setRefreshHandler(refresh);
+    fetchMock.mockResolvedValue(res(401));
+
+    const restore = refreshAccessToken();
+    await expect(get('/appointments', { retries: 0 })).rejects.toBeInstanceOf(ApiRequestError);
+    await expect(restore).resolves.toBeNull();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(expired).toHaveBeenCalledOnce();
+  });
+
+  it('sans refresh en vol, le comportement 401 → refresh → rejeu est inchangé', async () => {
+    setAccessToken(null);
+    setRefreshHandler(async () => { setAccessToken('neuf'); return 'neuf'; });
+    fetchMock.mockResolvedValueOnce(res(401)).mockResolvedValueOnce(res(200, {}));
+    await get('/users/me', { retries: 0 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('client API — isolation des sessions en cours de requête', () => {
   it('une transaction cookie invalidée pendant l’attente du verrou ne démarre pas', async () => {
     const acquire = deferred<void>();

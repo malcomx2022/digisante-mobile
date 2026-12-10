@@ -17,6 +17,7 @@ import { writeAudit } from '@/lib/audit.js';
 import { badRequest, notFound } from '@/lib/errors.js';
 import { maskPhone } from '@/lib/redact.js';
 import { sendSms } from '@/services/twilio.js';
+import { sosNotice } from '@/modules/notifications/notifications.templates.js';
 
 /** Gabarits SMS SOS, dans la langue du destinataire (FR/EN/FON au minimum). */
 const SOS_SMS: Partial<Record<Lang, (lat: number, lng: number) => string>> = {
@@ -110,10 +111,7 @@ export async function triggerSos(app: FastifyInstance, input: TriggerSosInput) {
             recipientId: userId,
             type: 'SOS_ALERT',
             channel: 'IN_APP',
-            title: 'Alerte SOS',
-            body: notified
-              ? "Une alerte d'urgence a été déclenchée et un SMS a été transmis à vos contacts."
-              : "Une alerte d'urgence a été déclenchée, mais aucun contact n'a pu être prévenu. Appelez les secours.",
+            ...sosNotice(lang, notified),
             status: 'PENDING',
           },
         });

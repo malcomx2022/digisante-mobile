@@ -9,6 +9,8 @@ import { Loading } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { get } from '@/lib/api/client';
 import { useApi } from '@/lib/api/useApi';
+import { usersApi } from '@/lib/api/users';
+import { greetingName } from '@/lib/greeting';
 import { formatDateTime } from '@/i18n/format';
 
 interface Appointment {
@@ -24,6 +26,8 @@ export default function PatientDashboard() {
   const { user } = useAuth();
   // La liste arrive du plus lointain au plus proche : il faut la page large pour trouver le prochain.
   const { data, loading, error } = useApi<Appointment[]>(() => get('/appointments?pageSize=100'), []);
+  // Prénom du profil pour l'accueil (la session ne porte que le téléphone).
+  const me = useApi(() => usersApi.me(), []);
 
   // Prochain RDV : à venir (date future), statut actif, le plus proche d'abord.
   const now = Date.now();
@@ -56,7 +60,7 @@ export default function PatientDashboard() {
 
   return (
     <>
-      <PatientHeader title={t('home.hello', { name: user?.phone ?? '' })} />
+      <PatientHeader title={t('home.hello', { name: greetingName(me.data?.profile, user?.phone) })} />
 
       <main className="px-6 -mt-10 relative z-20 space-y-5 pb-6 lg:max-w-2xl lg:mx-auto lg:w-full">
         <CardPagne stitch className="p-5">
@@ -96,7 +100,7 @@ export default function PatientDashboard() {
             <Link
               key={q.key}
               href={q.href}
-              className={`card-pagne pagne-focus ${q.bg} ${q.rotate} p-3 text-center font-display font-bold text-[0.75rem] shadow-[3px_3px_0_rgba(0,0,0,.08)]`}
+              className={`card-pagne pagne-focus ${q.bg} ${q.rotate} p-3 text-center font-display font-bold text-[0.75rem] hyphens-auto break-words shadow-[3px_3px_0_rgba(0,0,0,.08)]`}
             >
               {t(q.key)}
             </Link>

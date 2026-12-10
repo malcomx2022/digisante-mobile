@@ -1,0 +1,72 @@
+# Recherche et correction de défauts — 10 décembre 2026
+
+Branche `claude/kind-volta-pfhiqt`, depuis main `57fd005`. Demande : chercher les défauts, les corriger avec des
+tests unitaires et d'intégration, et fournir des captures d'écran.
+
+## 1. Méthode
+
+- Constats laissés ouverts par `docs/REVUE_Ecrans_2026-12-08.md` §9.3, puis lecture ciblée du code (notifications,
+  orientations).
+- Parcours réel de 51 écrans (patient, médecin, pharmacie, laboratoire, diaspora), en français et en anglais. Le
+  parcours se fait dans Chromium, sur la pile complète : web compilé, API, PostgreSQL 16 et Redis locaux. Pour chaque
+  écran, le script relève les erreurs console, les exceptions, les réponses d'API en erreur et les clés i18n brutes,
+  puis prend une capture.
+- Chaque correction est accompagnée d'un test qui échoue sur l'ancien code et réussit après correction.
+
+Aucune source figée par la campagne `L9-2026-12-08B` n'est modifiée, aucune clé i18n n'est ajoutée, il n'y a aucune
+migration et la logique de paiement §5 n'est pas touchée.
+
+## 2. Défauts corrigés
+
+| # | Défaut | Conséquence | Correction | Preuve |
+|---|---|---|---|---|
+| 1 | Avis de laboratoire (résultat prêt, valeur critique au prescripteur, interprétation) et accusé SOS **stockés en français en dur**, quelle que soit la langue du destinataire (§4 ; relevé non traité en §9.3 de la revue du 08/12) | le centre de notifications affiche le texte stocké : un patient ou un médecin anglophone lisait du français, y compris l'accusé d'une alerte d'urgence | gabarits `labNotice` / `sosNotice` dans `notifications.templates.ts`, sur le modèle de `dispenseNotice` ; FR/EN, FON/YOR en repli FR (aucun texte inventé) | `notifications.templates.test.ts` (unitaire) ; `notifications.lang.test.ts` (intégration, 3 tests rouges avant correction) |
+| 2 | Au **rechargement d'une page**, l'app s'affiche sur le profil en cache pendant que le refresh est en vol ; chaque appel partait sans jeton, recevait **401**, puis était rejoué | deux allers-retours par appel (2G rurale) et une rafale de 401 côté serveur ; le parcours en a relevé sur tous les écrans du patient | `withAuthRetry` (`lib/api/client.ts`) attend le refresh **déjà lancé** (jamais un nouveau) avant d'émettre ; refresh refusé ⇒ session fermée sans second refresh | `client.test.ts` (3 tests, le premier rouge avant correction) ; e2e `screen-defects` : aucun 401 hors `/auth/*` après rechargement |
+| 3 | Orientation médecin→médecin vers un compte **non vérifié, suspendu ou effacé** acceptée | le destinataire reçoit le nom du patient et le motif clinique (§4) : un compte médecin auto-inscrit pouvait en recevoir | destinataire filtré comme dans l'annuaire (vérifié, actif, non effacé), 404 sinon | `referrals.recipient.test.ts` (3 cas rouges avant correction) |
+| 4 | Réponse à une orientation : « lire puis écrire » le statut | deux réponses concurrentes (terminer / annuler) réussissaient toutes deux ; un état terminal était réécrit | transition conditionnelle `updateMany` gardée par l'état d'origine (même règle que RDV, KYC, paiements) | même fichier : 4 réponses concurrentes ⇒ une seule réussit (rouge avant correction) |
+| 5 | Orientation, notification et audit `REFERRAL_CREATE` écrits hors transaction | une orientation pouvait exister sans sa trace d'audit ni sa notification | les trois écritures dans une transaction (`writeAuditWithin`) | même fichier : audit présent, sans le motif clinique |
+| 6 | Accueil patient : « Bonjour, +229… » | l'utilisateur était salué par son **numéro de téléphone**, la session ne portant pas le prénom | l'accueil lit le prénom par `GET /users/me` (déjà existant) ; le numéro ne reste qu'un repli hors ligne (`lib/greeting.ts`) | `greeting.test.ts` ; e2e `screen-defects` |
+| 7 | Tuile « Téléconsultation » / « Teleconsultation » rognée sur mobile | mot long sans coupure, coupé par le coin découpé de la carte | `hyphens-auto break-words` sur les tuiles | e2e : aucune tuile ne déborde |
+| 8 | En-tête médecin : « Dr » seul | aucun nom affiché | `doctorTitle` : « Dr Prénom Nom » depuis le profil | `greeting.test.ts` ; e2e |
+| 9 | Badge « PRO » lu « PRC » (et tous les badges) | sur un badge d'environ 16 px de haut, le coin coupé de 18 px traversait tout le bord droit et rognait la dernière lettre | marge droite de 18 px dans `Badge` ; le motif `patterns.css` reste intact | e2e : géométrie du texte contrôlée contre la diagonale du coin |
+| 10 | Rappels de **rendez-vous** et de **traitement** : « lire la ligne non rappelée puis écrire » sans condition | deux générations qui se chevauchent (cron relancé, deux workers PM2) envoyaient chacune le rappel : mesuré 4 rappels identiques par RDV et par prise pour 4 générations simultanées | transition conditionnelle (`updateMany` sur `reminderSentAt` / `lastGeneratedOn`) avant la notification, dans une transaction, comme les rappels PEV/CPN ; le RDV doit être encore `CONFIRMED` | `reminders.concurrency.test.ts` (2 tests rouges avant correction) ; captures `avant/apres-rappels-doubles-FR.png` |
+| 11 | Signalement ASC vers un médecin **vérifié mais suspendu ou effacé** accepté | la fiche opérationnelle du bénéficiaire (nom, village, message) partait vers un compte fermé | même filtre que l'annuaire et les orientations (compte actif, non effacé), 404 sinon | `asc.test.ts` (1 test rouge avant correction) |
+
+Ajustement de test : `e2e/auth-session-race.spec.ts` simule toute l'API. L'accueil appelle désormais aussi
+`/users/me` ; la route est simulée comme `/appointments`. L'appel est autorisé et renvoie un profil vide ; l'accueil
+retombe alors sur le numéro, comme le test l'attend déjà.
+
+## 3. Captures (`docs/revue/defauts-2026-12-10/`)
+
+| Fichier | Contenu |
+|---|---|
+| `avant-accueil-patient-FR.png` | avant : « Bonjour, +229… », tuile « Téléconsultation » coupée |
+| `apres-accueil-patient-FR.png` | après : « Bonjour, Awa », tuile coupée proprement (« Téléconsulta-tion ») |
+| `avant-accueil-medecin-EN.png` | avant : « Dr » seul, badge « PRC » |
+| `apres-accueil-medecin-FR.png` | après : « Dr Kofi Mensah », badge « PRO » entier |
+| `apres-badge-pro.png` | badge seul, après |
+| `apres-notification-sos-EN.png` | après : accusé SOS stocké en anglais pour un compte anglophone |
+| `avant-rappels-doubles-FR.png` | avant : 4 générations simultanées ⇒ 4 rappels de traitement et 4 rappels de RDV identiques |
+| `apres-rappels-doubles-FR.png` | après : un rappel de chaque |
+
+## 4. Preuves
+
+| Contrôle | Résultat |
+|---|---|
+| Tests API (PostgreSQL 16, Redis locaux) | 863 réussis, 105 fichiers (852 avant) |
+| Tests web | 178 réussis, 23 fichiers (170 avant) |
+| e2e Playwright (pile réelle, Chromium) | 41 réussis (39 avant + 2) |
+| Typecheck et lint, API et web | 0 erreur ; 2 avertissements de lint préexistants dans `laboratory.service.ts` |
+| `validation:campaign:check` | vert, campagne `L9-2026-12-08B` inchangée |
+| `metrics:check` | vert après mise à jour des compteurs (981 tests déclarés : 814 API + 167 web, 38 e2e) |
+
+## 5. Relevés non corrigés
+
+- `/pro/education` et l'accueil médecin appellent la file de relecture et reçoivent 403 pour un médecin non vérifié.
+  C'est voulu (« pas concerné »), mais l'appel reste visible dans la console.
+- `GET /kyc/me` renvoie 404 tant qu'aucun dossier n'existe : c'est l'état attendu d'un compte neuf.
+- Les avis de laboratoire et l'accusé SOS restent en repli FR pour FON/YOR. Les textes FON/YOR demandent une relecture
+  native (jamais de traduction automatique).
+- Relecture médicale d'un contenu éducatif (`education.service.ts`) : même motif « lire puis écrire » ; fichier figé par la
+  campagne L9 active, non modifié. À traiter à l'ouverture d'une nouvelle campagne.
+- Limites : aucun écran ouvert sur appareil réel ; la candidate déclarée en L10 sera périmée par la fusion de ce lot.
