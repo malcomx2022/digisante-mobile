@@ -12,6 +12,7 @@ import { badRequest, forbidden, notFound } from '@/lib/errors.js';
 import { authorizedLaboratory } from '@/lib/laboratory-access.js';
 import { assertCareRelationship } from '@/lib/care.js';
 import { detectCriticalValues } from './laboratory.rules.js';
+import { labNotice } from '@/modules/notifications/notifications.templates.js';
 
 /** Champs scellés d'un résultat tels que stockés (revue R3, 29/11/2026). */
 interface StoredResult {
@@ -82,7 +83,7 @@ export async function submitResult(
   const { result } = await app.prisma.$transaction(async (tx) => {
     const lab = await authorizedLaboratory(tx, labUserId);
     const order = await tx.labOrder.findUnique({ where: { id: orderId },
-      include: { prescribedBy: { select: { userId: true } }, patient: { select: { userId: true } } } });
+      include: { prescribedBy: { select: { userId: true, user: { select: { lang: true } } } }, patient: { select: { userId: true, user: { select: { lang: true } } } } } });
     if (!order) throw notFound('Demande d’analyse introuvable');
     if (order.labId !== lab.id) throw forbidden('Demande non prise en charge par ce laboratoire');
     // Compare-and-set avant résultat : un seul effet, même en concurrence.
@@ -104,8 +105,7 @@ export async function submitResult(
         recipientId: order.patient.userId,
         type: 'LAB_RESULT',
         channel: 'IN_APP',
-        title: 'Résultat d’analyse disponible',
-        body: 'Votre résultat de laboratoire est prêt.',
+        ...labNotice(order.patient.user.lang, 'READY'),
         status: 'PENDING',
       },
     });
@@ -117,8 +117,7 @@ export async function submitResult(
           recipientId: order.prescribedBy.userId,
           type: 'LAB_RESULT' as const,
           channel,
-          title: 'Résultat de laboratoire CRITIQUE',
-          body: `Valeurs critiques : ${critical.map((c) => `${c.key} ${c.reason}`).join(', ')}`,
+          ...labNotice(order.prescribedBy.user.lang, 'CRITICAL', critical.map((c) => `${c.key} ${c.reason}`).join(', ')),
           status: 'PENDING' as const,
         })),
       });
@@ -261,7 +260,7 @@ export async function interpretResult(
   const doctorId = await doctorIdOf(app, doctorUserId);
   const order = await app.prisma.labOrder.findUnique({
     where: { id: orderId },
-    include: { result: { select: { id: true } }, patient: { select: { userId: true } } },
+    include: { result: { select: { id: true } }, patient: { select: { userId: true, user: { select: { lang: true } } } } },
   });
   if (!order) throw notFound('Demande d’analyse introuvable');
   if (order.prescribedById !== doctorId) throw forbidden('Analyse non prescrite par ce médecin');
@@ -282,8 +281,7 @@ export async function interpretResult(
       recipientId: order.patient.userId,
       type: 'LAB_RESULT',
       channel: 'IN_APP',
-      title: 'Résultat interprété',
-      body: 'Votre médecin a commenté votre résultat d’analyse.',
+      ...labNotice(order.patient.user.lang, 'INTERPRETED'),
       status: 'PENDING',
     },
   });
