@@ -8,11 +8,11 @@
   "enums": 32,
   "migrations": 39,
   "apiTestFiles": 106,
-  "webTestFiles": 24,
+  "webTestFiles": 25,
   "e2eSpecFiles": 14,
   "smokeTestFiles": 6,
-  "apiTests": 821,
-  "webTests": 170,
-  "e2eTests": 40,
-  "unitTests": 991
+  "apiTests": 825,
+  "webTests": 173,
+  "e2eTests": 42,
+  "unitTests": 998
 }

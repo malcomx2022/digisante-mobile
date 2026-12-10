@@ -96,18 +96,24 @@ export async function logIntake(
     });
     if (!item) throw notFound('Médicament introuvable dans vos traitements');
 
-    const dayStart = startOfDay(new Date());
-    const existing = await app.prisma.medicationIntake.findFirst({
-      where: { patientId, itemId: item.id, takenAt: { gte: dayStart } },
-      select: { id: true },
-    });
-    if (existing) return { id: existing.id, alreadyTaken: true };
+    // Une prise par médicament et par jour, même sous double appui ou deux
+    // workers : la lecture et la création sont sérialisées par un verrou
+    // transactionnel propre au couple patient + ligne d'ordonnance.
+    return app.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'intake:' + patientId + ':' + item.id}, 0))`;
+      const dayStart = startOfDay(new Date());
+      const existing = await tx.medicationIntake.findFirst({
+        where: { patientId, itemId: item.id, takenAt: { gte: dayStart } },
+        select: { id: true },
+      });
+      if (existing) return { id: existing.id, alreadyTaken: true };
 
-    const created = await app.prisma.medicationIntake.create({
-      data: { patientId, itemId: item.id, medicationName: item.medicationName },
-      select: { id: true, takenAt: true },
+      const created = await tx.medicationIntake.create({
+        data: { patientId, itemId: item.id, medicationName: item.medicationName },
+        select: { id: true, takenAt: true },
+      });
+      return { ...created, alreadyTaken: false };
     });
-    return { ...created, alreadyTaken: false };
   }
 
   const created = await app.prisma.medicationIntake.create({

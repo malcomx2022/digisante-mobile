@@ -266,24 +266,28 @@ export async function interpretResult(
   if (order.prescribedById !== doctorId) throw forbidden('Analyse non prescrite par ce médecin');
   if (!order.result) throw badRequest('Aucun résultat à interpréter');
 
-  const updated = await app.prisma.labResult.update({
-    where: { id: order.result.id },
-    data: (() => {
-      const sealed = sealSensitiveText(interpretation);
-      return { interpretation: sealed.plain, encryptedInterpretation: sealed.encrypted, interpretedById: doctorId, interpretedAt: new Date() };
-    })(),
-    select: { id: true, interpretedAt: true },
-  });
-
-  // Notifie le patient que son médecin a interprété le résultat.
-  await app.prisma.notification.create({
-    data: {
-      recipientId: order.patient.userId,
-      type: 'LAB_RESULT',
-      channel: 'IN_APP',
-      ...labNotice(order.patient.user.lang, 'INTERPRETED'),
-      status: 'PENDING',
-    },
+  // Interprétation et avis au patient dans UNE transaction : jamais d'avis sans
+  // interprétation enregistrée, ni l'inverse.
+  const updated = await app.prisma.$transaction(async (tx) => {
+    const saved = await tx.labResult.update({
+      where: { id: order.result!.id },
+      data: (() => {
+        const sealed = sealSensitiveText(interpretation);
+        return { interpretation: sealed.plain, encryptedInterpretation: sealed.encrypted, interpretedById: doctorId, interpretedAt: new Date() };
+      })(),
+      select: { id: true, interpretedAt: true },
+    });
+    // Notifie le patient que son médecin a interprété le résultat.
+    await tx.notification.create({
+      data: {
+        recipientId: order.patient.userId,
+        type: 'LAB_RESULT',
+        channel: 'IN_APP',
+        ...labNotice(order.patient.user.lang, 'INTERPRETED'),
+        status: 'PENDING',
+      },
+    });
+    return saved;
   });
 
   // Réponse en clair au seul auteur (la base ne garde que le texte scellé).

@@ -93,3 +93,38 @@ test('ASC mobile : le champ téléphone ne déborde pas de sa carte', async ({ p
   expect(overflow).toBeLessThanOrEqual(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test('diaspora : le solde du portefeuille est lisible (pas de texte blanc sur fond blanc)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await registerAndLogin(page, { role: 'Diaspora', firstName: 'Kossi', lastName: 'Solde' });
+  for (const route of ['/diaspora', '/diaspora/wallet']) {
+    await page.goto(route);
+    const label = page.getByText('Solde', { exact: true });
+    await expect(label).toBeVisible();
+    const colors = await label.evaluate((node) => {
+      let card: Element | null = node;
+      while (card && !card.classList.contains('card-pagne')) card = card.parentElement;
+      return { text: getComputedStyle(node).color, background: getComputedStyle(card!).backgroundColor };
+    });
+    expect(colors.background, route).not.toBe('rgb(255, 255, 255)');
+    expect(colors.text, route).not.toBe(colors.background);
+    await expect(page.getByText(/XOF/).first()).toBeVisible();
+  }
+
+  // Barre du bas : les icônes restent alignées malgré « Mon portefeuille » sur deux lignes.
+  const icons = page.locator('nav a:not([aria-label]) svg');
+  const tops = await icons.evaluateAll((nodes) => nodes.map((n) => Math.round(n.getBoundingClientRect().top)));
+  expect(new Set(tops).size, `${tops}`).toBe(1);
+});
+
+test('pharmacie mobile : les actions de l’en-tête restent dans l’écran', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await registerAndLogin(page, { role: 'Pharmacie', firstName: 'Officine', lastName: 'Ecran' });
+  await page.goto('/pharmacie');
+  for (const name of [/historique/i, /profil/i]) {
+    const link = page.getByRole('link', { name }).first();
+    await expect(link).toBeVisible();
+    const box = await link.boundingBox();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390 - 16);
+  }
+});

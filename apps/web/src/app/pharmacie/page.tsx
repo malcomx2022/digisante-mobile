@@ -94,19 +94,20 @@ export default function PharmaciePage() {
           </div>
         </div>
       )}
-      <div className="px-6 pt-2 pb-4 flex items-start justify-between gap-2 lg:max-w-2xl lg:mx-auto lg:w-full">
+      <div className="px-6 pt-2 pb-4 flex flex-wrap items-start justify-between gap-x-2 gap-y-3 lg:max-w-2xl lg:mx-auto lg:w-full">
         <div>
           <h1 className="font-display font-extrabold text-2xl">{t('pharmacie.title')}</h1>
           <p className="text-[0.75rem] text-white/80">{t('pharmacie.scan')}</p>
         </div>
-        <div className="flex items-center gap-2">
+        {/* Les actions passent sous le titre plutôt que de sortir de l'écran (mobile). */}
+        <div className="flex flex-wrap items-center gap-2">
           <Link href="/pharmacie/notifications" aria-label={t('notifications.title')} className="card-pagne pagne-focus bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold">
             <span aria-hidden>🔔</span>
           </Link>
-          <Link href="/pharmacie/history" className="card-pagne pagne-focus bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold">
+          <Link href="/pharmacie/history" className="card-pagne pagne-focus whitespace-nowrap bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold">
             {t('pharmacie.history')}
           </Link>
-          <Link href="/pharmacie/profile" className="card-pagne pagne-focus bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold">
+          <Link href="/pharmacie/profile" className="card-pagne pagne-focus whitespace-nowrap bg-white/15 border border-white/20 px-3 py-1.5 text-[0.75rem] font-display font-bold">
             {t('profile.title')}
           </Link>
         </div>

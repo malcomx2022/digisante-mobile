@@ -2,7 +2,7 @@
 import { Prisma } from '@prisma/client';
 import type { FastifyInstance } from 'fastify';
 
-import { badRequest, forbidden, notFound } from '@/lib/errors.js';
+import { badRequest, conflict, forbidden, notFound } from '@/lib/errors.js';
 import { localize } from '@/modules/notifications/notifications.templates.js';
 import { createMeetingToken, createRoom, deleteRoom, ejectParticipants, ROOM_TTL_SECONDS, uniqueRoomName } from '@/services/daily.js';
 import { nextMode } from './consultations.rules.js';
@@ -152,6 +152,32 @@ export async function end(
   // de soignant (médecin vérifié + consentement actif, contenu chiffré, auteur
   // serveur, §4/L1). Sans partage du patient : 403 et la consultation reste
   // ouverte, pour que le texte ne soit jamais perdu en silence.
+  // Une seule clôture à la fois par consultation : sans ce verrou, un double
+  // appui sur « Terminer » écrivait deux comptes rendus identiques au DMP avant
+  // que la transition conditionnelle ne refuse le second. Le perdant reçoit 409.
+  const lockKey = `consult-end:${consultationId}`;
+  const locked = await app.redis.set(lockKey, '1', 'EX', CLOSE_LOCK_SECONDS, 'NX');
+  if (locked !== 'OK') throw conflict('Clôture déjà en cours');
+  try {
+    return await closeConsultation(app, consult, consultationId, report);
+  } finally {
+    await app.redis.del(lockKey).catch(() => undefined);
+  }
+}
+
+/** Durée maximale du verrou de clôture (filet si le processus meurt en cours). */
+const CLOSE_LOCK_SECONDS = 60;
+
+async function closeConsultation(
+  app: FastifyInstance,
+  consult: Awaited<ReturnType<typeof loadConsultation>>,
+  consultationId: string,
+  report?: { text: string; ip?: string | null },
+) {
+  const doctorUserId = consult.appointment.doctor.userId;
+  // Relu SOUS le verrou : une clôture terminée juste avant l'a peut-être déjà close.
+  const current = await app.prisma.consultation.findUnique({ where: { id: consultationId }, select: { status: true } });
+  if (current?.status !== 'ACTIVE') throw badRequest('La consultation n’est pas active');
   if (report) {
     await createRecord(
       app,
