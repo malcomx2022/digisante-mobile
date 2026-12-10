@@ -1,7 +1,7 @@
 // Tests d'intégration Santé maternelle (grossesse + CPN + rappels). CI (DB+Redis).
 import { ANC_SCHEDULE } from '@digisante/shared';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const HAS_INFRA = Boolean(process.env.DATABASE_URL && process.env.REDIS_URL);
 const PHONE = '+2290195600001';
@@ -106,5 +106,31 @@ describe.skipIf(!HAS_INFRA)('Santé maternelle (intégration)', () => {
     expect(active.json()).toBeNull();
     const restart = await app.inject({ method: 'POST', url: '/api/v1/maternity', headers: auth(token), payload: { lmpDate: daysAgo(60) } });
     expect(restart.statusCode).toBe(201);
+  });
+  it('double appui « fin de suivi » : une seule clôture, la date n’est pas réécrite', async () => {
+    const before = await app.prisma.pregnancy.findFirst({ where: { patient: { user: { phone: PHONE } }, endedAt: null }, select: { id: true } });
+    expect(before).toBeTruthy();
+    // Barrière : les trois lectures de la grossesse active se font avant toute écriture.
+    const original = app.prisma.pregnancy.findFirst.bind(app.prisma.pregnancy);
+    let waiting = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const spy = vi.spyOn(app.prisma.pregnancy, 'findFirst').mockImplementation((async (args: Parameters<typeof original>[0]) => {
+      const row = await original(args);
+      if (++waiting === 3) release();
+      await gate;
+      return row;
+    }) as unknown as typeof original);
+    const results = await Promise.all([0, 1, 2].map(() => app.inject({ method: 'POST', url: '/api/v1/maternity/end', headers: auth(token) })));
+    spy.mockRestore();
+    const codes = results.map((r) => r.statusCode).sort();
+    expect(codes).toEqual([200, 404, 404]);
+  });
+
+  it('double appui « commencer le suivi » : une seule grossesse active', async () => {
+    const results = await Promise.all([0, 1, 2].map(() => app.inject({ method: 'POST', url: '/api/v1/maternity', headers: auth(token), payload: { lmpDate: daysAgo(40) } })));
+    expect(results.filter((r) => r.statusCode === 201)).toHaveLength(1);
+    const active = await app.prisma.pregnancy.count({ where: { patient: { user: { phone: PHONE } }, endedAt: null } });
+    expect(active).toBe(1);
   });
 });

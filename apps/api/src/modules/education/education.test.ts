@@ -1,7 +1,7 @@
 // Tests d'intégration Éducation + Admin (via app.inject). Si DB+Redis (CI).
 import { ADMIN_PRESETS } from '@digisante/shared';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const HAS_INFRA = Boolean(process.env.DATABASE_URL && process.env.REDIS_URL);
 const PHONES = ['+2290191000001', '+2290191000002', '+2290191000003', '+2290191000004'];
@@ -145,6 +145,34 @@ describe.skipIf(!HAS_INFRA)('Éducation & Admin (intégration)', () => {
     expect(rejected.json().status).toBe('DRAFT');
     const queue = await app.inject({ method: 'GET', url: '/api/v1/education/review-queue?pageSize=100', headers: auth(doctorToken) });
     expect(queue.json().data.some((c: { id: string }) => c.id === id)).toBe(false);
+  });
+
+  it('Éducation : « valider » et « renvoyer » simultanés → une seule relecture appliquée', async () => {
+    const create = await app.inject({ method: 'POST', url: '/api/v1/education', headers: auth(adminToken), payload: { title: 'Relecture concurrente', body: 'Lavez-vous les mains.', category: 'PREVENTION' } });
+    const id = create.json().id as string;
+    createdContentIds.push(id);
+    await app.inject({ method: 'POST', url: `/api/v1/education/${id}/submit-review`, headers: auth(adminToken) });
+    // Barrière : les deux lectures du contenu (encore en relecture) précèdent toute écriture.
+    const original = app.prisma.healthContent.findUnique.bind(app.prisma.healthContent);
+    let waiting = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const spy = vi.spyOn(app.prisma.healthContent, 'findUnique').mockImplementation((async (args: Parameters<typeof original>[0]) => {
+      const row = await original(args);
+      if (waiting < 2 && ++waiting === 2) release();
+      await gate;
+      return row;
+    }) as unknown as typeof original);
+    const [approve, reject] = await Promise.all([
+      app.inject({ method: 'POST', url: `/api/v1/education/${id}/medical-review`, headers: auth(doctorToken), payload: { approve: true } }),
+      app.inject({ method: 'POST', url: `/api/v1/education/${id}/medical-review`, headers: auth(doctorToken), payload: { approve: false } }),
+    ]);
+    spy.mockRestore();
+    const codes = [approve.statusCode, reject.statusCode].sort();
+    expect(codes).toEqual([200, 400]);
+    const winner = approve.statusCode === 200 ? 'TRANSLATION' : 'DRAFT';
+    const stored = await app.prisma.healthContent.findUnique({ where: { id }, select: { status: true } });
+    expect(stored?.status).toBe(winner);
   });
 
   it('Admin : métriques + suspension d’un utilisateur (audit USER_SUSPEND)', async () => {

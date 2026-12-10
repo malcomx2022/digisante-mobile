@@ -7,7 +7,7 @@ import { buildWebhookSignatureHeader } from '@/services/fedapay.js';
 import { fedapayWebhookBody } from '@/test/fedapay-fixture.js';
 
 const HAS_INFRA = Boolean(process.env.DATABASE_URL && process.env.REDIS_URL);
-const PHONES = ['+2290188000001', '+2290188000002', '+2290188000003'];
+const PHONES = ['+2290188000001', '+2290188000002', '+2290188000003', '+2290188000004'];
 const WHSEC = 'whsec_journeys';
 
 describe.skipIf(!HAS_INFRA)('Parcours de bout en bout (intégration)', () => {
@@ -91,6 +91,36 @@ describe.skipIf(!HAS_INFRA)('Parcours de bout en bout (intégration)', () => {
 
     const mine = await app.inject({ method: 'GET', url: '/api/v1/prescriptions', headers: auth(patientToken) });
     expect(mine.json()[0].status).toBe('FULLY_DISPENSED');
+  });
+
+  it('Ordonnance : une consultation d’un autre patient ne peut pas être rattachée (404, rien créé)', async () => {
+    const other = await app.prisma.user.create({
+      data: { phone: PHONES[3], role: 'PATIENT', status: 'ACTIVE', lang: 'FR', profile: { create: { firstName: 'Autre', lastName: 'P' } }, patient: { create: { allergies: [] } } },
+      include: { patient: true },
+    });
+    const appt = await app.prisma.appointment.create({ data: { patientId: other.patient!.id, doctorId: doctorRecordId, type: 'TELECONSULTATION', status: 'COMPLETED', scheduledAt: new Date() } });
+    const foreign = await app.prisma.consultation.create({ data: { appointmentId: appt.id, mode: 'CHAT', status: 'COMPLETED' } });
+    const before = await app.prisma.prescription.count({ where: { patientId } });
+    const validUntil = new Date(Date.now() + 30 * 24 * 3600_000).toISOString();
+    const res = await app.inject({ method: 'POST', url: '/api/v1/prescriptions', headers: auth(doctorToken), payload: { patientId, consultationId: foreign.id, validUntil, items: [{ medicationName: 'Amoxicilline', dosage: '500mg', frequency: '2x/j', duration: '7j' }] } });
+    expect(res.statusCode).toBe(404);
+    expect(await app.prisma.prescription.count({ where: { patientId } })).toBe(before);
+  });
+
+  it('Ordonnance : un échec de signature n’en laisse aucune sans QR', async () => {
+    // Middleware Prisma (s'applique aussi dans une transaction) : la pose du QR échoue.
+    let failSigning = true;
+    app.prisma.$use(async (params, next) => {
+      if (failSigning && params.model === 'Prescription' && params.action === 'update') throw new Error('signature indisponible');
+      return next(params);
+    });
+    const before = await app.prisma.prescription.count({ where: { patientId } });
+    const validUntil = new Date(Date.now() + 30 * 24 * 3600_000).toISOString();
+    const res = await app.inject({ method: 'POST', url: '/api/v1/prescriptions', headers: auth(doctorToken), payload: { patientId, validUntil, items: [{ medicationName: 'Ibuprofène', dosage: '400mg', frequency: '3x/j', duration: '3j' }] } });
+    failSigning = false;
+    expect(res.statusCode).toBe(500);
+    expect(await app.prisma.prescription.count({ where: { patientId } })).toBe(before);
+    expect(await app.prisma.prescription.count({ where: { patientId, qrCode: null } })).toBe(0);
   });
 
   it('Chaîne 3 : recharge wallet (webhook) → paiement de consultation par portefeuille → solde', async () => {
