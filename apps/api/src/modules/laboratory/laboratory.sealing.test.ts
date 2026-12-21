@@ -57,6 +57,16 @@ describe.skipIf(!HAS_INFRA)('Résultats de laboratoire scellés au repos (R3)', 
     delete process.env.HEALTH_ENCRYPTION_KEY;
   });
 
+  it('refuse une valeur qui n’est ni un nombre ni un texte (objet, tableau, booléen)', async () => {
+    // Un objet `{ value, unit }` était accepté : illisible à l'écran (« [object Object] ») et
+    // ignoré par la détection des valeurs critiques (0,3 g/L de glycémie sans alerte).
+    for (const values of [{ Glycémie: { value: 0.3, unit: 'g/L' } }, { Glycémie: [0.3] }, { Glycémie: true }, { Glycémie: '' }]) {
+      const res = await app.inject({ method: 'POST', url: `/api/v1/lab/orders/${orderId}/result`, headers: auth(labToken), payload: { values } });
+      expect(res.statusCode).toBe(422);
+    }
+    expect(await app.prisma.labResult.count({ where: { labOrderId: orderId } })).toBe(0);
+  });
+
   it('les valeurs publiées sont stockées chiffrées, jamais en clair', async () => {
     const res = await app.inject({ method: 'POST', url: `/api/v1/lab/orders/${orderId}/result`, headers: auth(labToken), payload: { values: { Glycémie: 0.3 } } });
     expect(res.statusCode).toBe(201);

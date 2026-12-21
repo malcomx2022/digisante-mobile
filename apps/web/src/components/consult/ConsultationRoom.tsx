@@ -252,7 +252,7 @@ export function ConsultationRoom({
         <button type="button" onClick={() => leave(chatPath)} className="bg-indigo-600 text-white font-display font-bold card-pagne px-4 py-3 text-[0.8125rem] pagne-focus">
           {t('teleconsult.open_chat')}
         </button>
-        {onEnd && (
+        {onEnd && consultationId && (
           <button
             type="button"
             onClick={onEnd}

@@ -15,8 +15,13 @@ const orderSchema = z.object({
   scheduledAt: z.coerce.date().optional(),
 });
 
+// Une valeur de résultat est un NOMBRE ou un TEXTE court, comme l'écran du laboratoire les
+// envoie. Un objet ou un tableau (`{ value, unit }`) était accepté : les écrans patient et
+// médecin affichaient « [object Object] » et la détection des valeurs critiques l'ignorait
+// en silence (aucune alerte pour une valeur pourtant hors plage).
+const resultValue = z.union([z.number(), z.string().trim().min(1).max(200)]);
 const resultSchema = z.object({
-  values: z.record(z.string(), z.unknown()),
+  values: z.record(z.string().trim().min(1).max(120), resultValue),
   reportUrl: z.string().url().optional(),
 });
 

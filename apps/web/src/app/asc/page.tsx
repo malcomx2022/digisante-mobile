@@ -74,7 +74,8 @@ export default function AscRosterPage() {
           <Nkyinkyim className="my-2" />
           <div className="space-y-2">
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('asc.name_ph')} aria-label={t('asc.name_ph')} className="w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-sante-600" />
-            <div className="flex gap-2">
+            {/* Empilés sur mobile : en demi-largeur, « Téléphone (optionnel) » était tronqué. */}
+            <div className="flex flex-col sm:flex-row gap-2">
               <input value={village} onChange={(e) => setVillage(e.target.value)} placeholder={t('asc.village_ph')} aria-label={t('asc.village_ph')} className="flex-1 min-w-0 bg-white card-pagne border border-stone-300 px-3 py-2 text-base focus:outline-none focus:border-sante-600" />
               <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder={t('asc.phone_ph')} aria-label={t('asc.phone_ph')} className="flex-1 min-w-0 bg-white card-pagne border border-stone-300 px-3 py-2 text-base focus:outline-none focus:border-sante-600" />
             </div>
