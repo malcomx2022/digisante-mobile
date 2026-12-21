@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "sourceSnapshotSha256": "cd0e86fb71229efaef3e897b7b95e3ad1944a8026ef84a965ad51783936b42cf",
+  "sourceSnapshotSha256": "b3e22a55cf9b924f786203457ecd87f87979af321187d37dceb7ff5d34bfe14c",
   "artifacts": {
-    "snapshot.json": "e06eefe16430b2ef5d85ab491c87d33867cc95be8d478f30af315b89d8a8f97a",
-    "messages.fon.csv": "aef7b5b6e58944e816795740b21121a19093f4e1a01f75b61c72967cbb1bd3e4",
+    "snapshot.json": "7f2f9815d675fba32c895c813621d5bda231420a0921e931906893c09c343174",
+    "messages.fon.csv": "fdf376deac44a368d0be4017af9f463a60b7138029c7c460700e62a1f612a3e6",
     "phrasebook.fon.csv": "a1e9aa7758154193a268c65ca3139e8c8d5daaeb4ab8fff393082048ecb0bcc7",
-    "messages.yor.csv": "6e70e68ca243ee109db9dacd25c1474831f3b8d2c07ddba47103f30fe0ffb614",
+    "messages.yor.csv": "571cf1af31fbdca228cf41ad426e61121623955a6659abb9ea79fc4eeb44d866",
     "phrasebook.yor.csv": "666ba54f274b0d930634cf901874c359a2b9e2c31cdbc4052cb6055bee7571de"
   }
 }
