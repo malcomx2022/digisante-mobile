@@ -8,6 +8,7 @@ import { SpaceHeader } from '@/components/ui/SpaceHeader';
 import { ErrorState, SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { educationApi, type AdminContent, type ContentStatus, type Translation } from '@/lib/api/education';
+import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/useApi';
 import { cn } from '@/lib/cn';
 
@@ -33,6 +34,10 @@ export default function AdminEducation() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editing, setEditing] = useState<AdminContent | null>(null);
   const [publishing, setPublishing] = useState<AdminContent | null>(null);
+  // Correction du texte source (titre, contenu) d'un article existant.
+  const [fixing, setFixing] = useState<AdminContent | null>(null);
+  const [fixTitle, setFixTitle] = useState('');
+  const [fixBody, setFixBody] = useState('');
   const [page, setPage] = useState(1);
 
   const list = useApi(() => educationApi.manage(filter, page, PAGE_SIZE), [filter, page, tick]);
@@ -70,6 +75,28 @@ export default function AdminEducation() {
     }
   }
 
+  function openFix(c: AdminContent) {
+    setErr(null);
+    setFixTitle(c.title);
+    setFixBody(c.body);
+    setFixing(c);
+  }
+
+  async function saveFix() {
+    if (!fixing || busyId) return;
+    setErr(null);
+    setBusyId(fixing.id);
+    try {
+      await educationApi.update(fixing.id, { title: fixTitle.trim(), body: fixBody.trim() });
+      setFixing(null);
+      refresh();
+    } catch (e) {
+      setErr(apiErrorMessage(e, t('auth.error')));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const inputCls = 'w-full bg-white card-pagne border border-stone-300 px-3 py-2 text-base pagne-focus focus:outline-none focus:border-indigo-600';
 
   return (
@@ -91,7 +118,7 @@ export default function AdminEducation() {
               <Button variant="indigo" full onClick={create} disabled={busyId === 'new' || title.trim().length < 3 || !body.trim()}>
                 {t('edu.create')}
               </Button>
-              {err && !publishing && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{err}</p>}
+              {err && !publishing && !fixing && <p className="text-[0.75rem] text-sos-600 font-bold" role="alert">{err}</p>}
             </CardPagne>
           </div>
 
@@ -142,6 +169,12 @@ export default function AdminEducation() {
                     {c.status === 'PUBLISHED' && (
                       <span className="text-[0.6875rem] text-sante-700 font-bold"><span aria-hidden="true">✓ </span>{t('edu.published')}</span>
                     )}
+                    {/* Pas de correction pendant une relecture : le médecin validerait un texte qu'il n'a pas lu. */}
+                    {c.status !== 'MEDICAL_REVIEW' && (
+                      <Button variant="outline" className="text-[0.6875rem] px-2.5 py-1" onClick={() => openFix(c)} disabled={busyId === c.id}>
+                        {t('edu.edit')}
+                      </Button>
+                    )}
                   </div>
                 </CardPagne>
               ))}
@@ -175,6 +208,27 @@ export default function AdminEducation() {
         onCancel={() => { setPublishing(null); setErr(null); }}
       >
         {publishing && <p className="text-[0.875rem] text-stone-700 font-bold">{publishing.title}</p>}
+        {err && <p className="mt-2 text-[0.75rem] text-sos-600 font-bold" role="alert">{err}</p>}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={fixing !== null}
+        busy={busyId !== null}
+        title={t('edu.edit')}
+        confirmLabel={t('edu.save_tr')}
+        confirmDisabled={fixTitle.trim().length < 3 || !fixBody.trim() || (fixing !== null && fixTitle.trim() === fixing.title && fixBody.trim() === fixing.body)}
+        onConfirm={() => void saveFix()}
+        onCancel={() => { setFixing(null); setErr(null); }}
+      >
+        {fixing && (
+          <div className="space-y-2">
+            <input className={inputCls} maxLength={200} placeholder={t('edu.title_ph')} aria-label={t('edu.title_ph')} value={fixTitle} onChange={(e) => setFixTitle(e.target.value)} />
+            <textarea className={`${inputCls} h-40`} placeholder={t('edu.body_ph')} aria-label={t('edu.body_ph')} value={fixBody} onChange={(e) => setFixBody(e.target.value)} />
+            {fixing.status !== 'DRAFT' && (
+              <p className="text-[0.75rem] text-ocre-700 font-bold">{t('edu.edit_review_notice')}</p>
+            )}
+          </div>
+        )}
         {err && <p className="mt-2 text-[0.75rem] text-sos-600 font-bold" role="alert">{err}</p>}
       </ConfirmDialog>
 

@@ -46,6 +46,8 @@ async function main() {
     'admin:manage', 'users:read', 'users:write', 'kyc:review', 'ops:read',
     'finance:read', 'finance:write', 'support:write', 'otp:write',
     'webhooks:read', 'webhooks:replay', 'audit:read', 'audit:export', 'education:write',
+    // Sans ces trois scopes, l'admin de démo recevait 403 sur Veille sanitaire et Intégrations.
+    'campaigns:write', 'integrations:read', 'integrations:write',
   ];
   await prisma.adminProfile.upsert({
     where: { userId: adminUser.id },
@@ -612,11 +614,9 @@ async function main() {
     create: {
       id: 'seed-lab-result-1',
       labOrderId: 'seed-lab-done',
-      values: {
-        cholesterolTotal: { value: 2.1, unit: 'g/L', ref: '< 2.0' },
-        hdl: { value: 0.5, unit: 'g/L', ref: '> 0.4' },
-        ldl: { value: 1.4, unit: 'g/L', ref: '< 1.6' },
-      },
+      // Une valeur = un nombre ou un texte, comme l'écran du laboratoire les envoie (contrat
+      // de POST /lab/orders/:id/result) ; l'unité vit dans le nom de l'analyse.
+      values: { 'Cholestérol total (g/L)': 2.1, 'HDL (g/L)': 0.5, 'LDL (g/L)': 1.4 },
       // Interprétation par le médecin prescripteur (boucle fermée)
       interpretation: 'Cholestérol total légèrement élevé. Conseils diététiques.',
       interpretedById: doctor.id,

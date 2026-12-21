@@ -36,8 +36,8 @@ export default function AdminOps() {
 
         {data && (
           <>
-            {/* Infra */}
-            <section>
+            {/* Infra — premier bloc sans fond : retrait haut, sinon l'intertitre passe sous l'en-tête. */}
+            <section className="pt-12">
               <h2 className="font-display font-extrabold text-[0.875rem] text-stone-700 mb-2">{t('ops.infra')}</h2>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
                 <StatusPill label="Redis" up={data.infra.redis === 'up'} t={t} />

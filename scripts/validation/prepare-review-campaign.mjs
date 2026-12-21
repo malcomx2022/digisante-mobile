@@ -32,6 +32,8 @@ import { REFERENCES, CONSULTED_ON } from './review-references.mjs';
 // en attente, §5 autorisé par le porteur : deux clés de paiement ajoutées). Retours liés à 52e9bafa….
 // L9-2026-12-08B : kit archivé le 10 décembre 2026 avec son instantané (recherche de défauts : doubles
 // appuis sur des services figés, décision du porteur). Retours liés à 8f162397….
+// L9-2026-12-10 : kit archivé le 21 décembre 2026 avec son instantané (revue complète : correction
+// d'article, valeurs de laboratoire, textes FON retirés, seed ; décision du porteur). Retours liés à cd0e86fb….
 export const ARCHIVE_ROOT = resolve(ROOT, 'docs/validation/archive/L9-3e061d52-2026-11-07');
 export const ARCHIVE_ROOT_2026_11_15 = resolve(ROOT, 'docs/validation/archive/L9-8d0fd9c3-2026-11-16');
 export const ARCHIVE_ROOT_2026_11_16 = resolve(ROOT, 'docs/validation/archive/L9-470492e2-2026-11-17');
@@ -41,6 +43,7 @@ export const ARCHIVE_ROOT_2026_11_29 = resolve(ROOT, 'docs/validation/archive/L9
 export const ARCHIVE_ROOT_2026_12_06 = resolve(ROOT, 'docs/validation/archive/L9-fb9da2d1-2026-12-08');
 export const ARCHIVE_ROOT_2026_12_08 = resolve(ROOT, 'docs/validation/archive/L9-52e9bafa-2026-12-08');
 export const ARCHIVE_ROOT_2026_12_08B = resolve(ROOT, 'docs/validation/archive/L9-8f162397-2026-12-10');
+export const ARCHIVE_ROOT_2026_12_10 = resolve(ROOT, 'docs/validation/archive/L9-cd0e86fb-2026-12-21');
 export const CAMPAIGNS = [
   {
     id: 'L9-2026-10-14', status: 'archived',
@@ -106,10 +109,17 @@ export const CAMPAIGNS = [
   },
   {
     // Décision du porteur du 10/12/2026 (« ouvre une nouvelle campagne et continuer dans le sens des corrections »).
-    id: 'L9-2026-12-10', status: 'active',
+    id: 'L9-2026-12-10', status: 'archived',
     baseCommit: '8918b1856d5d912b9694ec209122192e5be51563', baseLabel: 'doubles appuis sur des services figés : grossesse, éducation, ordonnances (branche claude/kind-volta-pfhiqt)',
     snapshot: 'cd0e86fb71229efaef3e897b7b95e3ad1944a8026ef84a965ad51783936b42cf',
-    dir: resolve(ROOT, 'docs/validation/L9/campaign-2026-12-10'), referenceDossier: resolve(ROOT, 'docs/validation/L9/Dossier_Clinique_L9.docx'),
+    dir: resolve(ARCHIVE_ROOT_2026_12_10, 'campaign-2026-12-10'), referenceDossier: resolve(ARCHIVE_ROOT_2026_12_10, 'Dossier_Clinique_L9.docx'),
+  },
+  {
+    // Décision du porteur du 21/12/2026 (« Ouvrir L9-2026-12-21 » : revue complète, trois fonctions ajoutées).
+    id: 'L9-2026-12-21', status: 'active',
+    baseCommit: 'e7ee2b127eabcd3027e8a5c780622451e7afd0d4', baseLabel: 'revue complète : correction d’article, valeurs de laboratoire, textes FON retirés (branche claude/zen-darwin-n0gwd0)',
+    snapshot: 'b3e22a55cf9b924f786203457ecd87f87979af321187d37dceb7ff5d34bfe14c',
+    dir: resolve(ROOT, 'docs/validation/L9/campaign-2026-12-21'), referenceDossier: resolve(ROOT, 'docs/validation/L9/Dossier_Clinique_L9.docx'),
   },
 ];
 export const ACTIVE_CAMPAIGN = CAMPAIGNS.find((campaign) => campaign.status === 'active');

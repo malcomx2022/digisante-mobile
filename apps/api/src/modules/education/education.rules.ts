@@ -16,3 +16,16 @@ const FLOW: Record<ContentStatus, ContentStatus[]> = {
 export function canTransition(from: ContentStatus, to: ContentStatus): boolean {
   return FLOW[from]?.includes(to) ?? false;
 }
+
+/**
+ * État d'un contenu après correction de son texte source (titre ou corps), ou
+ * `null` si la correction est refusée.
+ * · Brouillon : corrigé sur place.
+ * · Relecture en cours : refusé — le médecin validerait un texte qu'il n'a pas lu.
+ * · Relu (TRANSLATION) ou publié : le texte validé n'existe plus, retour en
+ *   relecture médicale.
+ */
+export function statusAfterEdit(from: ContentStatus): ContentStatus | null {
+  if (from === 'MEDICAL_REVIEW') return null;
+  return from === 'DRAFT' ? 'DRAFT' : 'MEDICAL_REVIEW';
+}

@@ -9,6 +9,7 @@ import { useLocale } from '@/i18n/LocaleProvider';
 import { apiErrorMessage } from '@/lib/api/errors';
 import { labResultsApi, type DoctorLabResult } from '@/lib/api/labResults';
 import { useApi } from '@/lib/api/useApi';
+import { formatLabValue } from '@/lib/lab-values';
 
 // D-20 — Médecin : réception & interprétation des résultats de labo prescrits.
 export default function ProResultsPage() {
@@ -66,7 +67,7 @@ export default function ProResultsPage() {
                   <li key={k} className="flex items-center justify-between text-[0.8125rem]">
                     <span className="text-stone-600">{k}</span>
                     <span className={crit ? 'text-sos-600 font-display font-bold' : 'text-stone-800'}>
-                      {String(v)}{crit ? ` · ${t(`labo.reason.${crit.reason}`)}` : ''}
+                      {formatLabValue(v)}{crit ? ` · ${t(`labo.reason.${crit.reason}`)}` : ''}
                     </span>
                   </li>
                 );

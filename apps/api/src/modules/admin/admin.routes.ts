@@ -14,6 +14,7 @@ import adminAuditRoutes from './admin.audit.routes.js';
 import adminDashboardRoutes from './admin.dashboard.routes.js';
 import adminDeletionsRoutes from './admin.deletions.routes.js';
 import adminFinanceRoutes from './admin.finance.routes.js';
+import adminInsuranceRoutes from './admin.insurance.routes.js';
 import adminOpsRoutes from './admin.ops.routes.js';
 import adminSupportRoutes from './admin.support.routes.js';
 import adminUsersRoutes from './admin.users.routes.js';
@@ -27,5 +28,6 @@ export default async function adminRoutes(app: FastifyInstance) {
   await app.register(adminSupportRoutes); //   /support/*
   await app.register(adminFinanceRoutes); //   /finance/*  (⚠️ §5 — relocation seule)
   await app.register(adminOpsRoutes); //       /ops/*
+  await app.register(adminInsuranceRoutes); // /insurers* (catalogue des assureurs)
   await app.register(adminDeletionsRoutes); // /deletion-requests* (droit à l'effacement)
 }

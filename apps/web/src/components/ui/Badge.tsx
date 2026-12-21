@@ -23,7 +23,9 @@ interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 export function Badge({ variant = 'normal', className, children, ...props }: BadgeProps) {
   return (
     <span
-      className={cn('inline-block card-pagne font-display font-extrabold text-[0.59375rem] pl-2 pr-[18px] py-0.5 leading-tight', VARIANTS[variant], className)}
+      // `h-fit` : enfant direct d'une rangée flex (alignement « stretch » par défaut), le badge
+      // s'étirait sur toute la hauteur de la ligne (bloc plein sur l'écran des ordonnances).
+      className={cn('inline-block h-fit card-pagne font-display font-extrabold text-[0.59375rem] pl-2 pr-[18px] py-0.5 leading-tight', VARIANTS[variant], className)}
       {...props}
     >
       {children}

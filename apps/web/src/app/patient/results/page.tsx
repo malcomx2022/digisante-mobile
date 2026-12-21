@@ -6,6 +6,7 @@ import { Empty, ErrorState, SkeletonCards } from '@/components/ui/States';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { get } from '@/lib/api/client';
 import { useApi } from '@/lib/api/useApi';
+import { formatLabValue } from '@/lib/lab-values';
 import { speak, speechSupported } from '@/lib/speech';
 import { formatDate } from '@/i18n/format';
 
@@ -27,7 +28,7 @@ export default function ResultsPage() {
     if (!o.result) return;
     const spoken = [
       o.testType,
-      ...Object.entries(o.result.values).map(([k, v]) => `${k}: ${String(v)}`),
+      ...Object.entries(o.result.values).map(([k, v]) => `${k}: ${formatLabValue(v)}`),
       ...(o.result.interpretation ? [`${t('results.interpretation')}: ${o.result.interpretation}`] : []),
     ].join('. ');
     speak(spoken, lang);
@@ -55,7 +56,7 @@ export default function ResultsPage() {
                 {Object.entries(o.result.values).map(([k, v]) => (
                   <div key={k} className="flex justify-between text-[0.8125rem] border-b border-dashed border-stone-200 py-1">
                     <span className="text-stone-500">{k}</span>
-                    <span className="font-display font-bold">{String(v)}</span>
+                    <span className="font-display font-bold">{formatLabValue(v)}</span>
                   </div>
                 ))}
                 {o.result.interpretation && (

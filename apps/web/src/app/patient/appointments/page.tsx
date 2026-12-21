@@ -281,13 +281,13 @@ export default function AppointmentsPage() {
 
         {upcoming.length > 0 && (
           <>
-            <p className="font-display font-extrabold text-[0.8125rem] text-stone-700">{t('appt.upcoming')}</p>
+            <p className="first:pt-12 font-display font-extrabold text-[0.8125rem] text-stone-700">{t('appt.upcoming')}</p>
             <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">{upcoming.map(card)}</div>
           </>
         )}
         {past.length > 0 && (
           <>
-            <p className="font-display font-extrabold text-[0.8125rem] text-stone-700 pt-2">{t('appt.past')}</p>
+            <p className="font-display font-extrabold text-[0.8125rem] text-stone-700 pt-2 first:pt-12">{t('appt.past')}</p>
             <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">{past.map(card)}</div>
           </>
         )}

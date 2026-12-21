@@ -128,3 +128,21 @@ test('pharmacie mobile : les actions de l’en-tête restent dans l’écran', a
     expect(box!.x + box!.width).toBeLessThanOrEqual(390 - 16);
   }
 });
+
+// Revue du 21/12/2026 : le contenu remonte sous l'en-tête (`-mt-10`) pour qu'une carte le
+// chevauche ; un état vide sans fond, placé en premier, s'affichait SUR la barre kente.
+test('état vide en tête de page : affiché sous l’en-tête, pas sur la barre kente', async ({ page }) => {
+  await registerAndLogin(page, { firstName: 'Vide', lastName: 'Ecran' });
+  for (const [path, label] of [['/patient/notifications', /aucune notification/i], ['/patient/reminders', /./]] as const) {
+    await page.goto(path);
+    const empty = page.locator('main > .state-block').first();
+    await expect(empty).toHaveText(label);
+    const headerBottom = await page.locator('header').first().evaluate((n) => n.getBoundingClientRect().bottom);
+    const textTop = await empty.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect().top;
+    });
+    expect(textTop, path).toBeGreaterThanOrEqual(headerBottom);
+  }
+});

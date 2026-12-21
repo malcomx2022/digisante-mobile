@@ -1,5 +1,5 @@
 // Contenus d'éducation à la santé : feed patient (publié) + CMS admin (pipeline).
-import { get, patch, post } from './client';
+import { get, patch, patchNow, post } from './client';
 
 export interface HealthContent {
   id: string;
@@ -59,6 +59,12 @@ export const educationApi = {
     post<AdminContent>(`/education/${id}/medical-review`, { approve }),
 
   create: (input: { title: string; body: string; category: string; tags?: string[] }) => post<AdminContent>('/education', input),
+  /**
+   * Corrige le texte source. Un article relu ou publié repart en relecture
+   * médicale et quitte la publication ; refusé (409) pendant une relecture.
+   * Jamais en file hors ligne : l'effet dépend de l'état courant de l'article.
+   */
+  update: (id: string, input: { title: string; body: string }) => patchNow<AdminContent>(`/education/${id}`, input),
   submitReview: (id: string) => post<AdminContent>(`/education/${id}/submit-review`),
   setTranslations: (id: string, translations: Record<string, Translation>) => patch<AdminContent>(`/education/${id}/translations`, { translations }),
   publish: (id: string) => post<AdminContent>(`/education/${id}/publish`),

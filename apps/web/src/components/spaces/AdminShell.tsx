@@ -109,6 +109,7 @@ export const ADMIN_NAV: { labelKey: string; href: string; icon: IconKey; scope?:
   { labelKey: 'admin.support', href: '/admin/support', icon: 'support', scope: 'support:write' },
   { labelKey: 'deletions.title', href: '/admin/deletions', icon: 'users', scope: 'users:read' },
   { labelKey: 'admin.integrations', href: '/admin/integrations', icon: 'integrations', scope: 'integrations:read' },
+  { labelKey: 'insurers.title', href: '/admin/insurers', icon: 'kyc', scope: 'admin:manage' },
   { labelKey: 'admin.admins', href: '/admin/admins', icon: 'admins', scope: 'admin:manage' },
 ];
 
@@ -139,7 +140,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const bottom = BOTTOM_PRIORITY.filter((it) => can(it.scope)).slice(0, 4);
 
   return (
-    <div className="min-h-dvh-screen wax-indigo lg:flex">
+    // Mobile : colonne flex pleine hauteur, sinon la colonne de contenu ne s'étire pas et la
+    // BottomNav flottait au milieu de l'écran sur les pages courtes. Desktop : rangée (sidebar).
+    <div className="min-h-dvh-screen wax-indigo flex flex-col lg:flex-row">
       {/* Lien d'évitement (a11y clavier). */}
       <a
         href="#main-content"

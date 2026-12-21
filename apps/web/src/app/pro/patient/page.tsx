@@ -40,10 +40,15 @@ function Patient360Inner({ patientId, initialToken, ownerId }: { patientId: stri
   const [parseError, setParseError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
 
+  // Partage déjà actif : lecture SANS jeton, sur demande explicite du médecin
+  // seulement (une lecture sans consentement est refusée et journalisée).
+  const [direct, setDirect] = useState(false);
+  const access = Boolean(token) || direct;
+
   const [reloadTick, setReloadTick] = useState(0);
   const { data, loading, error, errorStatus } = useApi<DmpRecord[]>(
-    () => (patientId && token ? dmpApi.recordsForPatient(patientId, token) : Promise.resolve([])),
-    [patientId, token, reloadTick],
+    () => (patientId && access ? dmpApi.recordsForPatient(patientId, token || undefined) : Promise.resolve([])),
+    [patientId, token, direct, reloadTick],
   );
 
   /** Traite un lien de partage (collé OU scanné) contenant patientId + token. */
@@ -164,13 +169,13 @@ function Patient360Inner({ patientId, initialToken, ownerId }: { patientId: stri
         <LabOrderForm patientId={patientId} />
 
         {/* Partage requis (pas de jeton) OU refusé (jeton invalide/expiré) → saisie du jeton. */}
-        {(!token || (!loading && error && isForbidden)) && (
+        {(!access || (!loading && error && isForbidden)) && (
           <CardPagne stitch="indigo" className="p-5">
             <p className="font-display font-extrabold text-[0.875rem] text-stone-800 text-center">
               {token ? t('pro.access_denied_title') : t('pro.need_token_title')}
             </p>
-            <p className="text-[0.8125rem] text-stone-500 mt-2 text-center">
-              {token ? t('pro.access_denied_desc') : t('pro.need_token_desc')}
+            <p className="text-[0.8125rem] text-stone-500 mt-2 text-center" role={access ? 'alert' : undefined}>
+              {token ? t('pro.access_denied_desc') : direct ? t('pro.open_shared_none') : t('pro.need_token_desc')}
             </p>
             <Nkyinkyim className="my-4" />
             <input
@@ -195,12 +200,21 @@ function Patient360Inner({ patientId, initialToken, ownerId }: { patientId: stri
             >
               {t('pro.apply_token')}
             </Button>
+            {/* Dossier déjà partagé avec ce médecin : pas besoin de rescanner le QR. */}
+            {!access && (
+              <>
+                <p className="text-[0.75rem] text-stone-400 my-3 text-center">{t('pro.open_shared_hint')}</p>
+                <Button variant="outline" full onClick={() => setDirect(true)}>
+                  {t('pro.open_shared')}
+                </Button>
+              </>
+            )}
           </CardPagne>
         )}
 
-        {token && loading && <SkeletonCards label={t('common.loading')} />}
+        {access && loading && <SkeletonCards label={t('common.loading')} />}
 
-        {token && !loading && error && !isForbidden && (
+        {access && !loading && error && !isForbidden && (
           <CardPagne stitch="indigo" className="p-5 text-center">
             <p className="font-display font-extrabold text-[0.875rem] text-stone-800">{t('common.empty')}</p>
             <p className="text-[0.8125rem] text-stone-500 mt-2">{t('pro.load_error')}</p>
@@ -210,9 +224,9 @@ function Patient360Inner({ patientId, initialToken, ownerId }: { patientId: stri
           </CardPagne>
         )}
 
-        {token && !loading && !error && (data?.length ?? 0) === 0 && <Empty label={t('pro.empty_dmp')} />}
+        {access && !loading && !error && (data?.length ?? 0) === 0 && <Empty label={t('pro.empty_dmp')} />}
 
-        {token && !loading && !error && (data?.length ?? 0) > 0 && (
+        {access && !loading && !error && (data?.length ?? 0) > 0 && (
           <CardPagne stitch="indigo" className="p-4">
             <p className="font-display font-extrabold text-[0.8125rem] text-stone-700">{t('pro.dmp_records')}</p>
             <Nkyinkyim className="my-3" />
@@ -235,7 +249,7 @@ function Patient360Inner({ patientId, initialToken, ownerId }: { patientId: stri
                         {value}
                       </p>
                     ))}
-                    {(r.documentCount ?? 0) > 0 && <SharedDocuments recordId={r.id} token={token} count={r.documentCount ?? 0} />}
+                    {(r.documentCount ?? 0) > 0 && <SharedDocuments recordId={r.id} token={token || undefined} count={r.documentCount ?? 0} />}
                   </div>
                 </div>
               ))}
@@ -246,7 +260,7 @@ function Patient360Inner({ patientId, initialToken, ownerId }: { patientId: stri
         {/* Écriture d'une entrée : seulement avec un partage consenti actif (le
             serveur le revérifie). L'entrée rédigée n'entre pas dans la portée de
             lecture du médecin (L1) : elle n'apparaît pas forcément ci-dessus. */}
-        {token && !loading && !error && patientId && <AddEntryForm patientId={patientId} onSaved={() => setReloadTick((n) => n + 1)} />}
+        {access && !loading && !error && patientId && <AddEntryForm patientId={patientId} onSaved={() => setReloadTick((n) => n + 1)} />}
 
         <ConsentNote />
       </main>
@@ -304,7 +318,7 @@ function AddEntryForm({ patientId, onSaved }: { patientId: string; onSaved: () =
 
 // Pièces jointes d'une entrée partagée, en lecture seule : noms chargés à la demande
 // (un appel par entrée seulement si le médecin l'ouvre).
-function SharedDocuments({ recordId, token, count }: { recordId: string; token: string; count: number }) {
+function SharedDocuments({ recordId, token, count }: { recordId: string; token?: string; count: number }) {
   const { t } = useLocale();
   const [docs, setDocs] = useState<DmpDocument[] | null>(null);
   const [busy, setBusy] = useState(false);

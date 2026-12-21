@@ -7,8 +7,8 @@ import type { ContentCategory, Lang } from '@digisante/shared';
 import { Prisma } from '@prisma/client';
 import type { FastifyInstance } from 'fastify';
 
-import { badRequest, forbidden, notFound } from '@/lib/errors.js';
-import { canTransition, type ContentStatus } from './education.rules.js';
+import { badRequest, conflict, forbidden, notFound } from '@/lib/errors.js';
+import { canTransition, statusAfterEdit, type ContentStatus } from './education.rules.js';
 
 /** Crée un article en brouillon (admin). */
 export async function create(
@@ -51,6 +51,31 @@ async function transition(
     move(current.status, to);
     throw badRequest(`Transition ${current.status} → ${to} non autorisée`);
   }
+  return load(app, id);
+}
+
+/**
+ * Corrige le texte source d'un article (admin). Un article déjà relu ou publié
+ * repart en relecture médicale et quitte la publication : le texte validé par le
+ * médecin n'existe plus. Refusé pendant une relecture (le médecin validerait un
+ * texte qu'il n'a pas lu). Écriture conditionnelle sur l'état lu : une relecture ou
+ * une publication concurrente fait échouer la correction (409).
+ * Les traductions sont conservées ; elles se reprennent à l'étape TRANSLATION.
+ */
+export async function updateContent(app: FastifyInstance, id: string, input: { title: string; body: string }) {
+  const c = await load(app, id);
+  const from = c.status as ContentStatus;
+  const to = statusAfterEdit(from);
+  if (to === null) throw conflict('Relecture médicale en cours : attendez la décision du médecin');
+  const moved = await app.prisma.healthContent.updateMany({
+    where: { id, status: from },
+    data: {
+      title: input.title,
+      body: input.body,
+      ...(to !== from ? { status: to, isPublished: false, reviewedById: null } : {}),
+    },
+  });
+  if (moved.count !== 1) throw conflict('Le contenu a changé d’état : rechargez avant de le modifier');
   return load(app, id);
 }
 

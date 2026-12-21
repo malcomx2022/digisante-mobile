@@ -16,6 +16,7 @@ const createSchema = z.object({
   category: z.enum(CONTENT_CATEGORIES),
   tags: z.array(z.string().trim().min(1)).max(20).optional(),
 });
+const updateSchema = createSchema.pick({ title: true, body: true });
 const reviewSchema = z.object({ approve: z.boolean() });
 const translationsSchema = z.object({
   // Jeu PARTIEL de langues : en zod 4, `z.record` à clé enum exige toutes les clés.
@@ -44,6 +45,13 @@ export default async function educationRoutes(app: FastifyInstance) {
   app.post('/', admin, async (request, reply) => {
     const input = zParse(createSchema, request.body);
     return reply.code(201).send(await education.create(app, input));
+  });
+
+  // Correction du texte source : un article relu ou publié repart en relecture médicale.
+  app.patch('/:id', admin, async (request) => {
+    const { id } = zParse(idParams, request.params);
+    const input = zParse(updateSchema, request.body);
+    return education.updateContent(app, id, input);
   });
 
   app.post('/:id/submit-review', admin, async (request) => {

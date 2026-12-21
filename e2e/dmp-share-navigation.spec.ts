@@ -15,7 +15,9 @@ async function installShareFixture(page: Page) {
     const patientId = new URL(route.request().url()).searchParams.get('patientId');
     const token = route.request().headers()['x-share-token'];
     requests.push({ patientId, token });
-    if (!patientId || token !== `share-${patientId}` && token !== `renewed-${patientId}`) {
+    // Sans jeton : seul « patient-consenti » a déjà un partage actif avec ce médecin.
+    const alreadyShared = token === undefined && patientId === 'patient-consenti';
+    if (!patientId || !alreadyShared && token !== `share-${patientId}` && token !== `renewed-${patientId}`) {
       await route.fulfill({ status: 403, json: { code: 'NO_CONSENT', message: 'Partage refusé' } });
       return;
     }
@@ -72,4 +74,26 @@ test('les changements de patient ou de jeton dans la même page effacent les sai
   expect(requests).toHaveLength(2);
   await page.getByRole('link', { name: 'Patients', exact: true }).last().click();
   await expect(page.getByRole('textbox', { name: 'Coller le lien de partage du patient' })).toHaveValue('');
+});
+
+test('dossier déjà partagé : ouvert sans jeton sur demande explicite, jamais d’office', async ({ page }) => {
+  const requests = await installShareFixture(page);
+  await page.goto('/pro/patient?patientId=patient-consenti');
+  const open = page.getByRole('button', { name: 'Ouvrir le dossier partagé avec moi' });
+  await expect(open).toBeVisible();
+  // Aucune lecture tant que le médecin ne l'a pas demandée (un refus serait journalisé).
+  await page.waitForLoadState('networkidle');
+  expect(requests).toHaveLength(0);
+
+  await open.click();
+  await expect(page.getByText('Dossier synthétique patient-consenti undefined', { exact: true })).toBeVisible();
+  expect(requests).toEqual([{ patientId: 'patient-consenti', token: undefined }]);
+  await expect(page.getByRole('textbox', { name: 'Jeton de partage', exact: true })).toHaveCount(0);
+
+  // Autre patient, sans partage actif : refus expliqué, le jeton reste saisissable.
+  await page.evaluate(() => window.history.pushState(null, '', '/pro/patient?patientId=patient-a'));
+  await page.getByRole('button', { name: 'Ouvrir le dossier partagé avec moi' }).click();
+  await expect(page.getByText('Aucun partage actif avec ce patient.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Jeton de partage', exact: true })).toBeVisible();
+  expect(requests.at(-1)).toEqual({ patientId: 'patient-a', token: undefined });
 });
