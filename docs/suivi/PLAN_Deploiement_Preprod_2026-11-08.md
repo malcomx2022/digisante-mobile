@@ -8,9 +8,9 @@
 | Point | Décision / état |
 |---|---|
 | Version à déployer | **`main` après fusion de la PR #228** (décision du porteur du 08/11/2026) : la recette L10 se fait une seule fois sur la configuration visée pour la production. **Mise à jour du 17/11/2026** : la candidate devient la tête de `main` après #260 (voir ligne suivante). |
-| SHA candidat | **`913706ee36e1bbedcac299583becf6d37a0f2207`** = `main` après #280 (09/12/2026, troisième lot de la revue des écrans) ; CI `main` run 48240651041, qualifiée par `preprod:qualify` le 09/12/2026 (code 0). Elle remplace `c52526a` (`main` après #279, déclarée le 09/12, jamais déployée), **périmée** par #280 (code web et API, aucune migration). Elle est en service depuis le 09/12 ; la version précédente, `e00f734`, était périmée depuis #279 (§5, aucune migration). Historique : `e00f734` remplaçait `bf828cf` (6 PASS archivés), périmée par #276 ; `bf828cf` remplaçait `0c2a401`, périmée par #271 ; `0c2a401` remplaçait `e959db1`, périmée par #262 et #264 ; `e959db1` remplaçait `8ed7e540` (fusion de #228), périmée par `5e697e2` et `395a849`. |
+| SHA candidat | **`b5ecb995c32b7308ffbea57ad78d0900c6ba2e43`** = `main` après #287 (21/12/2026, revue complète) ; CI `main` run 50777576611, qualifiée par `preprod:qualify` le 21/12/2026 (code 0). Elle remplace `913706e` (`main` après #280, déployée le 09/12, registre vide), **périmée** par #283 à #287 (code web et API, 1 migration additive 39 → 40). Historique : `913706e` remplaçait `c52526a` (jamais déployée), périmée par #280 ; `c52526a` remplaçait `e00f734`, périmée par #279 ; `e00f734` remplaçait `bf828cf` (6 PASS archivés), périmée par #276 ; `bf828cf` remplaçait `0c2a401`, périmée par #271 ; `0c2a401` remplaçait `e959db1`, périmée par #262 et #264 ; `e959db1` remplaçait `8ed7e540` (fusion de #228), périmée par `5e697e2` et `395a849`. |
 | Qualification | CI `main` réussie sur ce SHA exact, jobs `build-and-test` **et** `e2e` (`pnpm preprod:qualify` avec `CANDIDATE_SHA`, ou étape de garde du workflow `preproduction.yml`). |
-| Version en service | `913706e` (déployée le 09/12/2026, run 48254646678, SUCCESS, constats dans `LOT_L10.md`), **sous maintenance**, registre vide. Avant elle, `e00f734` (06/12, run 47638860201), `bf828cf` (04/12, 6 PASS archivés), `0c2a401` (19/11), `e959db1` (17/11) et `ace0c689` (recette abandonnée le 08/11). Aucune preuve ne se transfère (§6). |
+| Version en service | `913706e` (déployée le 09/12/2026, run 48254646678, SUCCESS, constats dans `LOT_L10.md`), **sous maintenance**, registre vide, **périmée** depuis #283 ; `b5ecb99` n'est pas déployée. Avant elle, `e00f734` (06/12, run 47638860201), `bf828cf` (04/12, 6 PASS archivés), `0c2a401` (19/11), `e959db1` (17/11) et `ace0c689` (recette abandonnée le 08/11). Aucune preuve ne se transfère (§6). |
 | Prérequis bloquant | CI de la PR #228 verte, puis fusion par le porteur. |
 
 ## 1. Ce qui change depuis `ace0c689`
@@ -302,6 +302,40 @@ Mémoire (P5) : arrêter la production DigiSanté pendant le build (`sudo -u dig
 
 Retour arrière : aucun changement de schéma ; `DEPLOY_ALLOW_ROLLBACK=1` vers `e00f734` est possible. Un paiement abandonné
 reste `CANCELLED` avec son audit `PAYMENT_ABANDONED`, état que `e00f734` sait déjà lire.
+
+## 3 sexies. Redéploiement de `b5ecb99` sur la préproduction en `913706e` (21/12/2026)
+
+Même procédure que le §3 quater, avec **1 migration additive**. Aucun fichier sous `infra/`, `scripts/infra/`,
+`scripts/deploy/`, `scripts/preproduction/` ni `.github/` ne change entre `913706e` et `b5ecb99` (contrôlé par
+`git diff --stat`) : rôle PG, ACL Valkey, Nginx, crontab, `.env` de l'API et copies root restent ceux du 09/12.
+Instantané L10 `fa6875c4…` inchangé. Commandes Redis ajoutées (`SET … EX NX`, `DEL`) déjà dans la liste `valkey-acl`.
+
+Migration appliquée par `migrate deploy` (39 → 40, sous le propriétaire, puis bloc `runtime-grants.sql`) :
+- `20261221092205_insurance_disabled_at` : colonne `insurances.disabledAt` facultative. Aucune ligne modifiée : les
+  assureurs existants restent actifs (`NULL`).
+
+| §3 | Pour `b5ecb99` |
+|---|---|
+| 1. Maintenance | Revérifier (403 depuis une IP hors liste). |
+| 2. Crons suspendus | **Oui**, copie horodatée, heure consignée. |
+| 3. Sauvegarde avant | **Oui, obligatoire** : trio + `check-backup.mjs` code 0 + copie R2 (`rclone hashsum sha256 --download`). Relever en lecture `postgres` : `SELECT count(*) FROM insurances;`. |
+| 4. Copie root préprod | **Recommandée** au nouveau SHA (sinon WARN « installés au SHA 913706e », 0 fichier différent). |
+| 4 b. Copie root prod | **Pas nécessaire.** |
+| 5. Provisioning | **Rien à appliquer.** Constat au point 8 par `--verify`. |
+| 6. `.env` | Inchangé côté API. Côté web : décider la valeur de `NEXT_PUBLIC_SOS_NUMBER` **avant** le build (vide ⇒ aucun numéro affiché sur l'écran SOS). |
+| 7. Déploiement | Workflow « Préproduction L10 (manuelle) », champ `sha` = `b5ecb995c32b7308ffbea57ad78d0900c6ba2e43` (le SHA seul, sans préfixe `sha=`), `maintenance_confirmed=true`, `PREPROD_DEPLOY_ENABLED=true` le temps de la fenêtre. Attendu : `913706ee… -> b5ecb995… status=SUCCESS stage=complete`, stades `migrate` et `grants` passés. |
+| 8. Vérifications | `--verify` 0 FAIL ; `verify_deploy.sh` sans `--run-jobs` : ligne migrations **40 terminées**, 0 en attente / en échec / inconnue. `/showcase` 404, nonce CSP renouvelé. Même compte d'assureurs qu'au point 3. |
+| 9. Sauvegarde après | **Oui**, trio + `check-backup.mjs` (40 migrations) + copie R2. |
+| 10. Reprise des crons | **Oui**, `install -o root -g root -m 0644`, puis observation d'une exécution de chaque tâche. |
+| 11. Fermeture | `PREPROD_DEPLOY_ENABLED=false` ; maintenance **laissée**. |
+
+Mémoire (P5) : arrêter la production DigiSanté pendant le build (`sudo -u digisante pm2 stop all`), puis la relancer.
+
+Le compte administrateur de recette doit porter le scope `admin:manage` pour ouvrir `/admin/insurers` (le seed n'est
+pas rejoué en préproduction : vérifier le profil depuis `/admin/admins`).
+
+Retour arrière : la colonne est facultative et ignorée par `913706e` ; un retour par `DEPLOY_ALLOW_ROLLBACK=1` reste
+possible (un assureur désactivé redeviendrait proposé). Restaurer le trio d'avant reste la voie sûre en cas de doute.
 
 ## 4. Retour arrière
 
