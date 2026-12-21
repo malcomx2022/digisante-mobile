@@ -175,6 +175,73 @@ describe.skipIf(!HAS_INFRA)('Éducation & Admin (intégration)', () => {
     expect(stored?.status).toBe(winner);
   });
 
+  it('Éducation : corriger un article relu ou publié le renvoie en relecture et le dépublie', async () => {
+    const mk = await app.inject({ method: 'POST', url: '/api/v1/education', headers: auth(adminToken), payload: { title: 'Hydratation', body: 'Buvez de l’eau.', category: 'PREVENTION' } });
+    const id = mk.json().id as string;
+    createdContentIds.push(id);
+    const edit = (payload: Record<string, unknown>, token = adminToken) => app.inject({ method: 'PATCH', url: `/api/v1/education/${id}`, headers: auth(token), payload });
+
+    // Réservé à l'admin (education:write) ; saisie validée.
+    expect((await edit({ title: 'Hydratation', body: 'x' }, doctorToken)).statusCode).toBe(403);
+    expect((await edit({ title: 'Hy', body: 'x' })).statusCode).toBe(422);
+
+    // Brouillon : corrigé sur place.
+    const draft = await edit({ title: 'Hydratation au quotidien', body: 'Buvez de l’eau potable.' });
+    expect(draft.statusCode).toBe(200);
+    expect(draft.json()).toMatchObject({ status: 'DRAFT', title: 'Hydratation au quotidien' });
+
+    // Relecture en cours : correction refusée (le médecin validerait un texte qu'il n'a pas lu).
+    await app.inject({ method: 'POST', url: `/api/v1/education/${id}/submit-review`, headers: auth(adminToken) });
+    expect((await edit({ title: 'Hydratation au quotidien', body: 'Texte changé pendant la relecture.' })).statusCode).toBe(409);
+    expect((await app.prisma.healthContent.findUniqueOrThrow({ where: { id } })).body).toBe('Buvez de l’eau potable.');
+
+    // Relu, traduit puis publié.
+    await app.inject({ method: 'POST', url: `/api/v1/education/${id}/medical-review`, headers: auth(doctorToken), payload: { approve: true } });
+    await app.inject({ method: 'PATCH', url: `/api/v1/education/${id}/translations`, headers: auth(adminToken), payload: { translations: { EN: { title: 'Daily hydration', body: 'Drink safe water.' } } } });
+    expect((await app.inject({ method: 'POST', url: `/api/v1/education/${id}/publish`, headers: auth(adminToken) })).json().isPublished).toBe(true);
+
+    // Correction d'un article publié : relecture médicale à refaire, retiré du catalogue.
+    const fixed = await edit({ title: 'Hydratation au quotidien', body: 'Buvez 1,5 L d’eau potable par jour.' });
+    expect(fixed.statusCode).toBe(200);
+    expect(fixed.json()).toMatchObject({ status: 'MEDICAL_REVIEW', isPublished: false, reviewedById: null });
+    expect(fixed.json().translations.EN.title).toBe('Daily hydration');
+    const feed = await app.inject({ method: 'GET', url: '/api/v1/education?pageSize=100', headers: auth(patientToken) });
+    expect((feed.json() as { id: string }[]).some((c) => c.id === id)).toBe(false);
+    const queue = await app.inject({ method: 'GET', url: '/api/v1/education/review-queue?pageSize=100', headers: auth(doctorToken) });
+    expect((queue.json().data as { id: string }[]).some((c) => c.id === id)).toBe(true);
+
+    // Sans nouvelle relecture, pas de publication.
+    expect((await app.inject({ method: 'POST', url: `/api/v1/education/${id}/publish`, headers: auth(adminToken) })).statusCode).toBe(400);
+
+    // Article relu mais pas encore publié : même règle.
+    await app.inject({ method: 'POST', url: `/api/v1/education/${id}/medical-review`, headers: auth(doctorToken), payload: { approve: true } });
+    expect((await edit({ title: 'Hydratation au quotidien', body: 'Buvez 1,5 L d’eau potable par jour, davantage par forte chaleur.' })).json().status).toBe('MEDICAL_REVIEW');
+  });
+
+  it('Éducation : correction et relecture simultanées → jamais un texte modifié marqué relu', async () => {
+    const mk = await app.inject({ method: 'POST', url: '/api/v1/education', headers: auth(adminToken), payload: { title: 'Sommeil', body: 'Dormez 8 h.', category: 'PREVENTION' } });
+    const id = mk.json().id as string;
+    createdContentIds.push(id);
+    await app.inject({ method: 'POST', url: `/api/v1/education/${id}/submit-review`, headers: auth(adminToken) });
+    await app.inject({ method: 'POST', url: `/api/v1/education/${id}/medical-review`, headers: auth(doctorToken), payload: { approve: true } });
+
+    const [edit, publish] = await Promise.all([
+      app.inject({ method: 'PATCH', url: `/api/v1/education/${id}`, headers: auth(adminToken), payload: { title: 'Sommeil', body: 'Dormez 7 à 9 h.' } }),
+      app.inject({ method: 'POST', url: `/api/v1/education/${id}/publish`, headers: auth(adminToken) }),
+    ]);
+    const row = await app.prisma.healthContent.findUniqueOrThrow({ where: { id } });
+    if (edit.statusCode === 200 && publish.statusCode === 200) {
+      // Publié d'abord puis corrigé : dépublié, relecture à refaire.
+      expect(row).toMatchObject({ status: 'MEDICAL_REVIEW', isPublished: false, body: 'Dormez 7 à 9 h.' });
+    } else if (edit.statusCode === 200) {
+      expect(publish.statusCode).toBe(400);
+      expect(row).toMatchObject({ status: 'MEDICAL_REVIEW', isPublished: false, body: 'Dormez 7 à 9 h.' });
+    } else {
+      expect(edit.statusCode).toBe(409);
+      expect(row).toMatchObject({ status: 'PUBLISHED', isPublished: true, body: 'Dormez 8 h.' });
+    }
+  });
+
   it('Admin : métriques + suspension d’un utilisateur (audit USER_SUSPEND)', async () => {
     const metrics = await app.inject({ method: 'GET', url: '/api/v1/admin/metrics', headers: auth(adminToken) });
     expect(metrics.statusCode).toBe(200);

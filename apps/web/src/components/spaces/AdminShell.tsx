@@ -109,6 +109,7 @@ export const ADMIN_NAV: { labelKey: string; href: string; icon: IconKey; scope?:
   { labelKey: 'admin.support', href: '/admin/support', icon: 'support', scope: 'support:write' },
   { labelKey: 'deletions.title', href: '/admin/deletions', icon: 'users', scope: 'users:read' },
   { labelKey: 'admin.integrations', href: '/admin/integrations', icon: 'integrations', scope: 'integrations:read' },
+  { labelKey: 'insurers.title', href: '/admin/insurers', icon: 'kyc', scope: 'admin:manage' },
   { labelKey: 'admin.admins', href: '/admin/admins', icon: 'admins', scope: 'admin:manage' },
 ];
 

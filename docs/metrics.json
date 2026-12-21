@@ -1,18 +1,18 @@
 {
-  "rest": 197,
+  "rest": 202,
   "websocket": 1,
   "modules": 29,
-  "pages": 76,
+  "pages": 77,
   "patientPages": 23,
   "models": 54,
   "enums": 32,
-  "migrations": 39,
-  "apiTestFiles": 106,
-  "webTestFiles": 25,
+  "migrations": 40,
+  "apiTestFiles": 107,
+  "webTestFiles": 26,
   "e2eSpecFiles": 14,
   "smokeTestFiles": 6,
-  "apiTests": 830,
-  "webTests": 173,
-  "e2eTests": 42,
-  "unitTests": 1003
+  "apiTests": 839,
+  "webTests": 176,
+  "e2eTests": 44,
+  "unitTests": 1015
 }

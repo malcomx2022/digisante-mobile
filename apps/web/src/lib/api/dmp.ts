@@ -82,15 +82,16 @@ export const dmpApi = {
   /**
    * Dossier d'un patient consulté par un soignant, via un partage consenti actif.
    * Le `shareToken` (issu du QR/lien de partage du patient) est envoyé en en-tête.
+   * Sans jeton : le serveur ne renvoie que les entrées d'un partage DÉJÀ actif
+   * avec ce soignant (403 sinon, refus journalisé) — à n'appeler que sur action
+   * explicite du médecin, jamais d'office.
    */
-  recordsForPatient: (patientId: string, shareToken: string) =>
-    get<DmpRecord[]>(`/dmp/records?patientId=${encodeURIComponent(patientId)}`, {
-      headers: { 'x-share-token': shareToken },
-    }),
+  recordsForPatient: (patientId: string, shareToken?: string) =>
+    get<DmpRecord[]>(`/dmp/records?patientId=${encodeURIComponent(patientId)}`, shareToken ? { headers: { 'x-share-token': shareToken } } : undefined),
 
   /** Détail d'une entrée partagée (pièces jointes comprises), lu par un soignant consenti. */
-  recordForPatient: (recordId: string, shareToken: string) =>
-    get<DmpRecordDetail>(`/dmp/records/${encodeURIComponent(recordId)}`, { headers: { 'x-share-token': shareToken } }),
+  recordForPatient: (recordId: string, shareToken?: string) =>
+    get<DmpRecordDetail>(`/dmp/records/${encodeURIComponent(recordId)}`, shareToken ? { headers: { 'x-share-token': shareToken } } : undefined),
 
   /**
    * Entrée rédigée par un MÉDECIN consenti pour un patient (compte rendu,

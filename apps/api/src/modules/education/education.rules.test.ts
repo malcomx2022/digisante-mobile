@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { canTransition } from './education.rules.js';
+import { canTransition, statusAfterEdit } from './education.rules.js';
 
 describe('canTransition (workflow éditorial)', () => {
   it('chemin nominal', () => {
@@ -18,5 +18,17 @@ describe('canTransition (workflow éditorial)', () => {
     expect(canTransition('DRAFT', 'PUBLISHED')).toBe(false);
     expect(canTransition('DRAFT', 'TRANSLATION')).toBe(false);
     expect(canTransition('PUBLISHED', 'DRAFT')).toBe(false);
+  });
+});
+
+describe('statusAfterEdit (correction du texte source)', () => {
+  it('brouillon corrigé sur place ; relu ou publié → relecture médicale', () => {
+    expect(statusAfterEdit('DRAFT')).toBe('DRAFT');
+    expect(statusAfterEdit('TRANSLATION')).toBe('MEDICAL_REVIEW');
+    expect(statusAfterEdit('PUBLISHED')).toBe('MEDICAL_REVIEW');
+  });
+
+  it('refusée pendant une relecture médicale', () => {
+    expect(statusAfterEdit('MEDICAL_REVIEW')).toBeNull();
   });
 });

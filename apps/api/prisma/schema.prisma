@@ -887,6 +887,9 @@ model Insurance {
   code          String   @unique
   apiEndpoint   String?
   coverageTypes String[]
+  // Désactivation (jamais de suppression) : l'assureur n'est plus proposé à la
+  // déclaration, les couvertures déjà déclarées restent lisibles.
+  disabledAt    DateTime?
   createdAt     DateTime @default(now())
 
   patientInsurances PatientInsurance[]

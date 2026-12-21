@@ -98,8 +98,8 @@
 
 ---
 
-**Contrôles techniques actuels ; ouverture pilote non attestée.** Le code (backend **29 modules** / **197 endpoints REST + 1 WS**
-+ frontend **7 espaces**, **76 pages**) est testé (**1003 tests verts** — 830 API + 173 web (déclarations statiques, résultats d’exécution détaillés dans LOT_Revue_2026-10-14), + 42 e2e
+**Contrôles techniques actuels ; ouverture pilote non attestée.** Le code (backend **29 modules** / **202 endpoints REST + 1 WS**
++ frontend **7 espaces**, **77 pages**) est testé (**1015 tests verts** — 839 API + 176 web (déclarations statiques, résultats d’exécution détaillés dans LOT_Revue_2026-10-14), + 44 e2e
 Playwright déclarés — dernière exécution locale complète le 8 novembre 2026, `docs/REVUE_Restant_Finalisation_2026-11-07.md` §11-12), l'infra scriptée. Restent la finalisation L9–L11 (validation humaine, recettes réelles L10, GO L11) et l'exécution
 en production sur le VPS IONOS partagé (étapes ci-dessus ; préproduction déployée, sous maintenance).
 

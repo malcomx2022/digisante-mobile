@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────
 import type { FastifyInstance } from 'fastify';
 
+import { writeAuditWithin } from '@/lib/audit.js';
 import { getCached, invalidateCache } from '@/lib/cache.js';
 import { conflict, forbidden, notFound } from '@/lib/errors.js';
 import { BENIN_UTC_OFFSET_MIN } from '@/modules/appointments/appointments.rules.js';
@@ -38,10 +39,11 @@ export function effectiveStatus(status: string, expiresAt: Date | null, now: Dat
   return status;
 }
 
-/** Catalogue des assureurs disponibles (référentiel public, trié par nom). */
+/** Catalogue des assureurs PROPOSÉS (actifs seulement ; référentiel public, trié par nom). */
 export async function listProviders(app: FastifyInstance) {
   return getCached(app, PROVIDERS_CACHE_KEY, PROVIDERS_CACHE_TTL, () =>
     app.prisma.insurance.findMany({
+      where: { disabledAt: null },
       select: { id: true, name: true, code: true, coverageTypes: true },
       orderBy: { name: 'asc' },
     }),
@@ -50,8 +52,8 @@ export async function listProviders(app: FastifyInstance) {
 
 /**
  * Invalide le cache du référentiel assureurs. À appeler après TOUTE écriture du
- * catalogue (aujourd'hui : seed ; demain : un éventuel endpoint admin de gestion
- * du catalogue). Sans cela, une modification resterait masquée jusqu'au TTL.
+ * catalogue (seed, gestion admin). Sans cela, une modification resterait masquée
+ * jusqu'au TTL.
  */
 export async function invalidateProviders(app: FastifyInstance) {
   await invalidateCache(app, PROVIDERS_CACHE_KEY);
@@ -90,8 +92,9 @@ export async function addMine(
 ) {
   const patientId = await patientIdOf(app, userId);
 
-  const insurance = await app.prisma.insurance.findUnique({
-    where: { id: input.insuranceId },
+  // Un assureur désactivé n'est plus proposé : aucune nouvelle déclaration.
+  const insurance = await app.prisma.insurance.findFirst({
+    where: { id: input.insuranceId, disabledAt: null },
     select: { id: true },
   });
   if (!insurance) throw notFound('Assureur introuvable');
@@ -123,4 +126,69 @@ export async function removeMine(app: FastifyInstance, userId: string, id: strin
   if (!row) throw notFound('Couverture introuvable');
   await app.prisma.patientInsurance.delete({ where: { id: row.id } });
   return { id: row.id, deleted: true };
+}
+
+// ─── Gestion du catalogue (admin) ────────────────────────────
+// Jamais de suppression : désactiver retire l'assureur des choix proposés, les
+// couvertures déjà déclarées restent lisibles par leurs titulaires. Aucune
+// donnée patient ici (§4) : seulement le nombre de couvertures déclarées.
+
+export const COVERAGE_TYPES = ['CONSULTATION', 'PHARMACIE', 'HOSPITALISATION', 'LABORATOIRE', 'MATERNITE'] as const;
+
+/** Catalogue complet (actifs et désactivés), avec le nombre de couvertures déclarées. */
+export async function listCatalog(app: FastifyInstance) {
+  const rows = await app.prisma.insurance.findMany({
+    select: {
+      id: true,
+      name: true,
+      code: true,
+      coverageTypes: true,
+      disabledAt: true,
+      _count: { select: { patientInsurances: true } },
+    },
+    orderBy: { name: 'asc' },
+  });
+  return rows.map(({ _count, ...r }) => ({ ...r, coverageCount: _count.patientInsurances }));
+}
+
+/** Ajoute un assureur au catalogue. Code unique (409 sinon). */
+export async function createProvider(
+  app: FastifyInstance,
+  adminId: string,
+  input: { name: string; code: string; coverageTypes: string[] },
+  ip?: string,
+) {
+  const created = await app.prisma.$transaction(async (tx) => {
+    const taken = await tx.insurance.findUnique({ where: { code: input.code }, select: { id: true } });
+    if (taken) throw conflict('Un assureur porte déjà ce code');
+    const row = await tx.insurance.create({
+      data: { name: input.name, code: input.code, coverageTypes: [...new Set(input.coverageTypes)] },
+      select: { id: true, name: true, code: true, coverageTypes: true, disabledAt: true },
+    });
+    await writeAuditWithin(tx, { action: 'INSURANCE_CREATE', actorId: adminId, targetId: row.id, ip });
+    return row;
+  });
+  await invalidateProviders(app);
+  return { ...created, coverageCount: 0 };
+}
+
+/**
+ * Active ou désactive un assureur. Transition gardée par l'état d'origine : un
+ * double appel ne produit ni second audit ni changement de date.
+ */
+export async function setProviderEnabled(app: FastifyInstance, adminId: string, id: string, enabled: boolean, ip?: string) {
+  await app.prisma.$transaction(async (tx) => {
+    const { count } = await tx.insurance.updateMany({
+      where: { id, disabledAt: enabled ? { not: null } : null },
+      data: { disabledAt: enabled ? null : new Date() },
+    });
+    if (count === 0) {
+      const exists = await tx.insurance.findUnique({ where: { id }, select: { id: true } });
+      if (!exists) throw notFound('Assureur introuvable');
+      throw conflict(enabled ? 'Assureur déjà actif' : 'Assureur déjà désactivé');
+    }
+    await writeAuditWithin(tx, { action: enabled ? 'INSURANCE_ENABLE' : 'INSURANCE_DISABLE', actorId: adminId, targetId: id, ip });
+  });
+  await invalidateProviders(app);
+  return { id, enabled };
 }
