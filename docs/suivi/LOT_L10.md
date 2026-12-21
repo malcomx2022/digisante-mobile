@@ -637,3 +637,50 @@ migration** (39 inchangées), logique de paiement §5 inchangée, campagne L9-20
   - **Suite** : compléter les lignes « non consigné » ; observer une exécution réelle de chaque tâche cron sur `913706e`
     (tâches quotidiennes le 10/12 au matin) ; jouer les gestes de recette listés ci-dessus ; rejouer l'abandon d'un
     paiement en attente en bac à sable FedaPay réel. Aucun cas du registre n'est consigné par ce déploiement.
+
+- **21/12/2026 — candidate `913706e` périmée** par les fusions de #283 à #286 (défauts relevés le 10/12,
+  `docs/REVUE_Defauts_2026-12-10.md`) puis de #287 (revue complète, `docs/REVUE_Complete_2026-12-21.md`) : code API et
+  web modifié, **1 migration**. Aucun cas n'avait été consigné sur `913706e` (registre vide).
+
+## Candidate `b5ecb99` déclarée (21 décembre 2026)
+
+Décision du porteur du 21/12/2026 : fusionner #287 et déclarer la nouvelle candidate. `913706e` (déployée le 09/12,
+registre vide) est **périmée**. La nouvelle candidate est la tête de `main` après #287 :
+`b5ecb995c32b7308ffbea57ad78d0900c6ba2e43`. Elle porte, depuis `913706e` :
+
+- #283 à #286 : notifications stockées dans la langue du destinataire, reprise de session, orientations et signalements
+  vers un médecin vérifié et actif, doubles envois (409/404), actions à effet unique (clôture SOS, observance, clôture de
+  téléconsultation, avis labo), fin de grossesse, transitions du CMS éducation, ordonnance atomique ;
+- #287 : valeurs de résultat de laboratoire contrôlées, correction d'un article (`PATCH /education/:id`), catalogue des
+  assureurs (`/admin/insurers`), bouton « dossier partagé » du médecin, corrections d'écrans, 5 textes FON retirés.
+
+**1 migration additive** (39 → 40) : `20261221092205_insurance_disabled_at` (colonne `insurances.disabledAt`
+facultative, aucune ligne modifiée). Logique de paiement §5 inchangée. Campagne L9 active : `L9-2026-12-21`. Aucun
+fichier sous `infra/`, `scripts/infra/`, `scripts/deploy/`, `scripts/preproduction/`, `.github/`, ni
+`ecosystem.config.cjs`, ni aucun `.env*.example` ne change entre `913706e` et `b5ecb99` (contrôlé par
+`git diff --stat` ; sous `apps/api/prisma/` : la migration, `schema.prisma` et `seed.ts`) : instantané L10 `fa6875c4…`
+inchangé. Commandes Redis ajoutées dans l'API : `SET … EX NX` et `DEL` (verrou de clôture de téléconsultation), déjà
+dans la liste `valkey-acl`.
+
+| Candidate | Déploiement préprod | Registre | Gate |
+|---|---|---|---|
+| `b5ecb995c32b7308ffbea57ad78d0900c6ba2e43` | **Non déployée.** Procédure : `PLAN_Deploiement_Preprod_2026-11-08.md` §3 sexies, depuis `913706e` (sauvegarde obligatoire avant migration, `verify_deploy.sh` ligne migrations 40/40) | `evidence.json` : bloc candidat + CI 50777576611, `records: []`. Le registre de `913706e` était vide : rien à archiver | `CANDIDATE_SHA=b5ecb99… pnpm preprod:qualify` code 0 (run 50777576611, `build-and-test` + `e2e`) ; `preprod:check` vert, instantané L10 `fa6875c4…` ; `preprod:gate --expected-sha b5ecb99…` code 1 : bloc candidat accepté, **100 points ouverts** |
+
+- **À rejouer après redéploiement** : les gestes de recette des sections « Candidate `c52526a` déclarée » et
+  « Candidate `913706e` déclarée » restent valables (aucun n'a été consigné).
+- **Gestes de recette induits par ce lot** :
+  - assureurs : avec un compte `admin:manage`, ajouter un assureur, le désactiver (il disparaît du choix patient, une
+    couverture déjà déclarée reste listée), le réactiver ; lignes `INSURANCE_*` au journal d'audit, sans méta ;
+  - éducation : corriger un article publié (il repasse en relecture médicale et n'est plus publié), tenter une
+    correction pendant une relecture (refus), corriger un brouillon (reste brouillon). Les articles du seed
+    (`seed-content-N`) ne sont pas modifiables par cette route : utiliser un article créé depuis l'écran ;
+  - laboratoire : saisir un résultat (valeurs numériques ou texte court), vérifier l'affichage patient et médecin, et
+    la détection d'une valeur critique ;
+  - médecin : sur `/pro/patient` sans jeton, le dossier ne se charge pas d'office ; « Ouvrir le dossier partagé avec
+    moi » l'ouvre si un partage actif existe, message explicite sinon ;
+  - notifications : un compte en anglais reçoit avis de délivrance, résultat de laboratoire et orientation en anglais ;
+  - doubles appuis : clôture SOS, prise d'observance et fin de téléconsultation n'ont qu'un effet ;
+  - écrans : état vide sous l'en-tête (RDV patient), barre de navigation admin en bas sur mobile.
+- **Restent ouverts** : inchangés (I6, SUBSCRIPTION-A1, lignes « non consigné » du 09/12, relecture native de la
+  campagne `L9-2026-12-21`, `NEXT_PUBLIC_SOS_NUMBER` à fournir, défauts d'outillage du 05/12). Aucune preuve de
+  `913706e` ne se transfère : les 100 cas se jouent sur `b5ecb99`.

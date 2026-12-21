@@ -1,10 +1,10 @@
 {
   "candidate": {
-    "ciRunId": 48240651041,
+    "ciRunId": 50777576611,
     "dedicatedHostRef": "srv1.immipro.app (31.70.148.167), VPS IONOS partagé — dérogation porteur du 13/10/2026 ; cas I2 non conforme, arbitrage L11",
     "domain": "preprod.digisantemobile.app",
     "environment": "preproduction",
-    "sha": "913706ee36e1bbedcac299583becf6d37a0f2207"
+    "sha": "b5ecb995c32b7308ffbea57ad78d0900c6ba2e43"
   },
   "records": [],
   "schemaVersion": 1
