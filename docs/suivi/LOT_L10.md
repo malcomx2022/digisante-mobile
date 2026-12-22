@@ -4,11 +4,11 @@
 > Base main `a3f80a159683a217eeac6b961249b31df97e8aee`, PR #189 fusionnée à 09:32:49 UTC /10:32:49 Africa/Lagos. CI main [37757404974](https://github.com/malcomx2022/digisante-mobile/actions/runs/37757404974) réussie sur ce SHA exact, build-and-test/e2e réussis et deploy ignoré.
 > Statut : **OUTILLAGE CANDIDAT VALIDÉ LOCALEMENT — L10 réel ouvert**. Porteur : préparer l’outillage, accès à fournir ultérieurement. Aucun VPS/domaine/compte fournisseur ou réception/crons/sauvegarde cible attestés. PR/CI finale à vérifier ; aucun merge/deploy automatique.
 
-> **État courant (09/12/2026) — lire d'abord.** L'en-tête ci-dessus date du 8 octobre et n'est plus à jour ; les
+> **État courant (22/12/2026) — lire d'abord.** L'en-tête ci-dessus date du 8 octobre et n'est plus à jour ; les
 > sections suivent l'ordre chronologique et chacune décrit l'état **à sa date**. Aujourd'hui : candidate déclarée
-> **`913706ee36e1bbedcac299583becf6d37a0f2207`** (CI `main` 48240651041), **déployée en préproduction le 09/12**
-> (run 48254646678, 39/39 migrations, vérifications conformes), maintenance conservée ; registre L10 vide
-> (**0/100 cas**). Production toujours en `ec6b0dc` sous maintenance. Détail : section « Candidate `913706e` déclarée ».
+> **`b5ecb995c32b7308ffbea57ad78d0900c6ba2e43`** (CI `main` 50777576611), **déployée en préproduction le 22/12**
+> (run 50944784039, 40/40 migrations, vérifications conformes), maintenance conservée ; registre L10 vide
+> (**0/100 cas**). Production toujours en `ec6b0dc` sous maintenance. Détail : section « Candidate `b5ecb99` déclarée ».
 
 ## Reprise Claude Code
 
@@ -664,7 +664,7 @@ dans la liste `valkey-acl`.
 
 | Candidate | Déploiement préprod | Registre | Gate |
 |---|---|---|---|
-| `b5ecb995c32b7308ffbea57ad78d0900c6ba2e43` | **Non déployée.** Procédure : `PLAN_Deploiement_Preprod_2026-11-08.md` §3 sexies, depuis `913706e` (sauvegarde obligatoire avant migration, `verify_deploy.sh` ligne migrations 40/40) | `evidence.json` : bloc candidat + CI 50777576611, `records: []`. Le registre de `913706e` était vide : rien à archiver | `CANDIDATE_SHA=b5ecb99… pnpm preprod:qualify` code 0 (run 50777576611, `build-and-test` + `e2e`) ; `preprod:check` vert, instantané L10 `fa6875c4…` ; `preprod:gate --expected-sha b5ecb99…` code 1 : bloc candidat accepté, **100 points ouverts** |
+| `b5ecb995c32b7308ffbea57ad78d0900c6ba2e43` | **Non déployée à la déclaration** ; déployée le 22/12 (ci-dessous). Procédure : `PLAN_Deploiement_Preprod_2026-11-08.md` §3 sexies, depuis `913706e` (sauvegarde obligatoire avant migration, `verify_deploy.sh` ligne migrations 40/40) | `evidence.json` : bloc candidat + CI 50777576611, `records: []`. Le registre de `913706e` était vide : rien à archiver | `CANDIDATE_SHA=b5ecb99… pnpm preprod:qualify` code 0 (run 50777576611, `build-and-test` + `e2e`) ; `preprod:check` vert, instantané L10 `fa6875c4…` ; `preprod:gate --expected-sha b5ecb99…` code 1 : bloc candidat accepté, **100 points ouverts** |
 
 - **À rejouer après redéploiement** : les gestes de recette des sections « Candidate `c52526a` déclarée » et
   « Candidate `913706e` déclarée » restent valables (aucun n'a été consigné).
@@ -684,3 +684,29 @@ dans la liste `valkey-acl`.
 - **Restent ouverts** : inchangés (I6, SUBSCRIPTION-A1, lignes « non consigné » du 09/12, relecture native de la
   campagne `L9-2026-12-21`, `NEXT_PUBLIC_SOS_NUMBER` à fournir, défauts d'outillage du 05/12). Aucune preuve de
   `913706e` ne se transfère : les 100 cas se jouent sur `b5ecb99`.
+
+- **22/12/2026 — `b5ecb99` déployée en préproduction** (plan §3 sexies ; maintenance conservée ; étapes lancées par
+  l'opérateur depuis le VPS, journal hors dépôt, heures de Porto-Novo) :
+
+  | Étape | Constat |
+  |---|---|
+  | Maintenance | 403 depuis une adresse hors liste constaté à 02:24:13 (contrôle par `127.0.0.1`), puis de nouveau à 02:40 |
+  | Crons préprod suspendus | 02:24:13, copie `/root/cron-suspendu-digisante-preprod/digisante-preprod.20261222_022413` |
+  | Relevé avant migration | `appointments` = 9, `insurances` = 5, 39 migrations (lecture `postgres`) |
+  | Sauvegarde avant | trio `20261222_022448` : `check-backup.mjs` conforme, magasin 1/1 fichier ; copie R2 `immipro-backups/digisante-preprod-fenetre-b5ecb99/avant-20261222_022448/`, SHA-256 identiques aux fichiers locaux |
+  | Copie root préprod | `b5ecb995…` (20 fichiers, 02:26:28), manifeste `environment=preproduction`. Copie root prod non refaite (non nécessaire) |
+  | Provisioning, `.env` | aucun changement ; `NEXT_PUBLIC_SOS_NUMBER` vide au build (`""`, aucun numéro affiché sur l'écran SOS) |
+  | Déploiement | PM2 prod arrêté 02:24:14 ; workflow « Préproduction L10 (manuelle) », run 50944784039, succès ; `deploy_history` `2026-12-22T02:31:50+01:00 913706ee… -> b5ecb995… status=SUCCESS stage=complete tooling=38afe261…` ; migration `20261221092205_insurance_disabled_at` appliquée à 02:31:41 |
+  | `verify_deploy.sh` | crons suspendus (02:34) : migrations PASS (**40/40**), seuls échecs = les 13 contrôles cron (attendus) ; rejoué après reprise (02:39) : **34 PASS, 0 FAIL, 0 avertissement** |
+  | `provision-ionos.sh --verify` | crons suspendus (02:34) : 4 FAIL, 2 sur la crontab absente (attendus) et 2 sur Valkey (marqueur de l'index 5, utilisateur ACL). Rejoué après reprise (02:39) avec le mot de passe `default` ressaisi : **0 FAIL**, contrôles Valkey compris, sans aucune modification de Valkey entre les deux passages : les 2 échecs sont attribués à une erreur de saisie |
+  | Contrôles web (depuis le VPS, IP autorisée) | `/showcase` 404 ; nonce CSP différent à chaque requête ; `/api/v1/ready` `db: up, redis: up` ; PM2 préprod : 2 API + 1 web, 0 redémarrage |
+  | Contrôle base | colonne `insurances.disabledAt` présente, `NULL` pour les 5 assureurs |
+  | Sauvegarde après | trio `20261222_023840` : `check-backup.mjs` conforme, magasin 1/1 ; `appointments` = 9, `insurances` = 5 (inchangés), 40 migrations ; copie R2 `…/apres-20261222_023840/`, SHA-256 identiques aux fichiers locaux |
+  | Reprise | crons préprod réinstallés 02:38:44, identiques à la copie ; passages de 02:40 en HTTP 200 (dispatch, rappels de traitement) ; PM2 prod relancé 02:38:44 (arrêt ≈ 14 min 30), `ready` prod `db: up, redis: up` |
+  | Fermeture | `PREPROD_DEPLOY_ENABLED=false` (02:38:45) |
+
+  - **Effet de la fenêtre** : la réconciliation FedaPay de 02:30 n'a eu lieu ni en production (API arrêtée, échec
+    journalisé, jeton non envoyé) ni en préproduction (crons suspendus). À contrôler au passage du 23/12.
+  - **Suite** : observer une exécution réelle de chaque tâche cron sur `b5ecb99` (tâches quotidiennes comprises) ;
+    rejouer I3 à I9 ; jouer les gestes de recette listés ci-dessus. Aucun cas du registre n'est consigné par ce
+    déploiement.
