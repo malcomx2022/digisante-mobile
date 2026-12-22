@@ -710,3 +710,7 @@ dans la liste `valkey-acl`.
   - **Suite** : observer une exécution réelle de chaque tâche cron sur `b5ecb99` (tâches quotidiennes comprises) ;
     rejouer I3 à I9 ; jouer les gestes de recette listés ci-dessus. Aucun cas du registre n'est consigné par ce
     déploiement.
+
+- **22/12/2026 — fiches d'exécution des 100 cas** : `docs/suivi/FICHES_Recette_L10_b5ecb99.md` (plan, aucune preuve ; scénarios
+  repris mot pour mot de `recette.csv`, ordre, prérequis, sondes et preuves à relever par groupe). Registre inchangé :
+  0/100.
