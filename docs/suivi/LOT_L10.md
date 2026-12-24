@@ -714,3 +714,7 @@ dans la liste `valkey-acl`.
 - **22/12/2026 — fiches d'exécution des 100 cas** : `docs/suivi/FICHES_Recette_L10_b5ecb99.md` (plan, aucune preuve ; scénarios
   repris mot pour mot de `recette.csv`, ordre, prérequis, sondes et preuves à relever par groupe). Registre inchangé :
   0/100.
+
+- **24/12/2026 — I1 consigné PASS sur `b5ecb99`** : CI `main` run 50777576611 (run 673, `build-and-test` et `e2e` réussis,
+  `deploy` ignoré), fin du run le 21/12 à 10:17:33 UTC ; `preprod:qualify` rejoué le 24/12, code 0. Registre : **1/100** ;
+  `preprod:gate --expected-sha b5ecb99…` : 99 points ouverts.

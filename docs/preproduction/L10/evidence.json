@@ -6,6 +6,16 @@
     "environment": "preproduction",
     "sha": "b5ecb995c32b7308ffbea57ad78d0900c6ba2e43"
   },
-  "records": [],
+  "records": [
+    {
+      "candidateSha": "b5ecb995c32b7308ffbea57ad78d0900c6ba2e43",
+      "caseId": "I1",
+      "evidenceRef": "GitHub Actions ci.yml run 50777576611 (run 673, main, push, SHA b5ecb99) : build-and-test et e2e success, job deploy skipped (opt-in désactivé) ; fin du run 2026-12-21T10:17:33Z. Requalifié par preprod:qualify (code 0) le 24/12/2026.",
+      "executedAt": "2026-12-21T10:17:33.000Z",
+      "operator": "malcomx2022",
+      "result": "PASS",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
+    }
+  ],
   "schemaVersion": 1
 }
