@@ -105,6 +105,15 @@
       "operator": "Gislain",
       "result": "PASS",
       "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
+    },
+    {
+      "candidateSha": "b5ecb995c32b7308ffbea57ad78d0900c6ba2e43",
+      "caseId": "FEDAPAY-S3",
+      "evidenceRef": "L10-b5ecb99-S3 : paiement par portefeuille d'un rendez-vous confirmé au tarif figé de 5000 XOF par le patient de recette, sans redirection vers FedaPay ; paiement CONSULTATION WALLET 5000.00 créé à 21:40:03 UTC, COMPLETED immédiat, sans identifiant fournisseur ; solde du patient 5000.00 puis 0.00, solde diaspora inchangé ; une seule ligne DEBIT de 5000 ajoutée (2 puis 3) ; audit PAYMENT_CONFIRMED 17 puis 18 ; aucune livraison de webhook à cette heure (journal Nginx). Solde du patient préalablement porté à 5000 XOF par un envoi diaspora vers le patient. Preuve prise sur l'hôte dont le vhost de préproduction exempte le chemin du webhook de la maintenance (modification locale du 26/12/2026, hors dépôt).",
+      "executedAt": "2026-12-26T21:40:03.000Z",
+      "operator": "Gislain",
+      "result": "PASS",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
     }
   ],
   "schemaVersion": 1
