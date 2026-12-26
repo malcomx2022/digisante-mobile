@@ -42,6 +42,24 @@
       "operator": "Gislain",
       "result": "PASS",
       "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
+    },
+    {
+      "candidateSha": "b5ecb995c32b7308ffbea57ad78d0900c6ba2e43",
+      "caseId": "I3",
+      "evidenceRef": "L10-b5ecb99-I3 : Node 24.21.0 et pnpm 9.12.0 (corepack) sous le compte applicatif ; checkout sur b5ecb995c32b7308ffbea57ad78d0900c6ba2e43 sans fichier modifié ; deploy_history (archive) 2026-12-22T02:31:50+01:00 913706ee -> b5ecb995 environment=preproduction status=SUCCESS stage=complete ; verify_deploy.sh : migrations 40/40, PM2 2 instances API et 1 web, ports 3101 et 3100 tenus par le seul compte de l'environnement, scripts root au même SHA ; maintenance active (provision-ionos.sh --verify) et 403 servi le 26/12/2026 à 06:47:04 UTC à une adresse extérieure hors liste.",
+      "executedAt": "2026-12-26T07:24:00.000Z",
+      "operator": "Gislain",
+      "result": "PASS",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
+    },
+    {
+      "candidateSha": "b5ecb995c32b7308ffbea57ad78d0900c6ba2e43",
+      "caseId": "I9",
+      "evidenceRef": "L10-b5ecb99-I9 : .env de l'API sans aucune valeur fournisseur (13 variables vides), la base est la seule source ; integration_configs : FEDAPAY, TWILIO, DAILY, FIREBASE et RESEND activés, secrets chiffrés (aucun blob plain:), tests de disponibilité relancés depuis /admin/integrations et lastTestOk vrai pour les cinq le 26/12/2026 ; build web : NEXT_PUBLIC_API_URL vide, 5 variables Firebase publiques et clé VAPID renseignées ; NODE_ENV=production, aucun code affiché sur /login (constat visuel de l'opérateur, devCode réservé à NODE_ENV=test dans le code déployé).",
+      "executedAt": "2026-12-26T07:48:00.000Z",
+      "operator": "Gislain",
+      "result": "PASS",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
     }
   ],
   "schemaVersion": 1
