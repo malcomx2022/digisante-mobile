@@ -849,3 +849,21 @@ dans la liste `valkey-acl`.
     sonde. Restent pour S8 : suppression ou expiration de la transaction de recette, réponse à `transaction.created`.
   - Précision sur I7 : le journal healthwatch a été relevé à 08:33 UTC et l'alerte de test envoyée par invocation directe d'`ALERT_CMD`,
     sans panne provoquée (précisions de l'opérateur du 26/12).
+
+- **26/12/2026 — FEDAPAY-S6 consigné PASS sur `b5ecb99` ; FEDAPAY-S7 non consigné** (opérateur Gislain, relevé
+  transmis). Registre : **11/100**. Preuves prises sur l'hôte au vhost modifié.
+  - **État de départ** (~17:45 UTC) : portefeuilles PATIENT 0.00, DIASPORA 26240.00 ; `wallet_transactions` TOPUP 7,
+    DEBIT 2, REFUND 2 ; audits `PAYMENT_CONFIRMED` 17, `PAYMENT_REFUND` 4.
+  - **S6** (~20:13 UTC) : `/admin/finance`, remboursement de la recharge de S1, solde négatif non autorisé ; paiement
+    `REFUNDED` ; solde diaspora 26 240 → 19 680 ; REFUND 2 → 3 (une ligne de 6 560) ; `PAYMENT_REFUND` 4 → 5 ;
+    `PAYMENT_CONFIRMED` inchangé ; second essai : bouton absent, « Remboursement interne enregistré ».
+  - **Demande de remboursement externe de 6 560 XOF vue dans les opérations financières** : le code la crée
+    lui-même lors du remboursement interne d'un paiement réglé par l'opérateur (`refundFinanceWithin`, identifiant
+    `refund:<paiement>`, unique par paiement) ; c'est l'obligation de remboursement auprès de FedaPay, non annulable
+    (« rapprocher et clôturer »). L'opérateur la pensait créée par erreur avant le remboursement ; l'ordre réel et
+    l'état affiché (« En exécution ») restent à relire. Elle servira aux recettes finances.
+  - **S7 ouvert** : le tableau de bord bac à sable n'a pas permis le renvoi (aucun bouton sur l'événement, journal du
+    webhook vide, page « Renvoyer les webhooks » figée). Une livraison en 200 à 18:00:35 UTC, déclencheur non établi,
+    sans effet (solde, TOPUP et `PAYMENT_CONFIRMED` inchangés). Le critère demande plusieurs renvois rapprochés et la
+    réponse `idempotent: true` : non établis. Le cas reste jouable sur le paiement de S1 même remboursé : un paiement
+    terminal (`REFUNDED` compris) répond en rejeu idempotent, sans crédit.

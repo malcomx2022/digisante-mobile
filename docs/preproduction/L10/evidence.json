@@ -96,6 +96,15 @@
       "operator": "Gislain",
       "result": "PASS",
       "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
+    },
+    {
+      "candidateSha": "b5ecb995c32b7308ffbea57ad78d0900c6ba2e43",
+      "caseId": "FEDAPAY-S6",
+      "evidenceRef": "L10-b5ecb99-S6 : remboursement par l'admin (/admin/finance) de la recharge WALLET_TOPUP de 6560 XOF de FEDAPAY-S1, case de solde négatif non cochée, vers 20:13 UTC ; paiement COMPLETED devenu REFUNDED ; solde du portefeuille diaspora 26240.00 puis 19680.00 ; une seule ligne REFUND de 6560 ajoutée (2 puis 3 lignes) ; un seul audit PAYMENT_REFUND ajouté (4 puis 5), PAYMENT_CONFIRMED inchangé (17) ; second essai : bouton Rembourser absent, mention de remboursement interne enregistré, aucun second débit. Remboursement interne au registre, aucun renvoi d'argent chez FedaPay. Preuve prise sur l'hôte dont le vhost de préproduction exempte le chemin du webhook de la maintenance (modification locale du 26/12/2026, hors dépôt).",
+      "executedAt": "2026-12-26T20:13:00.000Z",
+      "operator": "Gislain",
+      "result": "PASS",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
     }
   ],
   "schemaVersion": 1
