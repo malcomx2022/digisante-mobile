@@ -746,3 +746,18 @@ dans la liste `valkey-acl`.
     vaudrait FAIL de S8). **Non consignés à ce jour.**
   - B1 : bac à sable constaté ; hôtes live et `sandbox-checkout.fedapay.com` non observés, B1 reste ouvert
     (`REVUE_Independante_L0-L10_2026-10.md` §8).
+
+- **26/12/2026 — I4 consigné PASS sur `b5ecb99`** (opérateur Gislain, sorties transmises) : `verify_deploy.sh` depuis
+  la copie root, tout PASS à 06:02:53 UTC (sonde WebSocket horodatée par Nginx) — certificat valide 76 j, `health`,
+  `ready` (base et Redis up), WebSocket 101, 0 `token=` dans le journal WS, HSTS `max-age=86400` ; `certbot renew
+  --dry-run --cert-name preprod.digisantemobile.app` réussi à 06:08:57 UTC ; `provision-ionos.sh --verify` : « tout est
+  conforme » (maintenance toujours active, NOTE). Registre : **3/100** (I1, FEDAPAY-S8, I4).
+  - **Constats de la même séance, cas non consignés** : I3 — Node 24.21.0, pnpm 9.12.0, HEAD `b5ecb99` sans
+    modification, migrations 40/40, PM2 2 API + 1 web ; manquent la ligne de `deploy_history.log` (fichier courant vide
+    après rotation quotidienne, ligne à relire dans l'archive) et le 403 depuis une adresse hors liste. I5 — droits,
+    rôle PG d'exécution, ACL Valkey, B3 et B4 (1 référence, aucun fichier manquant) conformes ; manquent la chaîne
+    d'audit, les permissions des deux `.env` et l'attestation des clés hors VPS. I8 et I9 non joués.
+  - Valkey : `appendonly=no`, instantanés RDB actifs (`save 900 1 300 10 60 10000`) ; perte possible des écritures
+    depuis le dernier instantané en cas d'arrêt brutal, limite de l'instance partagée à arbitrer en L11.
+  - `deploy_history.log` : rotation quotidienne sur 14 jours (`logrotate`) ; la ligne d'un déploiement est à recopier
+    dans la note privée avant son expiration.
