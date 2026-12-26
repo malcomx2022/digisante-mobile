@@ -718,3 +718,17 @@ dans la liste `valkey-acl`.
 - **24/12/2026 — I1 consigné PASS sur `b5ecb99`** : CI `main` run 50777576611 (run 673, `build-and-test` et `e2e` réussis,
   `deploy` ignoré), fin du run le 21/12 à 10:17:33 UTC ; `preprod:qualify` rejoué le 24/12, code 0. Registre : **1/100** ;
   `preprod:gate --expected-sha b5ecb99…` : 99 points ouverts.
+
+- **26/12/2026 — préflight FedaPay non vert sur `b5ecb99`, écart accepté par le porteur avant S8** (sortie transmise
+  par l'opérateur, serveur 06:26:45) : `source=db · activé=true · clés présentes=publicKey,secretKey,webhookSecret` ;
+  3 contrôles sur 4 réussis (clés résolues, clé reconnue bac à sable, URL de webhook conforme) ; le contrôle
+  « clé acceptée par l'API sandbox » échoue en **HTTP 400** (ni 401 ni 403).
+  - **Lecture** : la sonde appelle `GET /v1/transactions?per_page=1` (`scripts/preproduction/smoke-guard.mjs`) ; la
+    référence FedaPay consultée le 26/12 ne décrit que `GET /v1/transactions/search`, sans pagination. Cause probable :
+    requête de la sonde périmée. **Non confirmé** : le corps de l'erreur n'est pas affiché et le journal d'API du
+    tableau de bord FedaPay n'a pas été transmis. Aucun préflight réussi n'est consigné pour les campagnes précédentes.
+  - **Écart** : la recette exige un préflight vert juste avant S8. Décision du porteur du 26/12/2026 : lancer S8 malgré
+    ce résultat, la candidate restant `b5ecb99`. S8 crée sa transaction par un autre appel et signale lui-même une clé
+    ou un compte refusé (`CREATION_HTTP`).
+  - **Suite** : résultat de S8 à consigner ; corriger la requête du préflight dans un lot ultérieur (fichier de
+    l'instantané L10 : nouveau SHA, donc nouvelle candidate). Aucun cas du registre n'est consigné par ce préflight.
