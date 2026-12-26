@@ -832,3 +832,20 @@ dans la liste `valkey-acl`.
   - **À porter dans le lot de la prochaine candidate** (fichiers de l'instantané L10) : passage du webhook FedaPay
     sous maintenance (vhost préproduction et production, décision du porteur), en plus de la requête du préflight et
     de la requête d'extraction de la chaîne d'audit.
+
+- **26/12/2026 — décision du porteur sur l'exemption du webhook** : la modification locale du vhost de préproduction
+  est **conservée jusqu'à la fin de la campagne** sur `b5ecb99` ; elle sera portée dans le dépôt avec le lot de la
+  prochaine candidate (avec la requête du préflight FedaPay et la requête d'extraction de la chaîne d'audit). D'ici
+  là : ne pas restaurer la sauvegarde du vhost ni relancer l'étape `nginx` de `provision-ionos.sh` ; le FAIL de
+  `--verify` sur le vhost est attendu ; chaque preuve prise depuis 16:19 UTC le 26/12 mentionne l'hôte modifié.
+- **26/12/2026 — FEDAPAY-S2 consigné PASS sur `b5ecb99`** (opérateur Gislain, relevé transmis). Registre : **10/100**.
+  - Rendez-vous confirmé du 28/12 (fixture I6) : `fee` 5000.00, `consultFee` 5000.00 ; bouton « Payer · 5 000 FCFA »,
+    aucun champ de montant.
+  - `payments` : `CONSULTATION`, `MTN_MOMO`, 5000.00 XOF, `COMPLETED`, identifiant fournisseur présent, lié au
+    rendez-vous, créé à 17:25:29 UTC ; audit `PAYMENT_CONFIRMED` `source=webhook` à 17:26:33 UTC ; webhooks en 200 à
+    17:25:29 et 17:26:33 UTC ; aucune réconciliation manuelle ; `finance_entries` : `CAPTURE` 7 → 8 ; écran
+    « Paiement confirmé », bouton « Payer » retiré, reçu non fiscal disponible.
+  - **Suite de S8 close pour l'hôte** : page de paiement observée sur `sandbox-process.fedapay.com`, le même que la
+    sonde. Restent pour S8 : suppression ou expiration de la transaction de recette, réponse à `transaction.created`.
+  - Précision sur I7 : le journal healthwatch a été relevé à 08:33 UTC et l'alerte de test envoyée par invocation directe d'`ALERT_CMD`,
+    sans panne provoquée (précisions de l'opérateur du 26/12).
