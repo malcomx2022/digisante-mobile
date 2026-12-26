@@ -87,6 +87,15 @@
       "operator": "Gislain",
       "result": "PASS",
       "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
+    },
+    {
+      "candidateSha": "b5ecb995c32b7308ffbea57ad78d0900c6ba2e43",
+      "caseId": "FEDAPAY-S2",
+      "evidenceRef": "L10-b5ecb99-S2 : paiement d'une consultation par le patient de recette, méthode MTN Mobile Money, numéro de test du bac à sable ; rendez-vous confirmé au tarif figé de 5000.00 XOF (tarif du médecin 5000.00), aucun champ de montant à l'écran ; page de paiement ouverte sur sandbox-process.fedapay.com ; paiement CONSULTATION MTN_MOMO 5000.00 XOF créé à 17:25:29 UTC, COMPLETED, identifiant fournisseur présent, lié au rendez-vous ; audit PAYMENT_CONFIRMED source=webhook à 17:26:33 UTC ; livraisons du webhook en HTTP 200 (journal Nginx) ; aucune réconciliation manuelle ; une écriture CAPTURE de plus (7 puis 8). Preuve prise sur l'hôte dont le vhost de préproduction exempte le chemin du webhook de la maintenance (modification locale du 26/12/2026, hors dépôt).",
+      "executedAt": "2026-12-26T17:26:33.000Z",
+      "operator": "Gislain",
+      "result": "PASS",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
     }
   ],
   "schemaVersion": 1
