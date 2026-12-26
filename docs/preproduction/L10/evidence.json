@@ -15,6 +15,15 @@
       "operator": "malcomx2022",
       "result": "PASS",
       "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
+    },
+    {
+      "candidateSha": "b5ecb995c32b7308ffbea57ad78d0900c6ba2e43",
+      "caseId": "FEDAPAY-S8",
+      "evidenceRef": "Sonde S8 (SMOKE_FEDAPAY_S8=1) avec gardes L10 (préproduction, SHA du candidat, base et Redis dédiés) : transaction bac à sable de 100 XOF créée (HTTP 200, identifiant se terminant 8705), jamais payée ; lien généré (HTTP 200) ; verdict PASS, code HOTE_AUTORISE ; hôte exact du lien sandbox-process.fedapay.com, chemin = jeton opaque sans identifiant ni paramètre de requête, forme brute sans anomalie. Référence de sonde ds-recette-s8-20261226053336-1811. Préflight non vert juste avant (HTTP 400 sur l'appel de lecture), écart accepté par le porteur le 26/12/2026 ; redirection effective à confirmer en FEDAPAY-S1.",
+      "executedAt": "2026-12-26T05:33:36.000Z",
+      "operator": "Gislain",
+      "result": "PASS",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
     }
   ],
   "schemaVersion": 1

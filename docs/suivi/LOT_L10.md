@@ -732,3 +732,17 @@ dans la liste `valkey-acl`.
     ou un compte refusé (`CREATION_HTTP`).
   - **Suite** : résultat de S8 à consigner ; corriger la requête du préflight dans un lot ultérieur (fichier de
     l'instantané L10 : nouveau SHA, donc nouvelle candidate). Aucun cas du registre n'est consigné par ce préflight.
+
+- **26/12/2026 — FEDAPAY-S8 PASS sur `b5ecb99`** (sortie transmise par l'opérateur, serveur 06:33:33, référence
+  `ds-recette-s8-20261226053336-1811`, transaction `••••8705`) : verdict `PASS`, code `HOTE_AUTORISE` ; création
+  HTTP 200 (forme `v1/transaction`, `payment_url` sur le même hôte), lien HTTP 200 ; hôte observé
+  **`sandbox-process.fedapay.com`**, chemin = jeton (JWT, `sub` = transaction, validité ≈ 24 h), aucun identifiant ni
+  paramètre de requête, forme brute sans anomalie. La clé et le compte bac à sable sont donc acceptés : le 400 du
+  préflight tient à la requête de lecture de la sonde, pas à la clé.
+  - Registre : **2/100** (I1, FEDAPAY-S8) ; `preprod:gate --expected-sha b5ecb99…` : 98 points ouverts.
+  - **Restent à faire par l'opérateur pour S8** : supprimer la transaction de recette dans le tableau de bord
+    (« Collectes ») ou la laisser expirer, sans jamais la payer ; relever la réponse du webhook `transaction.created`
+    (200 `ignored` attendu) ; constater en S1 que la page de paiement s'ouvre sur le même hôte (un hôte différent
+    vaudrait FAIL de S8). **Non consignés à ce jour.**
+  - B1 : bac à sable constaté ; hôtes live et `sandbox-checkout.fedapay.com` non observés, B1 reste ouvert
+    (`REVUE_Independante_L0-L10_2026-10.md` §8).
