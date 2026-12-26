@@ -770,3 +770,25 @@ dans la liste `valkey-acl`.
   - **Déclaré par l'opérateur, non constaté par une sortie** : `backup.key` conservée hors VPS ; sauvegarde restic
     nocturne couvrant toujours `/etc/digisante-preprod` (date du dernier instantané non transmise).
   - Limite : intégrité des fichiers seulement, restauration non attestée (L11).
+
+- **26/12/2026 — I3, I5 et I9 consignés PASS sur `b5ecb99`** (opérateur Gislain, constats transmis). Registre :
+  **7/100** (I1, I3, I4, I5, I8, I9, FEDAPAY-S8).
+  - **I3** (07:24 UTC) : Node 24.21.0, pnpm 9.12.0 ; HEAD `b5ecb99` sans modification ; `deploy_history` (archive, le
+    fichier courant étant vidé par la rotation) `2026-12-22T02:31:50+01:00 913706ee… -> b5ecb995… status=SUCCESS
+    stage=complete tooling=38afe26…` ; migrations 40/40, PM2 2 API + 1 web, ports tenus par le compte de
+    l'environnement ; maintenance active, 403 servi à 06:47:04 UTC à une adresse extérieure avant son ajout à la liste.
+  - **I9** (07:48 UTC) : 13 variables fournisseur du `.env` de l'API vides ; cinq intégrations activées, aucun blob
+    `plain:`, `lastTestOk` vrai pour les cinq après tests relancés le jour même (07:44–07:45, horodatage stocké en
+    UTC) ; `NEXT_PUBLIC_API_URL` vide, 5 variables Firebase publiques + VAPID au build ; aucun code affiché sur
+    `/login` (constat visuel). Le test d'une intégration vérifie la présence des clés, pas un appel fournisseur : les
+    recettes par fournisseur restent à jouer.
+  - **I5** (07:23 UTC) : permissions des deux `.env` (600, compte applicatif), `--verify` conforme, magasin B4,
+    chaîne d'audit de 130 entrées intègre et entièrement recalculable. Conservation hors VPS de `backup.key` et de
+    `HEALTH_ENCRYPTION_KEY` : **déclarée par l'opérateur**, sans sortie à l'appui.
+  - **Défaut relevé par l'opérateur, confirmé dans le dépôt** : la requête d'extraction de la chaîne d'audit
+    (`to_char("createdAt" at time zone 'UTC', …)`) décale `ts` d'une heure quand la session PostgreSQL est à
+    Porto-Novo, `createdAt` étant stocké sans fuseau en UTC : tous les hash paraissent faux. Touchés : l'en-tête de
+    `scripts/audit/verify-chain.mjs` et `infra/deploy/scripts/verify_restore.sh` (l'exercice de restauration L11
+    échouerait à tort sur cet hôte). La vérification du 26/12 a été faite sans `at time zone`. Correction à porter
+    dans le lot de la prochaine candidate (`verify_restore.sh` est dans l'instantané L10), avec celle du préflight
+    FedaPay.
