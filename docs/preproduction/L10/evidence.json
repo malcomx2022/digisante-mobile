@@ -69,6 +69,15 @@
       "operator": "Gislain",
       "result": "PASS",
       "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
+    },
+    {
+      "candidateSha": "b5ecb995c32b7308ffbea57ad78d0900c6ba2e43",
+      "caseId": "I7",
+      "evidenceRef": "L10-b5ecb99-I7 : réconciliation FedaPay par le cron réel du 26/12/2026 à 02:30 Porto-Novo (01:30 UTC) : HTTP 200, 4 paiements examinés, 0 résolu, 0 échec ; relance manuelle par fedapay_reconcile.sh de la copie root à 08:34 UTC : HTTP 200, compteurs identiques (idempotent) ; healthwatch : toutes les sondes OK (disque, sauvegarde, cron, fournisseurs, file, webhooks, ports, ready, PM2), aucune alerte ; ALERT_CMD renseignée, alerte de test envoyée à 09:15 UTC et reçue à 09:16 UTC par le destinataire autorisé, objet de la préproduction (constat de l'opérateur).",
+      "executedAt": "2026-12-26T09:16:00.000Z",
+      "operator": "Gislain",
+      "result": "PASS",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
     }
   ],
   "schemaVersion": 1

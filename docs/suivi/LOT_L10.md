@@ -792,3 +792,16 @@ dans la liste `valkey-acl`.
     échouerait à tort sur cet hôte). La vérification du 26/12 a été faite sans `at time zone`. Correction à porter
     dans le lot de la prochaine candidate (`verify_restore.sh` est dans l'instantané L10), avec celle du préflight
     FedaPay.
+
+- **26/12/2026 — I7 consigné PASS sur `b5ecb99`** (opérateur Gislain, sorties et constats transmis). Registre :
+  **8/100** (I1, I3, I4, I5, I7, I8, I9, FEDAPAY-S8).
+  - Réconciliation : passage cron réel de 02:30 Porto-Novo, HTTP 200, `{"scanned":4,"resolved":0,"failed":0}` ; relance
+    manuelle à 08:34 UTC, mêmes compteurs (idempotent).
+  - Healthwatch : toutes les sondes OK, aucune alerte ; `ALERT_CMD` renseignée ; alerte de test envoyée à 09:15 UTC,
+    reçue à 09:16 UTC par le destinataire autorisé, objet de la préproduction (réception : constat de l'opérateur).
+  - **Observation pour L11** : la réconciliation examine les mêmes 4 paiements de test sans les résoudre depuis le
+    04/12 (FedaPay ne leur donne pas de statut terminal). Le code les réinterroge tant qu'ils ne sont pas terminaux ;
+    aucun mécanisme ne clôt d'office un paiement resté en attente, seul l'abandon par le payeur (08/12) le fait pour
+    une consultation. Croissance de la file à arbitrer avant la production (§5 : toute règle d'expiration exige une
+    revue explicite).
+  - I6 reste ouvert : fixtures à préparer, tâches quotidiennes à observer après 06:40 le 27/12.
