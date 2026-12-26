@@ -805,3 +805,30 @@ dans la liste `valkey-acl`.
     une consultation. Croissance de la file à arbitrer avant la production (§5 : toute règle d'expiration exige une
     revue explicite).
   - I6 reste ouvert : fixtures à préparer, tâches quotidiennes à observer après 06:40 le 27/12.
+
+- **26/12/2026 — FEDAPAY-S1 consigné PASS sur `b5ecb99`, avec écart de configuration de l'hôte** (opérateur Gislain,
+  relevé transmis). Registre : **9/100**.
+  - **Constat préalable** : sous maintenance (liste d'adresses), les webhooks FedaPay recevaient **403** — 11
+    livraisons de 11:20 à 11:36 UTC, toutes refusées ; aucune livraison relevée à 05:33 UTC pour le
+    `transaction.created` de la sonde S8. C'est le comportement décrit par `infra/deploy/README.md` §3 (« les webhooks
+    reçoivent 403/503 pendant la fenêtre »), mais il rend impossible le critère « COMPLETED par webhook » de S1, S2,
+    S7, S9 et des recettes abonnement/finances tant que la maintenance est posée.
+  - **Modification locale, hors dépôt** (16:19 UTC, accord du porteur) : `location = /api/v1/payments/webhook`
+    exemptée de la maintenance dans le vhost de préproduction (même relais et même limitation de débit ; sauvegarde du
+    vhost, `nginx -t` et rechargement OK). Contrôle depuis une adresse hors liste : POST webhook sans signature → 401,
+    `GET /` → 403. Production non touchée. **Conséquences** : le vhost installé n'est plus identique à la copie root
+    (`provision-ionos.sh --verify` le signalera en FAIL) ; les preuves prises après 16:19 UTC le sont sur cet hôte
+    modifié ; l'exemption n'existe pas dans le dépôt et le même blocage se produira en production sous maintenance.
+  - **S1** (16:41:38 UTC) : recharge 10 EUR par carte de test ; `payments` : `WALLET_TOPUP`, `VISA_MC`, 6560.00 XOF,
+    `COMPLETED`, identifiant fournisseur présent ; `wallet_transactions` : un seul `TOPUP` de 6560.00 ; audit
+    `PAYMENT_CONFIRMED` `source=webhook` ; livraisons webhook en 200 à 16:39:16, 16:41:06 et 16:41:38 UTC ; aucune
+    réconciliation manuelle entre-temps ; solde affiché après 26 240 XOF. **Non relevés** : solde avant (19 680 XOF
+    déduit), hôte de la page de paiement.
+  - **Forme du webhook `transaction.approved`** (relevé pour S9, sans valeurs) : champs racine `name`, `object`,
+    `object_id`, `account`, `entity` ; `entity.id` numérique, `entity.status` chaîne, `entity.transaction_key` nul.
+    Le traitement a abouti avec cette forme. S9 reste ouvert (`declined`/`canceled`, rejeu).
+  - **Suites de S8 toujours ouvertes** : hôte de la page de paiement à observer au prochain paiement (non vu en S1) ;
+    suppression ou expiration de la transaction de recette à confirmer ; réponse à `transaction.created` non établie.
+  - **À porter dans le lot de la prochaine candidate** (fichiers de l'instantané L10) : passage du webhook FedaPay
+    sous maintenance (vhost préproduction et production, décision du porteur), en plus de la requête du préflight et
+    de la requête d'extraction de la chaîne d'audit.

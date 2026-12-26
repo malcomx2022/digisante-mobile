@@ -78,6 +78,15 @@
       "operator": "Gislain",
       "result": "PASS",
       "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
+    },
+    {
+      "candidateSha": "b5ecb995c32b7308ffbea57ad78d0900c6ba2e43",
+      "caseId": "FEDAPAY-S1",
+      "evidenceRef": "L10-b5ecb99-S1 : recharge du portefeuille diaspora de 10 EUR par carte de test bac à sable ; paiement WALLET_TOPUP VISA_MC 6560.00 XOF créé à 16:41:06 UTC, redirection vers la page FedaPay puis retour ; COMPLETED avec identifiant fournisseur ; un seul mouvement TOPUP de 6560.00 à 16:41:38 UTC ; audit PAYMENT_CONFIRMED source=webhook à 16:41:38 UTC ; livraison du webhook en HTTP 200 (journal Nginx) ; aucune réconciliation manuelle entre paiement et vérification ; solde affiché après 26 240 XOF. Écarts : chemin du webhook exempté de la maintenance par une modification locale du vhost de préproduction (hors dépôt, accord du porteur, 16:19 UTC) ; solde avant non relevé (déduit) ; hôte de la page de paiement non observé.",
+      "executedAt": "2026-12-26T16:41:38.000Z",
+      "operator": "Gislain",
+      "result": "PASS",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
     }
   ],
   "schemaVersion": 1
