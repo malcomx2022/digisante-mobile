@@ -761,3 +761,12 @@ dans la liste `valkey-acl`.
     depuis le dernier instantané en cas d'arrêt brutal, limite de l'instance partagée à arbitrer en L11.
   - `deploy_history.log` : rotation quotidienne sur 14 jours (`logrotate`) ; la ligne d'un déploiement est à recopier
     dans la note privée avant son expiration.
+
+- **26/12/2026 — I8 consigné PASS sur `b5ecb99`** (opérateur Gislain, sorties et constats transmis) : trio
+  `20261226_074435` (06:44:35 UTC) pris par `pg_dump_encrypted.sh` depuis la copie root — base 37 648 octets, fichiers
+  184 160 octets, manifeste 1 596 octets, tous 0400 root ; `check-backup.mjs` code 0, magasin 1 fichier archivé pour
+  1 référencé. Copie R2 `immipro-backups/digisante-preprod-fenetre-b5ecb99/apres-20261226_074435/`, 3/3 fichiers,
+  SHA-256 relus depuis R2 = fichiers locaux (`7dbb667a…`, `cda2b1d8…`, `4a4926a6…`). Registre : **4/100**.
+  - **Déclaré par l'opérateur, non constaté par une sortie** : `backup.key` conservée hors VPS ; sauvegarde restic
+    nocturne couvrant toujours `/etc/digisante-preprod` (date du dernier instantané non transmise).
+  - Limite : intégrité des fichiers seulement, restauration non attestée (L11).
