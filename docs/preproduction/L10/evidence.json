@@ -24,6 +24,15 @@
       "operator": "Gislain",
       "result": "PASS",
       "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
+    },
+    {
+      "candidateSha": "b5ecb995c32b7308ffbea57ad78d0900c6ba2e43",
+      "caseId": "I4",
+      "evidenceRef": "L10-b5ecb99-I4 : verify_deploy.sh (copie root, préproduction) entièrement PASS le 26/12/2026 à 06:02:53 UTC : certificat valide encore 76 j, health et ready (base et Redis up), WebSocket relayé (101), 0 occurrence de token= dans le journal WS après sonde, HSTS présent (max-age=86400). Renouvellement à blanc du certificat preprod.digisantemobile.app réussi (certbot renew --dry-run, 06:08:57 UTC). provision-ionos.sh --verify : nginx -t, vhost TLS et certificat conformes.",
+      "executedAt": "2026-12-26T06:02:53.000Z",
+      "operator": "Gislain",
+      "result": "PASS",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
     }
   ],
   "schemaVersion": 1
