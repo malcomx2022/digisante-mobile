@@ -867,3 +867,12 @@ dans la liste `valkey-acl`.
     sans effet (solde, TOPUP et `PAYMENT_CONFIRMED` inchangés). Le critère demande plusieurs renvois rapprochés et la
     réponse `idempotent: true` : non établis. Le cas reste jouable sur le paiement de S1 même remboursé : un paiement
     terminal (`REFUNDED` compris) répond en rejeu idempotent, sans crédit.
+
+- **26/12/2026 — FEDAPAY-S3 consigné PASS sur `b5ecb99`** (opérateur Gislain, relevé transmis). Registre : **12/100**.
+  Preuve prise sur l'hôte au vhost modifié.
+  - Préalables : rendez-vous du 28/12 11:00 confirmé, tarif figé 5 000 ; envoi diaspora → patient de 5 000 XOF après
+    S6 (PATIENT 0 → 5 000, DIASPORA 19 680 → 14 680, une ligne `TRANSFER` et une ligne `TRANSFER_IN`).
+  - Paiement méthode Wallet, aucune redirection : `payments` `CONSULTATION`, `WALLET`, 5000.00, `COMPLETED`, sans
+    identifiant fournisseur, 21:40:03 UTC ; PATIENT 5 000 → 0, DIASPORA inchangé ; `DEBIT` 2 → 3 (une ligne de 5 000) ;
+    `PAYMENT_CONFIRMED` 17 → 18 ; aucun webhook à cette heure.
+  - Restent ouverts côté FedaPay : S4, S5, S7, S9, S10 et deux suites de S8.
