@@ -60,6 +60,15 @@
       "operator": "Gislain",
       "result": "PASS",
       "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
+    },
+    {
+      "candidateSha": "b5ecb995c32b7308ffbea57ad78d0900c6ba2e43",
+      "caseId": "I5",
+      "evidenceRef": "L10-b5ecb99-I5 : apps/api/.env et apps/web/.env.production en 0600 au compte applicatif ; provision-ionos.sh --verify « tout est conforme » (répertoires /etc, sauvegardes et magasin en 0700, comptes sans groupe privilégié, rôle PG d'exécution non propriétaire, ACL Valkey limitée au préfixe, B3, backup.key root) ; magasin KYC+DMP : B4, 1 référence vérifiée, aucun fichier manquant ; chaîne d'audit relue sans réécriture : 130 entrées, 0 chaînage rompu, 0 hash non recalculable (requête sans « at time zone », voir LOT_L10) ; backup.key et HEALTH_ENCRYPTION_KEY conservées hors VPS selon la déclaration de l'opérateur.",
+      "executedAt": "2026-12-26T07:23:00.000Z",
+      "operator": "Gislain",
+      "result": "PASS",
+      "sourceSnapshotSha256": "fa6875c41f60468e816459f87556a4826d453e19346a908ca2188f2c9a7b7d40"
     }
   ],
   "schemaVersion": 1

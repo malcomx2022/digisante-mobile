@@ -771,8 +771,8 @@ dans la liste `valkey-acl`.
     nocturne couvrant toujours `/etc/digisante-preprod` (date du dernier instantané non transmise).
   - Limite : intégrité des fichiers seulement, restauration non attestée (L11).
 
-- **26/12/2026 — I3 et I9 consignés PASS sur `b5ecb99`** (opérateur Gislain, constats transmis). Registre : **6/100**
-  (I1, I3, I4, I8, I9, FEDAPAY-S8).
+- **26/12/2026 — I3, I5 et I9 consignés PASS sur `b5ecb99`** (opérateur Gislain, constats transmis). Registre :
+  **7/100** (I1, I3, I4, I5, I8, I9, FEDAPAY-S8).
   - **I3** (07:24 UTC) : Node 24.21.0, pnpm 9.12.0 ; HEAD `b5ecb99` sans modification ; `deploy_history` (archive, le
     fichier courant étant vidé par la rotation) `2026-12-22T02:31:50+01:00 913706ee… -> b5ecb995… status=SUCCESS
     stage=complete tooling=38afe26…` ; migrations 40/40, PM2 2 API + 1 web, ports tenus par le compte de
@@ -782,9 +782,9 @@ dans la liste `valkey-acl`.
     UTC) ; `NEXT_PUBLIC_API_URL` vide, 5 variables Firebase publiques + VAPID au build ; aucun code affiché sur
     `/login` (constat visuel). Le test d'une intégration vérifie la présence des clés, pas un appel fournisseur : les
     recettes par fournisseur restent à jouer.
-  - **I5 non consigné** : permissions des deux `.env` (600, compte applicatif), `--verify` conforme, magasin B4,
-    chaîne d'audit de 130 entrées intègre et entièrement recalculable (07:23 UTC). Reste la confirmation que
-    `HEALTH_ENCRYPTION_KEY` de la préproduction est conservée hors VPS (`backup.key` confirmée).
+  - **I5** (07:23 UTC) : permissions des deux `.env` (600, compte applicatif), `--verify` conforme, magasin B4,
+    chaîne d'audit de 130 entrées intègre et entièrement recalculable. Conservation hors VPS de `backup.key` et de
+    `HEALTH_ENCRYPTION_KEY` : **déclarée par l'opérateur**, sans sortie à l'appui.
   - **Défaut relevé par l'opérateur, confirmé dans le dépôt** : la requête d'extraction de la chaîne d'audit
     (`to_char("createdAt" at time zone 'UTC', …)`) décale `ts` d'une heure quand la session PostgreSQL est à
     Porto-Novo, `createdAt` étant stocké sans fuseau en UTC : tous les hash paraissent faux. Touchés : l'en-tête de
